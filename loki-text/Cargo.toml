@@ -17,4 +17,4 @@ panic = "unwind" # the FFI layer catches panics at the boundary
 
 # Mirrors the patch in the repository root Cargo.toml (craft-pdf needs this krilla); keep in step.
 [patch.crates-io]
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "92d392cff132eaf53e13afff77f38b5c11b73aa0" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "0b8bbaf4c842da2d47de7b3fddd7170ba6115541" }
