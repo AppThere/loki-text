@@ -50,7 +50,7 @@ fun selectionHandles(rects: List<PageRect>): Pair<HandlePoint, HandlePoint>? {
 /** The size of the touch target around a handle; the drawn knob is smaller. */
 private val TOUCH_TARGET = 44.dp
 private val KNOB_RADIUS = 8.dp
-private val HANDLE_COLOR = Color(0xFF1E6FE0)
+private val HANDLE_COLOR = Color(0xFF5863E0)
 
 /**
  * A draggable selection handle on a page image. It hangs below its line at [at] ([pxPerPt] turns

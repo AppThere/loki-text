@@ -176,7 +176,7 @@ data class GuideLines(val x: Float?, val y: Float?)
 private val GUIDE_COLOR = Color(0xFFD6336C)
 private val CROP_COLOR = Color(0xFF111111)
 
-private val FRAME_COLOR = Color(0xFF1E6FE0)
+private val FRAME_COLOR = Color(0xFF5863E0)
 
 /**
  * A handle's drag, measured from where the pointer went down (so the touch slop counts: the edge lands where the finger

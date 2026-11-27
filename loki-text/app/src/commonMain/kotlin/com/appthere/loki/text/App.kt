@@ -140,8 +140,8 @@ import kotlinx.serialization.json.put
 expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 
 /** The desk the pages sit on. */
-private val DESK_COLOR = Color(0xFFCCD6E3)
-private val DESK_COLOR_DARK = Color(0xFF10151B)
+private val DESK_COLOR = Color(0xFFD1D4E3)
+private val DESK_COLOR_DARK = Color(0xFF12141B)
 
 /** Focus puts the document on black, so nothing but the page draws the eye. */
 private val FOCUS_DESK = Color(0xFF000000)
@@ -305,7 +305,7 @@ private val DARK_PAGE_FILTER = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
 
 private fun DrawScope.drawSelection(sel: SelectionGeometry, page: Int, scale: Float, caretColor: Color = Color.Black) {
     for (r in sel.rects) if (r.page == page) {
-        drawRect(Color(0x553390FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
+        drawRect(Color(0x557282FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
     }
     sel.caret?.takeIf { it.page == page }?.let { c ->
         drawRect(caretColor, Offset(c.x * scale, c.y * scale), Size(maxOf(c.w * scale, 1.5f), c.h * scale))
@@ -1717,7 +1717,7 @@ private fun AppContent(
             val penInk = MaterialTheme.colorScheme.primary
             val pageFilter = if (viewState.darkPages) DARK_PAGE_FILTER else paperTint(paperColor)?.let { hex -> formColor(hex) }?.let { ColorFilter.tint(it, BlendMode.Multiply) }
             val caretColor = if (viewState.darkPages) Color.White else Color.Black
-            val gridInk = if (viewState.darkPages) Color.White.copy(alpha = 0.13f) else Color(0xFF5B7FA6).copy(alpha = 0.28f)
+            val gridInk = if (viewState.darkPages) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
             pages.forEachIndexed { i, bitmap ->
                 // Image scales the bitmap down to fit the window width, so the points-to-pixels
                 // factor is measured from the displayed size rather than assumed to be PAGE_SCALE.
