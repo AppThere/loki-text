@@ -50,6 +50,32 @@ class CustomizationTest {
         assertNull(keys[parseChord("Mod+B")])
     }
 
+    // Menus, tooltips and the toolbar draw the shortcut text, so it has to say what the keys are now (issue #36).
+    @Test fun shownShortcutsFollowTheKeyChanges() {
+        val custom = KeyCustom(listOf("format.smallCaps" to listOf("F2"), "format.bold" to emptyList(), "edit.find" to listOf("Mod+Shift+F", "Cmd+F")))
+        val shown = applyKeyText(catalog.values.toList(), custom).associate { it.id to it.shortcut }
+        assertEquals("F2", shown["format.smallCaps"])
+        assertEquals("", shown["format.bold"])
+        // Every key the command has now, in the order the engine lists them.
+        assertEquals("Mod+Shift+F / Cmd+F", shown["edit.find"])
+        // A command the person didn't touch keeps its keys, unless another command was given one of them.
+        val taken = applyKeyText(catalog.values.toList(), KeyCustom(listOf("format.smallCaps" to listOf("Mod+F"))))
+        assertEquals("F5", taken.first { it.id == "edit.find" }.shortcut)
+        assertEquals("Mod+B", taken.first { it.id == "format.bold" }.shortcut)
+    }
+
+    @Test fun aKeyGivenToACommandThatHadNoneIsShown() {
+        val shown = applyKeyText(listOf(CommandInfo("view.ruler", "Ruler", "View", "{}", "", true)), KeyCustom(listOf("view.ruler" to listOf("Alt+R"))))
+        assertEquals("Alt+R", shown.single().shortcut)
+    }
+
+    @Test fun theRibbonShowsTheKeyChangesToo() {
+        val ribbon = listOf(RibbonTab("Home", listOf(RibbonGroup("Font", listOf(RibbonItem("format.bold", "Bold", "Mod+B"), RibbonItem("format.italic", "Italic", "Mod+I"))))))
+        val items = applyRibbonKeyText(ribbon, KeyCustom(listOf("format.bold" to listOf("F2")))).single().groups.single().items
+        assertEquals(listOf("F2", "Mod+I"), items.map { it.shortcut })
+        assertEquals(listOf("Bold", "Italic"), items.map { it.label })
+    }
+
     @Test fun savedKeysReplayAsRemovalsThenAssignments() {
         val custom = KeyCustom(listOf("format.smallCaps" to listOf("Cmd+Shift+K", "F2"), "edit.find" to listOf("Mod+F")))
         val ops = keyReplay(custom, builtInKeys(catalog.values))
