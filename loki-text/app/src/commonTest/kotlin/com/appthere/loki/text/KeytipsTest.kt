@@ -57,4 +57,54 @@ class KeytipsTest {
         assertEquals("C", k.codeOf(cut))
         k.type('C'); assertTrue(!ran); assertEquals(KeytipPhase.Off, k.phase)
     }
+
+    private fun tabsShowing(): KeytipState = KeytipState().also { it.tabs = listOf("Home", "Insert", "View", "Table Design"); it.showTabs() }
+
+    @Test fun legacyMenuKeysRunTheirCommandAfterTheLastLetter() {
+        val k = tabsShowing()
+        val ran = ArrayList<String>()
+        k.onCommand = { ran += it }
+        k.type('V')
+        assertEquals(KeytipPhase.Tabs, k.phase)
+        assertEquals("V", k.typed)
+        assertTrue(ran.isEmpty())
+        k.type('P')
+        assertEquals(listOf("view.printLayout"), ran)
+        assertEquals(KeytipPhase.Off, k.phase)
+        // A sequence that is the start of a longer one waits for it.
+        k.showTabs(); k.type('I'); k.type('P'); assertEquals("IP", k.typed); assertTrue(ran.size == 1)
+        k.type('F'); assertEquals("insert.picture", ran.last())
+    }
+
+    @Test fun aLegacyLetterThatMatchesNothingEndsKeytips() {
+        val k = tabsShowing()
+        k.onCommand = { error("nothing should run") }
+        k.type('V'); k.type('X')
+        assertEquals(KeytipPhase.Off, k.phase)
+    }
+
+    @Test fun legacySequencesNeverStartWithATabLetterOrSearch() {
+        val starts = LEGACY_KEYTIPS.keys.map { it.first().toString() }.toSet()
+        val tabLetters = TAB_KEYTIPS.values.map { it.first().toString() }.toSet() + SEARCH_KEYTIP
+        assertTrue(starts.intersect(tabLetters).isEmpty(), "shared: ${starts.intersect(tabLetters)}")
+        // And none is the start of another, so a complete one runs at once.
+        for (a in LEGACY_KEYTIPS.keys) for (b in LEGACY_KEYTIPS.keys) if (a != b) assertTrue(!b.startsWith(a), "$a starts $b")
+    }
+
+    @Test fun noLegacySequencesWhereTheyAreOff() {
+        val k = tabsShowing()
+        k.legacy = emptyMap()
+        k.onCommand = { error("nothing should run") }
+        k.type('V')
+        assertEquals(KeytipPhase.Off, k.phase)
+    }
+
+    @Test fun searchHasItsOwnLetterBesideTheTabs() {
+        val k = tabsShowing()
+        var searched = 0
+        k.onSearch = { searched++ }
+        k.type('Q')
+        assertEquals(1, searched)
+        assertEquals(KeytipPhase.Off, k.phase)
+    }
 }

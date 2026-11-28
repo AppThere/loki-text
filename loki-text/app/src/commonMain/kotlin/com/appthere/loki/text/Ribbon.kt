@@ -52,6 +52,7 @@ import kotlin.math.abs
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -437,7 +438,7 @@ private fun GroupFrame(modifier: Modifier = Modifier, content: @Composable () ->
 
 /** The ribbon's tab bar: white labels on [BarBlue], a white bar under the selected tab. */
 @Composable
-private fun RibbonTabRow(tabs: List<RibbonTab>, selectedIndex: Int, height: Dp, onSelect: (Int) -> Unit) {
+private fun RibbonTabRow(tabs: List<RibbonTab>, selectedIndex: Int, height: Dp, onSelect: (Int) -> Unit) = Box {
     ScrollableTabRow(
         selectedTabIndex = selectedIndex,
         edgePadding = 0.dp,
@@ -467,6 +468,14 @@ private fun RibbonTabRow(tabs: List<RibbonTab>, selectedIndex: Int, height: Dp, 
                 }
             }
         }
+    }
+    // A legacy menu sequence waiting for its next letter says what it is, as the desktop's hint does.
+    LocalKeytips.current?.legacyPending?.takeIf { it.isNotEmpty() }?.let { typed ->
+        Text(
+            trf("Old menu keys: Alt, {keys}. Keep typing, or press Esc to cancel.", "keys" to typed.toList().joinToString(", ")),
+            color = Color.White, style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.CenterEnd).background(BarBlue).padding(horizontal = 8.dp),
+        )
     }
 }
 
