@@ -4,6 +4,10 @@
 
 When the code-review-graph MCP tools are present, read `.github/instructions/code-review-graph.instructions.md` before exploring or reviewing code.
 
+## Branches
+
+Start each issue on its own branch from `main`, whatever branch is checked out, so one PR covers one issue.
+
 ## Agent skills
 
 ### Issue tracker
