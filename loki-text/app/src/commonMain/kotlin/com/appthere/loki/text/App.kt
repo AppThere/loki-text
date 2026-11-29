@@ -135,6 +135,14 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.math.ceil
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
 
 /** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
 expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
@@ -164,10 +172,12 @@ private const val MAX_WEB_WIDTH_PT = 640f
 
 /** Everything one render publishes together. */
 private class Snapshot(
-    val selection: SelectionGeometry, val pages: List<ImageBitmap>, val view: ViewState, val zoom: Float, val counts: Counts?, val commands: CommandState,
+    val selection: SelectionGeometry, val pages: DrawnPages, val view: ViewState, val zoom: Float, val counts: Counts?, val commands: CommandState,
     val dirty: Boolean = false, val format: FormatState = FormatState.EMPTY, val path: String? = null,
     /** The first page's size in points, for the zoom that fits it to the window. */
     val pagePt: Size? = null,
+    /** The engine couldn't lay the pages out, so there are none to show. */
+    val layoutFailed: Boolean = false,
     val ruler: RulerInfo? = null,
     /** The section's page, for the guides an object snaps to while it moves. */
     val section: RulerInfo? = null,
@@ -200,13 +210,17 @@ private const val MAX_ZOOM = 2f
 /** The zoom percentages the page area draws on a screen of [density]: what the Zoom dialog takes. */
 private fun zoomRange(density: Float): IntRange = (MIN_ZOOM * 100).roundToInt()..(maxZoomFor(density) * 100).toInt()
 
-private const val MAX_PAGES = 50
+/** Said in the status bar when the pages, or part of one, are blank because they couldn't be drawn. */
+private const val PAGES_NOT_SHOWN = "The pages could not be shown"
+
+/** The space between two pages in the page area. */
+private val PAGE_GAP = 16.dp
+
+/** Pixels per point of the print preview's picture, which is small on screen. */
+private const val PREVIEW_SCALE = 0.75f
 
 /** Pixels per point the pages are rendered at; the displayed factor can be smaller. */
 private const val PAGE_SCALE = 1.5f
-
-/** The most memory the rendered page bitmaps may use together (RGBA, 4 bytes a pixel). */
-private const val PAGE_BYTES_BUDGET = 160L * 1024 * 1024
 
 /**
  * Pixels per point to render at. A point is [PAGE_SCALE] *density-independent* pixels at 100%
@@ -233,18 +247,6 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
-
-/**
- * How many pages to render: at most [MAX_PAGES] (fewer when zoomed in, as a bitmap grows with the
- * square of the zoom), and no more than fit in [PAGE_BYTES_BUDGET] given the first page's size.
- * Always at least one, so the document is never blank.
- */
-internal fun pageRenderCap(zoom: Float, firstWidth: Int, firstHeight: Int): Int {
-    val byZoom = (MAX_PAGES / (zoom * zoom)).toInt().coerceAtLeast(5)
-    val bytes = firstWidth.toLong().coerceAtLeast(1) * firstHeight.toLong().coerceAtLeast(1) * 4
-    val byMemory = (PAGE_BYTES_BUDGET / bytes).toInt().coerceAtLeast(1)
-    return minOf(byZoom, byMemory)
-}
 
 /** Moves the caret to a pixel position on a rendered page; the engine takes points. */
 private fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boolean) {
@@ -413,7 +415,12 @@ private fun AppContent(
     }
 
     var revision by remember { mutableStateOf(0) }
-    var pages by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var pages by remember { mutableStateOf(DrawnPages.NONE) }
+    // What each page area shows (true: the main one; false: the second pane of a split), so those strips are drawn.
+    val paneWindows = remember { mutableStateMapOf<Boolean, PaneWindow>() }
+    val layoutCount = remember { intArrayOf(0) }
+    // The space between two pages, in the page areas' pixels.
+    val pageGapPx = with(pageDensity) { PAGE_GAP.roundToPx() }
     var selection by remember { mutableStateOf(SelectionGeometry(null, emptyList())) }
     // Which commands can't run now and which toggles are on; refreshed with every render.
     var commandState by remember { mutableStateOf(CommandState.EMPTY) }
@@ -954,6 +961,8 @@ private fun AppContent(
         // Geometry and pixels come from the same engine state and are published together, so the
         // caret is never drawn over a page image from before the edit.
         val shownZoom = zoom
+        val panes = paneWindows.values.toList()
+        val generation = ++layoutCount[0]
         val snap = engineLock.withLock {
             withContext(Dispatchers.Default) {
                 val sel = runCatching { engine.selection() }.getOrDefault(SelectionGeometry(null, emptyList()))
@@ -970,14 +979,13 @@ private fun AppContent(
                 val path = info?.get("path")?.jsonPrimitive?.contentOrNull
                 val section = if (!view.flat) runCatching { parseRulerInfo(engine.execute("layout.section")) }.getOrNull() else null
                 val ruler = section.takeIf { view.ruler }
-                val first = engine.renderPage(0, renderScale) ?: return@withContext Snapshot(sel, emptyList(), view, z, counts, cmdState, dirty, fmt)
-                // Cap the page count so a huge document can't exhaust memory with bitmaps.
-                // Bitmap size grows with the square of the zoom, so the page cap shrinks accordingly.
-                val cap = pageRenderCap(z, first.width, first.height)
-                val rest = (1 until minOf(first.pages, cap)).mapNotNull { engine.renderPage(it, renderScale) }
+                // Every page's size, and pixels only for what the page areas show: a document of any length fits in memory.
+                val attempt = runCatching { engine.drawPages(renderScale, panes, pageGapPx, generation) }
+                val drawn = attempt.getOrElse { warnOnce("loki.pages", it, DrawnPages.NONE) }
                 Snapshot(
-                    sel, (listOf(first) + rest).map { rgbaToImageBitmap(it.width, it.height, it.rgba) }, view, z, counts, cmdState, dirty, fmt, path,
-                    pagePt = Size(first.width / renderScale, first.height / renderScale), ruler = ruler, section = section,
+                    sel, drawn, view, z, counts, cmdState, dirty, fmt, path,
+                    pagePt = drawn.firstPt?.let { Size(it.width, it.height) }, ruler = ruler, section = section,
+                    layoutFailed = attempt.isFailure,
                 )
             }
         }
@@ -995,6 +1003,21 @@ private fun AppContent(
         docPath = snap.path
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
+        if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
+        else if (status == tr(PAGES_NOT_SHOWN)) status = ""
+    }
+    // Scrolling brings other strips into view: they are drawn as it does, and those left far behind are let go.
+    // The gap in pixels changes when the window moves to a screen of another density.
+    val currentGapPx by rememberUpdatedState(pageGapPx)
+    LaunchedEffect(Unit) {
+        drawStripsInView(
+            engine, engineLock, pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx },
+            outdated = { revision++ },
+            drawFailed = { e ->
+                if (e != null) warnOnce("loki_render_slice", e, Unit)
+                status = tr(PAGES_NOT_SHOWN)
+            },
+        )
     }
 
     var showAbout by remember { mutableStateOf(false) }
@@ -1323,7 +1346,12 @@ private fun AppContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
     if (printDialog) PrintDialog(
-        pages = pages, totalPages = counts?.pages ?: pages.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
+        preview = { page ->
+            engineLock.withLock {
+                withContext(Dispatchers.Default) { runCatching { engine.renderPage(page, PREVIEW_SCALE)?.let { rgbaToImageBitmap(it.width, it.height, it.rgba) } }.getOrNull() }
+            }
+        },
+        totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
         onPrint = { o -> printDialog = false; scope.launch { printWith(o) } },
         onDismiss = { printDialog = false },
     )
@@ -1662,6 +1690,14 @@ private fun AppContent(
         // The ruler covers the top of the page area: the caret is kept below it.
         val rulerPx = if (rulerShown) with(density) { RULER_HEIGHT.toPx() } else 0f
         val vScroll = rememberScrollState()
+        val topPadding = if (rulerShown) 16.dp + RULER_HEIGHT else 16.dp
+        val topPaddingPx = with(density) { topPadding.roundToPx() }
+        LaunchedEffect(constraints.maxHeight, topPaddingPx) {
+            // While a pinch shrinks the pages, more of them show than the area's height.
+            snapshotFlow { PaneWindow(vScroll.value - topPaddingPx, ceil(constraints.maxHeight / pinch.coerceIn(0.1f, 1f)).toInt()) }
+                .collect { paneWindows[primary] = it }
+        }
+        DisposableEffect(Unit) { onDispose { paneWindows.remove(primary) } }
         // Synchronous Scrolling: the main pane tells the window beside it where it is, and follows it.
         if (primary) {
             LaunchedEffect(vScroll.value, vScroll.maxValue, syncScroll) { if (syncScroll) windowHost?.scrolled(scrollFraction(vScroll.value, vScroll.maxValue)) }
@@ -1709,7 +1745,7 @@ private fun AppContent(
                     runKey(k)
                     true
                 }
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (rulerShown) 16.dp + RULER_HEIGHT else 16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
@@ -1718,21 +1754,22 @@ private fun AppContent(
             val pageFilter = if (viewState.darkPages) DARK_PAGE_FILTER else paperTint(paperColor)?.let { hex -> formColor(hex) }?.let { ColorFilter.tint(it, BlendMode.Multiply) }
             val caretColor = if (viewState.darkPages) Color.White else Color.Black
             val gridInk = if (viewState.darkPages) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
-            pages.forEachIndexed { i, bitmap ->
-                // Image scales the bitmap down to fit the window width, so the points-to-pixels
-                // factor is measured from the displayed size rather than assumed to be PAGE_SCALE.
-                // Kept per page index, not per bitmap, so a new image doesn't reset it for a frame.
+            val paper = pagePaper(viewState.darkPages, paperColor)
+            val stripsByPage = pages.strips.entries.groupBy { it.key.page }
+            pages.sizes.forEachIndexed { i, size ->
+                // The points-to-pixels factor is measured from the displayed size rather than assumed.
+                // Kept per page index, so a new layout doesn't reset it for a frame.
                 var shown by remember(i) { mutableStateOf(IntSize.Zero) }
-                val pxPerPt = if (shown.width > 0) shown.width * scale / bitmap.width else scale
-                Box(Modifier.padding(bottom = 16.dp).onGloballyPositioned { pageGeo[i] = it.positionInParent().y to pxPerPt; if (primary) pageOrigin[i] = it.positionInRoot() }) {
-                Image(
-                    bitmap,
-                    contentDescription = "Page ${i + 1}",
-                    colorFilter = pageFilter,
+                val pxPerPt = if (shown.width > 0 && size.w > 0) shown.width * scale / size.w else scale
+                Box(Modifier.padding(bottom = PAGE_GAP).onGloballyPositioned { pageGeo[i] = it.positionInParent().y to pxPerPt; if (primary) pageOrigin[i] = it.positionInRoot() }) {
+                // The page's whole place, drawn or not; its strips lie in it, and everything else is drawn over them.
+                PagePlace(
+                    size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter,
                     // Full size: a window narrower than the page scrolls sideways instead of shrinking it.
                     modifier = Modifier
-                        .size(with(density) { bitmap.width.toDp() }, with(density) { bitmap.height.toDp() })
+                        .semantics { contentDescription = "Page ${i + 1}"; role = Role.Image }
                         .then(if (flat) Modifier else Modifier.shadow(4.dp, RectangleShape, clip = false))
+                        .background(paper)
                         .onSizeChanged { shown = it }
                         .drawWithContent {
                             drawContent()

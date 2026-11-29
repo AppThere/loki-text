@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,14 +39,13 @@ private val PER_SHEET = listOf("1" to "1", "2" to "2", "4" to "4", "6" to "6", "
 private val PAPERS = listOf("none" to "Document size", "Letter" to "Letter", "A4" to "A4", "Legal" to "Legal")
 
 /**
- * File › Print: a picture of the pages that will print, the options, and what the print comes to. [pages] are the
- * pages already drawn for the window (the front of the document), so a preview of a later page is not always
- * available; the numbers always are. [onPrint] gets the options; the caller has the engine write the PDF and hands it over.
+ * File › Print: a picture of the pages that will print, the options, and what the print comes to. [preview] draws
+ * the page shown (counted from 0), or answers null when it can't. [onPrint] gets the options; the caller has the engine write the PDF and hands it over.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun PrintDialog(
-    pages: List<ImageBitmap>,
+    preview: suspend (Int) -> ImageBitmap?,
     totalPages: Int,
     currentPage: Int,
     hasSelection: Boolean,
@@ -56,7 +56,9 @@ internal fun PrintDialog(
     val printed = o.pagesPrinted(totalPages, currentPage)
     var shown by remember { mutableStateOf(0) }
     val previewPage = printed?.getOrNull(shown.coerceIn(0, maxOf((printed.size) - 1, 0)))
-    val picture = previewPage?.let { pages.getOrNull(it - 1) }
+    // The picture goes with its page number, so a page is never shown under another's.
+    val drawn by produceState<Pair<Int, ImageBitmap?>?>(null, previewPage) { value = previewPage?.let { it to preview(it - 1) } }
+    val picture = drawn?.takeIf { it.first == previewPage }?.second
     val problem = when {
         printed == null -> "The page list isn't valid: use numbers and spans within 1–$totalPages, like 1-3,5."
         printed.isEmpty() -> "No pages match: the odd/even choice leaves nothing to print."

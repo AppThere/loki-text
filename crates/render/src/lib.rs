@@ -782,10 +782,14 @@ fn draw_glyphs(ctx: &mut RenderContext, fr: &Frame, it: &Draw) {
     // The outline strokes in device pixels, for the hinted outlines.
     let stroke_px = outline_stroke * k * px_per_pt;
     let mut hinted_stroke = false;
+    // How far a letter may reach from its pen position, so large ones aren't skipped where only part of them shows:
+    // across to the right and down by its size (descenders), up by twice that (tall ascenders and accents).
+    let reach = f64::from(*size).max(0.0);
+    let (across, below, above) = ((reach * sx).max(100.0), reach, (reach * 2.0).max(200.0));
     for (gid, x, y) in glyphs {
         let (gx, gy) = (*x as f64, *y as f64);
         // Written so a NaN position is skipped too.
-        let near = gx >= visible.x0 - 100.0 && gx <= visible.x1 && gy >= visible.y0 && gy <= visible.y1 + 200.0;
+        let near = gx >= visible.x0 - across && gx <= visible.x1 && gy >= visible.y0 - below && gy <= visible.y1 + above;
         if !near {
             continue;
         }

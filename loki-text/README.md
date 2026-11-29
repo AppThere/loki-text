@@ -12,8 +12,9 @@ Compose UI (app/, Kotlin)  ──  Engine.kt (commands as JSON)  ──  C ABI  
 Everything in WordCraft is a command (`CLAUDE.md`), so the UI needs only: run a command or
 control-protocol method by id (`engine.execute`, `engine.commands`, `document.inspect`), and draw a
 page. `ffi/` exposes exactly that (`ffi/include/loki.h`): `loki_session_new/free`, `loki_call`,
-`loki_render_page`. One ABI serves JVM and Android (JNA, `app/src/jnaMain`) and iOS (Kotlin/Native
-cinterop, `app/src/nativeInterop`). New engine features reach the UI with no binding changes.
+`loki_render_page` and `loki_render_slice` (a strip of a page, which is how the app draws pages, so one of any height
+can be shown). One ABI serves JVM and Android (JNA, `app/src/jnaMain`) and iOS (Kotlin/Native cinterop,
+`app/src/nativeInterop`). New engine features reach the UI with no binding changes.
 
 ## Layout
 

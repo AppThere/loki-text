@@ -193,18 +193,6 @@ class RibbonTest {
     }
 
     @Test
-    fun pageBitmapsStayWithinTheMemoryBudget() {
-        // US Letter at 3.94 px/pt on a phone is about 30 MB a page: a handful, not fifty.
-        val cap = pageRenderCap(1f, 2410, 3120)
-        assertTrue(cap in 1..6, "$cap")
-        // A small page keeps the old page limit; a gigantic one still renders one page.
-        assertEquals(50, pageRenderCap(1f, 459, 594))
-        assertEquals(38, pageRenderCap(1f, 918, 1188))
-        assertEquals(1, pageRenderCap(1f, 20000, 20000))
-        assertEquals(1, pageRenderCap(1f, 0, 0).coerceAtMost(1))
-    }
-
-    @Test
     fun selectionHandlesSitAtTheStartAndEndOfTheSelection() {
         assertEquals(null, selectionHandles(emptyList()))
         // One line: the start handle at its left, the end handle at its right, both under the line.

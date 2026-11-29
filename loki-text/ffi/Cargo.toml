@@ -13,8 +13,11 @@ wordcraft-mcp = { path = "../../crates/mcp" }
 wordcraft-engine = { path = "../../crates/engine" }
 wordcraft-doc = { path = "../../crates/doc" }
 wordcraft-geom = { path = "../../crates/geom" }
+wordcraft-layout = { path = "../../crates/layout" }
 wordcraft-render = { path = "../../crates/render" }
 serde_json = "1"
+# The transform that picks a strip of a page (the version the renderer draws with).
+kurbo = "0.13"
 
 [lints.clippy]
 unwrap_used = "deny"

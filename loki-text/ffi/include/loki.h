@@ -16,5 +16,8 @@ void loki_string_free(char *p);
 
 /* Straight-alpha RGBA8, width*height*4 bytes; free with loki_buffer_free. NULL on failure. */
 uint8_t *loki_render_page(LokiSession *s, uint32_t page, float scale, uint32_t *width, uint32_t *height, uint32_t *pages);
+/* Rows top..top+rows of that page (clipped to its end), for pages of any height. NULL when empty or on failure. */
+uint8_t *loki_render_slice(LokiSession *s, uint32_t page, float scale, uint32_t top, uint32_t rows,
+                           uint32_t *width, uint32_t *height, uint32_t *pages);
 void loki_buffer_free(uint8_t *p, size_t len);
 #endif

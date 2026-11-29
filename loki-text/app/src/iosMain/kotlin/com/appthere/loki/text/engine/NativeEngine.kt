@@ -5,6 +5,7 @@ package com.appthere.loki.text.engine
 import com.appthere.loki.text.native.loki_buffer_free
 import com.appthere.loki.text.native.loki_call
 import com.appthere.loki.text.native.loki_render_page
+import com.appthere.loki.text.native.loki_render_slice
 import com.appthere.loki.text.native.loki_session_free
 import com.appthere.loki.text.native.loki_session_new
 import com.appthere.loki.text.native.loki_string_free
@@ -35,6 +36,21 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         val ht = alloc<kotlinx.cinterop.UIntVar>()
         val n = alloc<kotlinx.cinterop.UIntVar>()
         val p = loki_render_page(h, page.toUInt(), scale, w.ptr, ht.ptr, n.ptr) ?: return null
+        val len = w.value.toInt() * ht.value.toInt() * 4
+        try {
+            PageBitmap(w.value.toInt(), ht.value.toInt(), n.value.toInt(), p.readBytes(len))
+        } finally {
+            loki_buffer_free(p, len.toULong())
+        }
+    }
+
+    actual fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? = memScoped {
+        val h = handle ?: return null
+        if (top < 0 || rows <= 0) return null
+        val w = alloc<kotlinx.cinterop.UIntVar>()
+        val ht = alloc<kotlinx.cinterop.UIntVar>()
+        val n = alloc<kotlinx.cinterop.UIntVar>()
+        val p = loki_render_slice(h, page.toUInt(), scale, top.toUInt(), rows.toUInt(), w.ptr, ht.ptr, n.ptr) ?: return null
         val len = w.value.toInt() * ht.value.toInt() * 4
         try {
             PageBitmap(w.value.toInt(), ht.value.toInt(), n.value.toInt(), p.readBytes(len))

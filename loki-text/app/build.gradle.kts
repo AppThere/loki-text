@@ -45,6 +45,11 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        jvmTest.dependencies {
+            // Drives the real app in tests (LongDocumentTest).
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+        }
         // JNA binding shared by the two JVM-based targets.
         val jnaMain by creating { dependsOn(commonMain.get()) }
         jvmMain {
@@ -165,4 +170,10 @@ val buildEngine by tasks.registering(Exec::class) {
 tasks.withType<Test>().configureEach {
     dependsOn(buildEngine)
     systemProperty("loki.lib", "${rootDir}/target/release")
+    // Tests that drive the whole app keep settings, recent documents and recovery files out of the developer's own profile.
+    val testHome = layout.buildDirectory.dir("test-home/$name").get().asFile
+    systemProperty("user.home", testHome.path)
+    environment("XDG_CONFIG_HOME", testHome.resolve(".config").path)
+    environment("APPDATA", testHome.resolve("AppData").path)
+    doFirst { testHome.deleteRecursively() }
 }
