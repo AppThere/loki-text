@@ -17,8 +17,8 @@ internal val TABLE_TOOLS = setOf("table.draw", "table.eraser")
 
 /** What the status bar says while [tool] is on. */
 internal fun tableToolHint(tool: String): String = when (tool) {
-    "table.draw" -> "Drag a rectangle to draw a table, or a line across cells to split them. Esc stops."
-    else -> "Click a border between two cells to merge them. Esc stops."
+    "table.draw" -> tr("Drag a rectangle to draw a table, or a line across cells to split them. Esc stops.")
+    else -> tr("Click a border between two cells to merge them. Esc stops.")
 }
 
 /** A stroke on one page, from where the press started to where the pointer is, in page points. */

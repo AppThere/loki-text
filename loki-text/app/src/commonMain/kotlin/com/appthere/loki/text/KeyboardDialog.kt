@@ -106,10 +106,10 @@ internal fun KeyboardDialog(
         run(params).onSuccess { custom = it; error = null; after() }.onFailure { error = it.message }
     }
     fun label(id: String) = catalog[id]?.label ?: id
-    SheetDialog("Customize keyboard", "Keys you give to commands", onDismiss, buttons = { TextButton(onClick = onDismiss) { Text("Close") } }) {
+    SheetDialog(tr("Customize keyboard"), tr("Keys you give to commands"), onDismiss, buttons = { TextButton(onClick = onDismiss) { Text(tr("Close")) } }) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Give a key to a command", style = MaterialTheme.typography.titleSmall)
-            OutlinedTextField(query, { query = it; chosen = null }, singleLine = true, label = { Text("Find a command") }, modifier = Modifier.fillMaxWidth())
+            Text(tr("Give a key to a command"), style = MaterialTheme.typography.titleSmall)
+            OutlinedTextField(query, { query = it; chosen = null }, singleLine = true, label = { Text(tr("Find a command")) }, modifier = Modifier.fillMaxWidth())
             if (chosen == null) for (c in findCommands(catalog.values, query)) {
                 Text(
                     "${c.label}  ·  ${c.location}", style = MaterialTheme.typography.bodyMedium,
@@ -117,7 +117,7 @@ internal fun KeyboardDialog(
                 )
             }
             chosen?.let { c ->
-                Text("Command: ${c.label}" + if (c.shortcut.isNotEmpty()) "  (now ${c.shortcut.split(" / ").joinToString(", ") { keyLabel(it) }})" else "", style = MaterialTheme.typography.bodyMedium)
+                Text(trf("Command: {name}", "name" to c.label) + if (c.shortcut.isNotEmpty()) "  " + trf("(now {keys})", "keys" to c.shortcut.split(" / ").joinToString(", ") { keyLabel(it) }) else "", style = MaterialTheme.typography.bodyMedium)
             }
             // Press the key here; or type it as the engine writes one (Mod+Shift+K).
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,27 +133,27 @@ internal fun KeyboardDialog(
                             true
                         }
                         .focusable().padding(12.dp)
-                        .semantics { contentDescription = "Shortcut key: press the keys" },
-                ) { Text(key.ifEmpty { if (listening) "Press the keys…" else "Click here, then press the keys" }) }
-                OutlinedTextField(key, { key = it.trim() }, singleLine = true, label = { Text("Or type it") }, modifier = Modifier.weight(1f))
+                        .semantics { contentDescription = tr("Shortcut key: press the keys") },
+                ) { Text(key.ifEmpty { if (listening) tr("Press the keys…") else tr("Click here, then press the keys") }) }
+                OutlinedTextField(key, { key = it.trim() }, singleLine = true, label = { Text(tr("Or type it")) }, modifier = Modifier.weight(1f))
             }
             TextButton(
                 onClick = { chosen?.let { c -> send(assignParams(c.id, key)) { key = "" } } },
                 enabled = chosen != null && key.isNotBlank(),
-            ) { Text("Assign") }
+            ) { Text(tr("Assign")) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             HorizontalDivider()
-            Text("Commands whose keys you changed", style = MaterialTheme.typography.titleSmall)
-            if (custom.commands.isEmpty()) Text("None yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+            Text(tr("Commands whose keys you changed"), style = MaterialTheme.typography.titleSmall)
+            if (custom.commands.isEmpty()) Text(tr("None yet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
             for ((id, keys) in custom.commands) {
                 Text(label(id), style = MaterialTheme.typography.bodyLarge)
-                if (keys.isEmpty()) Text("No keys", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                if (keys.isEmpty()) Text(tr("No keys"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                 for (k in keys) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(keyLabel(k), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).padding(start = 16.dp))
-                    TextButton({ send(removeParams(id, k)) }) { Text("Remove") }
+                    TextButton({ send(removeParams(id, k)) }) { Text(tr("Remove")) }
                 }
             }
-            TextButton({ send(buildJsonObject { put("reset", true) }) }) { Text("Reset the built-in keys") }
+            TextButton({ send(buildJsonObject { put("reset", true) }) }) { Text(tr("Reset the built-in keys")) }
         }
     }
 }

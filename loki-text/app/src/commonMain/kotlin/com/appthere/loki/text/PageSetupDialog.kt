@@ -122,13 +122,13 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Page Setup") },
+        title = { Text(tr("Page Setup")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(u.label) })
+                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(tr(u.label)) })
                 }
-                Text("Paper", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Paper"), style = MaterialTheme.typography.labelLarge)
                 // A wrapping set of chips for the named sizes.
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (row in PAPER_SIZES.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -139,36 +139,36 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(shown("w", form.width), { edit("w", it) { f, v -> f.copy(width = v) } }, label = { Text("Width (${unit.label})") }, singleLine = true, isError = bad("w"), modifier = Modifier.weight(1f))
-                    OutlinedTextField(shown("h", form.height), { edit("h", it) { f, v -> f.copy(height = v) } }, label = { Text("Height (${unit.label})") }, singleLine = true, isError = bad("h"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("w", form.width), { edit("w", it) { f, v -> f.copy(width = v) } }, label = { Text(trf("Width ({unit})", "unit" to tr(unit.label))) }, singleLine = true, isError = bad("w"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("h", form.height), { edit("h", it) { f, v -> f.copy(height = v) } }, label = { Text(trf("Height ({unit})", "unit" to tr(unit.label))) }, singleLine = true, isError = bad("h"), modifier = Modifier.weight(1f))
                 }
-                Text("Orientation", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Orientation"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((land, label) in listOf(false to "Portrait", true to "Landscape")) FilterChip(form.landscape == land, {
                         if (form.landscape != land) {
                             val (pw, ph) = turn(land, form.width, form.height)
                             form = form.copy(landscape = land, width = pw, height = ph); texts = emptyMap()
                         }
-                    }, label = { Text(label) })
+                    }, label = { Text(tr(label)) })
                 }
-                Text("Margins (${unit.label})", style = MaterialTheme.typography.labelLarge)
+                Text(trf("Margins ({unit})", "unit" to tr(unit.label)), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(shown("t", form.top), { edit("t", it) { f, v -> f.copy(top = v) } }, label = { Text("Top") }, singleLine = true, isError = bad("t"), modifier = Modifier.weight(1f))
-                    OutlinedTextField(shown("b", form.bottom), { edit("b", it) { f, v -> f.copy(bottom = v) } }, label = { Text("Bottom") }, singleLine = true, isError = bad("b"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("t", form.top), { edit("t", it) { f, v -> f.copy(top = v) } }, label = { Text(tr("Top")) }, singleLine = true, isError = bad("t"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("b", form.bottom), { edit("b", it) { f, v -> f.copy(bottom = v) } }, label = { Text(tr("Bottom")) }, singleLine = true, isError = bad("b"), modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(shown("l", form.left), { edit("l", it) { f, v -> f.copy(left = v) } }, label = { Text("Left") }, singleLine = true, isError = bad("l"), modifier = Modifier.weight(1f))
-                    OutlinedTextField(shown("r", form.right), { edit("r", it) { f, v -> f.copy(right = v) } }, label = { Text("Right") }, singleLine = true, isError = bad("r"), modifier = Modifier.weight(1f))
-                    OutlinedTextField(shown("g", form.gutter), { edit("g", it) { f, v -> f.copy(gutter = v) } }, label = { Text("Gutter") }, singleLine = true, isError = bad("g"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("l", form.left), { edit("l", it) { f, v -> f.copy(left = v) } }, label = { Text(tr("Left")) }, singleLine = true, isError = bad("l"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("r", form.right), { edit("r", it) { f, v -> f.copy(right = v) } }, label = { Text(tr("Right")) }, singleLine = true, isError = bad("r"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("g", form.gutter), { edit("g", it) { f, v -> f.copy(gutter = v) } }, label = { Text(tr("Gutter")) }, singleLine = true, isError = bad("g"), modifier = Modifier.weight(1f))
                 }
-                if (!room) Text("The margins leave no room for text on this page.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                Text("Vertical alignment", style = MaterialTheme.typography.labelLarge)
+                if (!room) Text(tr("The margins leave no room for text on this page."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                Text(tr("Vertical alignment"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((id, label) in VERTICAL_ALIGNS) FilterChip(form.valign == id, { form = form.copy(valign = id) }, label = { Text(label) })
+                    for ((id, label) in VERTICAL_ALIGNS) FilterChip(form.valign == id, { form = form.copy(valign = id) }, label = { Text(tr(label)) })
                 }
             }
         },
-        confirmButton = { TextButton(enabled = !invalid, onClick = { onApply(pageChanges(start, form) ?: JsonObject(emptyMap())) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = !invalid, onClick = { onApply(pageChanges(start, form) ?: JsonObject(emptyMap())) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

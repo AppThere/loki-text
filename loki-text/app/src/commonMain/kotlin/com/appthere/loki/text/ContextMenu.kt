@@ -69,10 +69,10 @@ fun pointInSelection(rects: List<PageRect>, page: Int, xPt: Float, yPt: Float): 
  * now is listed greyed ([state]).
  */
 fun contextMenuEntries(data: ContextMenuData, state: CommandState): List<MenuEntry> = buildList {
-    fun item(label: String, id: String, params: JsonObject = NO_PARAMS) = MenuEntry.Item(label, listOf(id to params), enabled = state.disabled[id] == null)
+    fun item(label: String, id: String, params: JsonObject = NO_PARAMS) = MenuEntry.Item(tr(label), listOf(id to params), enabled = state.disabled[id] == null)
     data.issue?.let { issue ->
-        add(MenuEntry.Header(if (issue.kind == "spelling") "Possible spelling mistake" else issue.message.ifBlank { "Possible mistake" }))
-        if (issue.suggestions.isEmpty()) add(MenuEntry.Note("(no suggestions)"))
+        add(MenuEntry.Header(if (issue.kind == "spelling") tr("Possible spelling mistake") else issue.message.ifBlank { tr("Possible mistake") }))
+        if (issue.suggestions.isEmpty()) add(MenuEntry.Note(tr("(no suggestions)")))
         for (s in issue.suggestions) add(MenuEntry.Item(s, listOf("review.applySuggestion" to buildJsonObject { put("text", s) }), strong = true))
         if (issue.kind == "spelling") {
             add(item("Ignore All", "review.ignoreAll"))
@@ -87,15 +87,15 @@ fun contextMenuEntries(data: ContextMenuData, state: CommandState): List<MenuEnt
     add(item("Merge Formatting", "edit.pasteMerge"))
     add(MenuEntry.Divider)
     if (data.synonyms.isNotEmpty()) {
-        add(MenuEntry.Header("Synonyms"))
+        add(MenuEntry.Header(tr("Synonyms")))
         // Replace the word under the caret: select it, then type over it.
         for (w in data.synonyms) add(MenuEntry.Item(w, listOf("select.word" to NO_PARAMS, "text.insert" to buildJsonObject { put("text", w); put("raw", true) })))
         add(MenuEntry.Divider)
     }
     add(item("Font…", "format.fontDialog"))
     add(item("Paragraph…", "para.dialog"))
-    add(MenuEntry.Item("Link…", dialog = InsertDialog.Link, enabled = state.disabled["insert.link"] == null))
-    add(MenuEntry.Item("New Comment", dialog = InsertDialog.NewComment, enabled = state.disabled["review.newComment"] == null))
+    add(MenuEntry.Item(tr("Link…"), dialog = InsertDialog.Link, enabled = state.disabled["insert.link"] == null))
+    add(MenuEntry.Item(tr("New Comment"), dialog = InsertDialog.NewComment, enabled = state.disabled["review.newComment"] == null))
     if ("Table Layout" in state.contextual) {
         add(MenuEntry.Divider)
         add(item("Insert Row Above", "table.insertRowAbove"))

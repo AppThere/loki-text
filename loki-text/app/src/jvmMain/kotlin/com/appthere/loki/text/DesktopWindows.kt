@@ -61,16 +61,16 @@ internal class DesktopWindows(
         override fun setTitle(title: String) { titles[id] = title }
 
         override fun arrangeAll(): String? {
-            val area = screenArea() ?: return "The screen's size isn't known"
+            val area = screenArea() ?: return tr("The screen's size isn't known")
             val ids = states.keys.sorted()
             ids.forEachIndexed { i, w -> place(w, tile(i, ids.size, area.x, area.y, area.width, area.height)) }
             return null
         }
 
         override fun sideBySide(other: Int, on: Boolean): String? {
-            if (other !in states) return "That window has closed"
+            if (other !in states) return tr("That window has closed")
             if (!on) { partner.remove(id); partner.remove(other); synced.remove(id); synced.remove(other); return null }
-            val area = screenArea() ?: return "The screen's size isn't known"
+            val area = screenArea() ?: return tr("The screen's size isn't known")
             place(id, tile(0, 2, area.x, area.y, area.width, area.height))
             place(other, tile(1, 2, area.x, area.y, area.width, area.height))
             partner[id] = other

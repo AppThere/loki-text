@@ -362,7 +362,7 @@ private fun TableBordersButton(env: RibbonEnv) {
         KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val head = MaterialTheme.typography.labelSmall
             val dim = MaterialTheme.colorScheme.outline
-            Text("Line width", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Line width"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 3) {
                 for (w in BORDER_WIDTHS) {
                     KeytipTarget("${spacingText(w)} pt", { width = w }) {
@@ -374,7 +374,7 @@ private fun TableBordersButton(env: RibbonEnv) {
                     }
                 }
             }
-            Text("Line color", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Line color"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
                 for (sw in FONT_COLORS) {
                     val picked = color?.param == sw.param
@@ -388,7 +388,7 @@ private fun TableBordersButton(env: RibbonEnv) {
                     }
                 }
             }
-            Text("Apply to", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Apply to"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             for ((name, kind) in TABLE_BORDER_KINDS) {
                 Text(
                     name,

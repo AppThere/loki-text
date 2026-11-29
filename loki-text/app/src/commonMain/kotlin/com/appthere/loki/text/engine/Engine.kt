@@ -2,12 +2,14 @@ package com.appthere.loki.text.engine
 
 import com.appthere.loki.kit.EngineClient
 import com.appthere.loki.kit.EngineTransport
+import com.appthere.loki.text.PluralRule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -118,6 +120,12 @@ class Engine(private val native: NativeEngine = NativeEngine()) : EngineClient(N
     } finally {
         uiRequests()
     }
+    /** Which `@plural` form each count takes in [lang] (a catalog's code), or null for a language without rules. */
+    internal fun pluralRule(lang: String): PluralRule? {
+        val table = call("loki.pluralTable", buildJsonObject { put("lang", lang) }) as? JsonArray ?: return null
+        return PluralRule(table.map { it.jsonPrimitive.int }.toIntArray())
+    }
+
     /** The window size in points, for the reflowing views (Web Layout, Read Mode). */
     fun setViewport(widthPt: Float, heightPt: Float) {
         call("loki.viewport", buildJsonObject { put("width", widthPt); put("height", heightPt) })

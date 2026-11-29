@@ -35,12 +35,12 @@ internal fun ImmersiveBar(screen: Screen, ribbonShown: Boolean, onExit: () -> Un
         Modifier.fillMaxWidth().background(if (dark) Color(0xFF1B1B1B) else MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (dark) "Focus" else "Full screen", color = fg, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+        Text(if (dark) tr("Focus") else tr("Full screen"), color = fg, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
         Spacer(Modifier.weight(1f))
-        if (dark) TextButton(onClick = onPeek) { Text(if (ribbonShown) "Hide ribbon" else "Show ribbon", color = fg) }
-        else TextButton(onClick = onSearch) { Text("Search", color = fg) }
-        TextButton(onClick = onExit, modifier = Modifier.semantics { contentDescription = "Leave ${if (dark) "Focus" else "full screen"} (Esc)" }) {
-            Text(if (dark) "Leave Focus" else "Leave full screen", color = fg)
+        if (dark) TextButton(onClick = onPeek) { Text(if (ribbonShown) tr("Hide ribbon") else tr("Show ribbon"), color = fg) }
+        else TextButton(onClick = onSearch) { Text(tr("Search"), color = fg) }
+        TextButton(onClick = onExit, modifier = Modifier.semantics { contentDescription = if (dark) tr("Leave Focus (Esc)") else tr("Leave full screen (Esc)") }) {
+            Text(if (dark) tr("Leave Focus") else tr("Leave full screen"), color = fg)
         }
     }
 }
@@ -49,8 +49,8 @@ internal fun ImmersiveBar(screen: Screen, ribbonShown: Boolean, onExit: () -> Un
 @Composable
 internal fun SplitBar(onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).height(28.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Split", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onClose) { Text("Remove split", style = MaterialTheme.typography.labelMedium) }
+        Text(tr("Split"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = onClose) { Text(tr("Remove split"), style = MaterialTheme.typography.labelMedium) }
     }
 }
 
@@ -64,7 +64,7 @@ internal fun WindowListDialog(title: String, windows: List<Pair<Int?, String>>, 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for ((id, name) in windows) {
                     Text(
-                        if (id == null) "$name (this window)" else name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        if (id == null) trf("{name} (this window)", "name" to name) else name, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth().clickable(enabled = id != null) { onPick(id) }.padding(vertical = 10.dp),
                     )
@@ -72,6 +72,6 @@ internal fun WindowListDialog(title: String, windows: List<Pair<Int?, String>>, 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }

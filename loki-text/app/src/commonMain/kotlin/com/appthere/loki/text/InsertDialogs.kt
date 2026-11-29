@@ -69,7 +69,7 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
     val params = version.let { dialogParams(dialog, values) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(dialog.title) },
+        title = { Text(tr(dialog.title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (f in dialog.fields) {
@@ -77,7 +77,7 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
                         OutlinedTextField(
                             values[f.key].orEmpty(),
                             { values[f.key] = it; version++ },
-                            label = { Text(f.label) },
+                            label = { Text(tr(f.label)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                         )
@@ -86,12 +86,12 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
                                 val p = withContext(Dispatchers.Default) { pickFile(save = false) }
                                 if (p != null) { values[f.key] = p; version++ }
                             }
-                        }) { Text("Browse…") }
+                        }) { Text(tr("Browse…")) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }

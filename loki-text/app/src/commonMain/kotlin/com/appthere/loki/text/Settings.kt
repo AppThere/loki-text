@@ -132,11 +132,12 @@ internal fun ageLabel(openedAt: Long, now: Long): String {
     if (openedAt <= 0L) return ""
     val days = ((now - openedAt) / 86_400_000L).toInt()
     return when {
-        days < 1 -> "Today"
-        days == 1 -> "Yesterday"
-        days < 30 -> "$days days ago"
-        days < 365 -> "${days / 30} ${if (days / 30 == 1) "month" else "months"} ago"
-        else -> "${days / 365} ${if (days / 365 == 1) "year" else "years"} ago"
+        days < 1 -> tr("Today")
+        days == 1 -> tr("Yesterday")
+        // craft-i18n words these for its other apps in the same English, so a catalog row copied for this one fits.
+        days < 30 -> trn(days, "{n} day ago", "{n} days ago")
+        days < 365 -> trn(days / 30, "{n} month ago", "{n} months ago")
+        else -> trn(days / 365, "{n} year ago", "{n} years ago")
     }
 }
 

@@ -100,7 +100,7 @@ internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -> Unit, onDismi
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; interval = null; position = at?.let { lengthText(it, u) }.orEmpty() }, label = { Text(u.label) })
+                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; interval = null; position = at?.let { lengthText(it, u) }.orEmpty() }, label = { Text(tr(u.label)) })
                 }
                 Text(tr("Tab stops"), style = MaterialTheme.typography.labelLarge)
                 if (f.stops.isEmpty()) Text(tr("None"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)

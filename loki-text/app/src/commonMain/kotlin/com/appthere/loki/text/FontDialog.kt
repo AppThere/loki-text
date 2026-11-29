@@ -124,10 +124,10 @@ internal fun FontDialog(start: FontForm, fonts: List<String>, onApply: (JsonObje
     val colorOk = form.color.equals("auto", ignoreCase = true) || parseHexColor(form.color.trim()) != null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Font") },
+        title = { Text(tr("Font")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(form.font, { form = form.copy(font = it) }, label = { Text("Font") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.font, { form = form.copy(font = it) }, label = { Text(tr("Font")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.fillMaxWidth().height(120.dp)) {
                     items(matches.take(200)) { f ->
                         Text(
@@ -139,23 +139,23 @@ internal fun FontDialog(start: FontForm, fonts: List<String>, onApply: (JsonObje
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(form.size, { form = form.copy(size = it) }, label = { Text("Size (pt)") }, singleLine = true, isError = !sizeOk, modifier = Modifier.weight(1f))
-                    OutlinedTextField(form.color, { form = form.copy(color = it.removePrefix("#")) }, label = { Text("Color (RRGGBB or auto)") }, singleLine = true, isError = !colorOk, modifier = Modifier.weight(1f))
+                    OutlinedTextField(form.size, { form = form.copy(size = it) }, label = { Text(tr("Size (pt)")) }, singleLine = true, isError = !sizeOk, modifier = Modifier.weight(1f))
+                    OutlinedTextField(form.color, { form = form.copy(color = it.removePrefix("#")) }, label = { Text(tr("Color (RRGGBB or auto)")) }, singleLine = true, isError = !colorOk, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(form.spacing, { form = form.copy(spacing = it) }, label = { Text("Character spacing (pt)") }, singleLine = true, isError = !spacingOk, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(form.spacing, { form = form.copy(spacing = it) }, label = { Text(tr("Character spacing (pt)")) }, singleLine = true, isError = !spacingOk, modifier = Modifier.fillMaxWidth())
                 Row {
                     Column(Modifier.weight(1f)) {
-                        Check("Bold", form.bold) { form = form.copy(bold = it) }
-                        Check("Italic", form.italic) { form = form.copy(italic = it) }
-                        Check("Underline", form.underline) { form = form.copy(underline = it) }
-                        Check("Strikethrough", form.strike) { form = form.copy(strike = it) }
-                        Check("Hidden", form.hidden) { form = form.copy(hidden = it) }
+                        Check(tr("Bold"), form.bold) { form = form.copy(bold = it) }
+                        Check(tr("Italic"), form.italic) { form = form.copy(italic = it) }
+                        Check(tr("Underline"), form.underline) { form = form.copy(underline = it) }
+                        Check(tr("Strikethrough"), form.strike) { form = form.copy(strike = it) }
+                        Check(tr("Hidden"), form.hidden) { form = form.copy(hidden = it) }
                     }
                     Column(Modifier.weight(1f)) {
-                        Check("Superscript", form.superscript) { form = form.copy(superscript = it, subscript = if (it) false else form.subscript) }
-                        Check("Subscript", form.subscript) { form = form.copy(subscript = it, superscript = if (it) false else form.superscript) }
-                        Check("Small caps", form.smallCaps) { form = form.copy(smallCaps = it, caps = if (it) false else form.caps) }
-                        Check("All caps", form.caps) { form = form.copy(caps = it, smallCaps = if (it) false else form.smallCaps) }
+                        Check(tr("Superscript"), form.superscript) { form = form.copy(superscript = it, subscript = if (it) false else form.subscript) }
+                        Check(tr("Subscript"), form.subscript) { form = form.copy(subscript = it, superscript = if (it) false else form.superscript) }
+                        Check(tr("Small caps"), form.smallCaps) { form = form.copy(smallCaps = it, caps = if (it) false else form.caps) }
+                        Check(tr("All caps"), form.caps) { form = form.copy(caps = it, smallCaps = if (it) false else form.smallCaps) }
                     }
                 }
                 val ink = parseHexColor(form.color.trim())?.let { (r, g, b) -> Color(r, g, b) } ?: Color.Black
@@ -179,8 +179,8 @@ internal fun FontDialog(start: FontForm, fonts: List<String>, onApply: (JsonObje
                 }
             }
         },
-        confirmButton = { TextButton(enabled = sizeOk && spacingOk && colorOk, onClick = { onApply(fontChanges(start, form)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = sizeOk && spacingOk && colorOk, onClick = { onApply(fontChanges(start, form)) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 

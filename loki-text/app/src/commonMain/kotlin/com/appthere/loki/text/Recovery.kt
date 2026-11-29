@@ -37,7 +37,7 @@ internal fun parseRecoveryState(r: JsonElement?): RecoveryState {
     fun str(e: JsonObject, k: String) = (e[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     val copies = (o["documents"] as? JsonArray).orEmpty().mapNotNull { e ->
         val d = e as? JsonObject ?: return@mapNotNull null
-        RecoveryCopy(str(d, "id") ?: return@mapNotNull null, str(d, "name")?.ifBlank { null } ?: "Untitled", str(d, "savedAt").orEmpty())
+        RecoveryCopy(str(d, "id") ?: return@mapNotNull null, str(d, "name")?.ifBlank { null } ?: tr("Untitled"), str(d, "savedAt").orEmpty())
     }
     return RecoveryState(
         (o["enabled"] as? JsonPrimitive)?.booleanOrNull == true,
@@ -61,10 +61,10 @@ internal fun RecoveryList(copies: List<RecoveryCopy>, onRestore: (RecoveryCopy) 
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (c.savedAt.isNotEmpty()) Text("Kept ${savedAtLabel(c.savedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (c.savedAt.isNotEmpty()) Text(trf("Kept {when}", "when" to savedAtLabel(c.savedAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onRestore(c) }) { Text("Restore") }
-                TextButton(onClick = { onDiscard(c) }) { Text("Discard") }
+                TextButton(onClick = { onRestore(c) }) { Text(tr("Restore")) }
+                TextButton(onClick = { onDiscard(c) }) { Text(tr("Discard")) }
             }
             HorizontalDivider()
         }
@@ -76,20 +76,20 @@ internal fun RecoveryList(copies: List<RecoveryCopy>, onRestore: (RecoveryCopy) 
 internal fun RecoveryDialog(state: RecoveryState, onRestore: (RecoveryCopy) -> Unit, onDiscard: (RecoveryCopy) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Recover unsaved documents") },
+        title = { Text(tr("Recover unsaved documents")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    !state.enabled -> Text("Recovery is not running on this device, so no copies are kept.")
-                    state.copies.isEmpty() -> Text("There are no unsaved documents to recover.")
+                    !state.enabled -> Text(tr("Recovery is not running on this device, so no copies are kept."))
+                    state.copies.isEmpty() -> Text(tr("There are no unsaved documents to recover."))
                     else -> {
-                        Text("Restore opens a copy as a new, unsaved document; Save As keeps it. Discard deletes the copy for good.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Restore opens a copy as a new, unsaved document; Save As keeps it. Discard deletes the copy for good."), style = MaterialTheme.typography.bodySmall)
                         RecoveryList(state.copies, onRestore, onDiscard)
                     }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }

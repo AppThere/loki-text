@@ -218,7 +218,7 @@ internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (Json
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(u.label) })
+                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(tr(u.label)) })
                 }
                 Text(tr("Width and spacing") + " (${unit.label})", style = MaterialTheme.typography.labelLarge)
                 val cols = f.laidOut

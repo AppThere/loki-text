@@ -499,7 +499,7 @@ internal fun StatefulLabeledButton(item: RibbonItem, state: CommandState, onRun:
 internal fun MoreLabeledButton(onClick: () -> Unit) {
     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) {
         Icon(Lucide.Ellipsis, contentDescription = null, modifier = Modifier.size(16.dp))
-        Text("More", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+        Text(tr("More"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -512,7 +512,7 @@ private val GROUP_NAME_HEIGHT = 16.dp
 @Composable
 private fun MoreButton(onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
-        Icon(Lucide.Ellipsis, contentDescription = "More commands", modifier = Modifier.size(18.dp))
+        Icon(Lucide.Ellipsis, contentDescription = tr("More commands"), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -685,7 +685,7 @@ fun Ribbon(
                             Box(Modifier.align(Alignment.CenterStart)) {
                                 CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu ->
                                     Icon(
-                                        Lucide.Ellipsis, contentDescription = "All ${g.name.ifEmpty { tab.name }} commands", tint = MaterialTheme.colorScheme.outline,
+                                        Lucide.Ellipsis, contentDescription = trf("All {group} commands", "group" to tr(g.name.ifEmpty { tab.name })), tint = MaterialTheme.colorScheme.outline,
                                         modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(onClick = openMenu),
                                     )
                                 }
@@ -698,7 +698,7 @@ fun Ribbon(
                                 KeytipTarget(trf("{name} options", "name" to tr(g.name)), { onRun(launcher) }, enabled = why == null) {
                                     Icon(
                                         Lucide.ArrowDownRight,
-                                        contentDescription = "${g.name} options",
+                                        contentDescription = trf("{group} options", "group" to tr(g.name)),
                                         tint = MaterialTheme.colorScheme.outline.copy(alpha = if (why == null) 1f else 0.4f),
                                         modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(enabled = why == null) { onRun(launcher) },
                                     )
@@ -818,9 +818,9 @@ private fun SimpleRibbon(
                 for (item in featured) StatefulIconButton(item, state, onRun)
                 if (panel) GroupPanelButton(shown.name, g, env)
                 // What has no icon is a menu under the group's name, so the row holds the whole tab.
-                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun, keytip = if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More") { openMenu ->
+                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun, keytip = if (featured.isEmpty()) g.name.ifEmpty { shown.name } else tr("More")) { openMenu ->
                     TextButton(onClick = openMenu, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
-                        Text(if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text(if (featured.isEmpty()) g.name.ifEmpty { shown.name } else tr("More"), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -841,13 +841,13 @@ private fun ScrollRow(modifier: Modifier = Modifier, content: @Composable RowSco
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (state.canScrollBackward) {
             IconButton(onClick = { scope.launch { state.animateScrollBy(-320f) } }, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ChevronLeft, contentDescription = "Scroll left", modifier = Modifier.size(18.dp))
+                Icon(Lucide.ChevronLeft, contentDescription = tr("Scroll left"), modifier = Modifier.size(18.dp))
             }
         }
         Row(Modifier.weight(1f).horizontalScroll(state), verticalAlignment = Alignment.CenterVertically, content = content)
         if (state.canScrollForward) {
             IconButton(onClick = { scope.launch { state.animateScrollBy(320f) } }, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ChevronRight, contentDescription = "Scroll right", modifier = Modifier.size(18.dp))
+                Icon(Lucide.ChevronRight, contentDescription = tr("Scroll right"), modifier = Modifier.size(18.dp))
             }
         }
     }

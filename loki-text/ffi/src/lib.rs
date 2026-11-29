@@ -22,6 +22,7 @@ use wordcraft_layout::DocLayout;
 use wordcraft_mcp::{Backend, Headless};
 
 mod dialogs;
+mod plurals;
 mod pointer;
 mod state;
 mod zotero;
@@ -141,6 +142,12 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading the selection"),
+        };
+    }
+    if method == "loki.pluralTable" {
+        return match catch_unwind(AssertUnwindSafe(|| plurals::table(&params))) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) reading plural rules"),
         };
     }
     if method == "engine.execute" || method == "command" {

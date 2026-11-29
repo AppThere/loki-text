@@ -54,18 +54,18 @@ internal data class DocInfo(
 ) {
     /** The facts as label and value rows, in the order they are shown. */
     fun rows(): List<Pair<String, String>> = buildList {
-        add("File" to (path ?: "Not saved yet"))
-        add("Status" to if (dirty) "Has unsaved changes" else "Saved")
-        add("Pages" to "$pages")
-        add("Words" to "$words")
-        add("Paragraphs" to "$paragraphs")
-        add("Sections" to "$sections")
-        add("Comments" to "$comments")
-        add("Tracked changes" to if (trackChanges) "On" else "Off")
-        if (encrypted) add("Password" to "Protected")
-        if (created.isNotBlank()) add("Created" to savedAtLabel(created))
-        if (modified.isNotBlank()) add("Last modified" to savedAtLabel(modified))
-        if (lastModifiedBy.isNotBlank()) add("Last modified by" to lastModifiedBy)
+        add(tr("File") to (path ?: tr("Not saved yet")))
+        add(tr("Status") to if (dirty) tr("Has unsaved changes") else tr("Saved"))
+        add(tr("Pages") to "$pages")
+        add(tr("Words") to "$words")
+        add(tr("Paragraphs") to "$paragraphs")
+        add(tr("Sections") to "$sections")
+        add(tr("Comments") to "$comments")
+        add(tr("Tracked changes") to if (trackChanges) tr("On") else tr("Off"))
+        if (encrypted) add(tr("Password") to tr("Protected"))
+        if (created.isNotBlank()) add(tr("Created") to savedAtLabel(created))
+        if (modified.isNotBlank()) add(tr("Last modified") to savedAtLabel(modified))
+        if (lastModifiedBy.isNotBlank()) add(tr("Last modified by") to lastModifiedBy)
     }
 }
 
@@ -92,25 +92,25 @@ internal fun InfoDialog(info: DocInfo?, error: String?, onSave: (JsonObject) -> 
     var edit by remember(info) { mutableStateOf(info?.properties ?: DocProperties()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Info") },
+        title = { Text(tr("Info")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (info == null) Text(error ?: "Reading the document…")
+                if (info == null) Text(error ?: tr("Reading the document…"))
                 else {
                     for ((k, v) in info.rows()) Row(Modifier.fillMaxWidth()) {
                         Text(k, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(120.dp))
                         Text(v, style = MaterialTheme.typography.bodyMedium)
                     }
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Text("Properties", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Properties"), style = MaterialTheme.typography.titleSmall)
                     @Composable fun field(label: String, value: String, set: (String) -> Unit, single: Boolean = true) =
                         OutlinedTextField(value, set, label = { Text(label) }, singleLine = single, modifier = Modifier.fillMaxWidth())
-                    field("Title", edit.title, { edit = edit.copy(title = it) })
-                    field("Subject", edit.subject, { edit = edit.copy(subject = it) })
-                    field("Author", edit.author, { edit = edit.copy(author = it) })
-                    field("Keywords", edit.keywords, { edit = edit.copy(keywords = it) })
-                    field("Category", edit.category, { edit = edit.copy(category = it) })
-                    field("Comments", edit.comments, { edit = edit.copy(comments = it) }, single = false)
+                    field(tr("Title"), edit.title, { edit = edit.copy(title = it) })
+                    field(tr("Subject"), edit.subject, { edit = edit.copy(subject = it) })
+                    field(tr("Author"), edit.author, { edit = edit.copy(author = it) })
+                    field(tr("Keywords"), edit.keywords, { edit = edit.copy(keywords = it) })
+                    field(tr("Category"), edit.category, { edit = edit.copy(category = it) })
+                    field(tr("Comments"), edit.comments, { edit = edit.copy(comments = it) }, single = false)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -118,9 +118,9 @@ internal fun InfoDialog(info: DocInfo?, error: String?, onSave: (JsonObject) -> 
         confirmButton = {
             val changes = info?.let { edit.changesFrom(it.properties) }
             TextButton(onClick = { if (changes != null && changes.isNotEmpty()) onSave(changes) else onDismiss() }) {
-                Text(if (changes != null && changes.isNotEmpty()) "Save" else "Close")
+                Text(if (changes != null && changes.isNotEmpty()) tr("Save") else tr("Close"))
             }
         },
-        dismissButton = { if (info != null && edit != info.properties) TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { if (info != null && edit != info.properties) TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
