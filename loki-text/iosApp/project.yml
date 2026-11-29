@@ -21,7 +21,10 @@ targets:
         CFBundleDisplayName: Loki Text
         # Compose draws at the display's full refresh rate; it refuses to start without this.
         CADisableMinimumFrameDurationOnPhone: true
-        UILaunchScreen: {}
+        # The same icon and field as the app's own splash (Splash.kt), so the hand-over doesn't flash.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchIcon
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -35,6 +38,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.appthere.loki.text
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         # The Kotlin framework, which the build phase below places here for this configuration and SDK.
