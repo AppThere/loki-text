@@ -149,14 +149,18 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         };
     }
     if method == "loki.pages" {
-        // Each page's size in points, so the app can make room for all of them and draw only the ones in view; and the
-        // colour its paper is drawn, for the places of pages not drawn yet.
+        // Each page's size in points, so the app can make room for all of them and draw only the ones in view; the
+        // colour its paper is drawn, for the places of pages not drawn yet; and whether the app's screen paper tint goes
+        // over it: not over Read Mode's own sepia or inverse, nor dark pages.
         let sess = &mut session.inner.session;
         return match catch_unwind(AssertUnwindSafe(|| {
             let layout = sess.layout();
-            let c = render_options(sess).paper_of(&sess.doc);
+            let opts = render_options(sess);
+            let c = opts.paper_of(&sess.doc);
+            let v = &sess.view;
+            let tint = !opts.dark && !(v.read_mode && v.read_page_color != wordcraft_engine::cmd::view::ReadPageColor::None);
             let paper = format!("{:02X}{:02X}{:02X}", c.0, c.1, c.2);
-            layout.pages.iter().map(|p| json!({"w": p.w, "h": p.h, "paper": paper})).collect::<Vec<_>>()
+            layout.pages.iter().map(|p| json!({"w": p.w, "h": p.h, "paper": paper, "screenTint": tint})).collect::<Vec<_>>()
         })) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) laying out the pages"),

@@ -1158,3 +1158,30 @@ fn strips_follow_every_change_to_how_the_page_looks() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+/// The screen paper colour is the app's own tint: `loki.pages` says when it may lie over the pages. Read Mode's own
+/// sepia or inverse takes its place, and dark pages take none.
+#[test]
+fn each_page_says_whether_the_screen_paper_tint_goes_over_it() {
+    let s = loki_session_new();
+    let run = |command: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+    };
+    let tinted = || call(s, "loki.pages", None)["result"][0]["screenTint"].as_bool();
+    assert_eq!(tinted(), Some(true));
+    run("view.darkMode", "{}");
+    assert_eq!(tinted(), Some(false), "dark pages");
+    // Read Mode takes its colour from its own setting: Dark Mode doesn't apply to it.
+    run("view.readMode", "{}");
+    assert_eq!(tinted(), Some(true), "Read Mode with no colour of its own");
+    for colour in ["sepia", "inverse"] {
+        run("view.readPageColor", &format!(r#"{{"value":"{colour}"}}"#));
+        assert_eq!(tinted(), Some(false), "Read Mode in {colour}");
+    }
+    run("view.printLayout", "{}");
+    run("view.darkMode", "{}");
+    assert_eq!(tinted(), Some(true), "Read Mode's colour stays with Read Mode");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}

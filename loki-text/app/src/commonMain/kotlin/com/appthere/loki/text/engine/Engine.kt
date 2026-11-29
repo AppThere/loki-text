@@ -31,8 +31,11 @@ expect class NativeEngine() : AutoCloseable {
     override fun close()
 }
 
-/** A page's size in points, and the colour its paper is drawn, as `RRGGBB`. */
-class PageSize(val width: Float, val height: Float, val paper: String? = null)
+/**
+ * A page's size in points, the colour its paper is drawn, as `RRGGBB`, and whether the app's screen paper tint goes
+ * over it.
+ */
+class PageSize(val width: Float, val height: Float, val paper: String? = null, val takesScreenTint: Boolean = true)
 
 /** A box in points from a page's top-left. */
 class PageRect(val page: Int, val x: Float, val y: Float, val w: Float, val h: Float)
@@ -142,7 +145,10 @@ class Engine(private val native: NativeEngine = NativeEngine()) : EngineClient(N
     fun pageSizes(): List<PageSize> = (call("loki.pages") as? JsonArray).orEmpty().mapNotNull { page ->
         val o = page as? JsonObject ?: return@mapNotNull null
         fun side(k: String) = o[k]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() && it >= 0f }
-        PageSize(side("w") ?: return@mapNotNull null, side("h") ?: return@mapNotNull null, o["paper"]?.jsonPrimitive?.contentOrNull)
+        PageSize(
+            side("w") ?: return@mapNotNull null, side("h") ?: return@mapNotNull null, o["paper"]?.jsonPrimitive?.contentOrNull,
+            o["screenTint"]?.jsonPrimitive?.booleanOrNull ?: true,
+        )
     }
 
     /** A number for the layout as it is now (`loki.layoutId`): the same one means strips drawn now join those drawn before. */

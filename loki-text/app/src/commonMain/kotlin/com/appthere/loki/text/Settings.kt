@@ -101,7 +101,8 @@ data class Settings(
             }.distinctBy { it.key }.take(MAX_RECENTS)
             return Settings(
                 theme = str("theme")?.takeIf { it in setOf("system", "light", "dark") } ?: "system",
-                paperColor = str("paperColor")?.takeIf { it.matches(Regex("[0-9A-Fa-f]{6}")) },
+                // The name `view.paperColor` answered with: one with no tint is nothing to keep.
+                paperColor = str("paperColor")?.takeIf { paperTint(it) != null },
                 recents = recents,
                 keys = o["keys"] as? JsonArray,
                 ribbon = o["ribbon"] as? JsonObject,

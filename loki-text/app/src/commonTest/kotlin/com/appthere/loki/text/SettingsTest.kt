@@ -6,8 +6,17 @@ import kotlin.test.assertNull
 
 class SettingsTest {
     @Test fun settingsRoundTrip() {
-        val s = Settings("dark", "FFF2CC").withRecent("/a/b.docx", 5L).withRecent("/c/d.odt", 9L)
+        val s = Settings("dark", "cream").withRecent("/a/b.docx", 5L).withRecent("/c/d.odt", 9L)
         assertEquals(s, Settings.parse(s.toJson()))
+    }
+
+    /** `view.paperColor` answers with a name, and that is what is saved: it must still be there at the next launch. */
+    @Test fun theScreenPaperColourIsKeptForTheNextLaunch() {
+        for (name in listOf("green", "cream", "gray")) {
+            assertEquals(name, Settings.parse(Settings(paperColor = name).toJson()).paperColor)
+        }
+        // `document` is no tint at all, and so is a name this version doesn't know: nothing is kept.
+        for (name in listOf("document", "FFF2CC")) assertNull(Settings.parse(Settings(paperColor = name).toJson()).paperColor, name)
     }
 
     @Test fun damagedOrMissingFileGivesDefaults() {

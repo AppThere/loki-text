@@ -113,6 +113,7 @@ import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
 import com.appthere.loki.kit.*
 import com.appthere.loki.text.engine.EngineException
+import com.appthere.loki.text.engine.PageSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import androidx.compose.runtime.mutableStateListOf
@@ -165,8 +166,9 @@ private fun pagePaper(paper: String?, tint: Color?): Color {
     return if (tint == null) drawn else Color(drawn.red * tint.red, drawn.green * tint.green, drawn.blue * tint.blue)
 }
 
-/** The app's own tint over the pages (`view.paperColor`); none on dark pages, which it would only dim. */
-private fun pageTint(darkPages: Boolean, name: String?): Color? = if (darkPages) null else paperTint(name)?.let { formColor(it) }
+/** The app's own tint over [page] for the screen paper colour [name]; null for none. The engine says where it goes. */
+private fun pageTint(page: PageSize?, name: String?): Color? =
+    if (page?.takesScreenTint == false) null else paperTint(name)?.let { formColor(it) }
 
 /** Paper darker than this (relative luminance) takes a light caret and grid. */
 private const val DARK_PAPER_LUMINANCE = 0.18f
@@ -751,7 +753,6 @@ private fun AppContent(
             val r = execute(command, p)
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
-            if (command == "view.readPageColor") paperColor = p["value"]?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
                 val text = (r as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull
                 if (!text.isNullOrEmpty()) {
@@ -778,7 +779,6 @@ private fun AppContent(
         perform {
             result = execute(c.id, params)
             if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
-            if (c.id == "view.readPageColor") paperColor = params["value"]?.jsonPrimitive?.contentOrNull
         }
         if (status.isNotEmpty()) return status.also { status = "" }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
@@ -1646,7 +1646,7 @@ private fun AppContent(
         val pageArea: @Composable (Modifier, Boolean) -> Unit = { areaModifier, primary -> CompositionLocalProvider(LocalDensity provides pageDensity) {
         val areaFocus = if (primary) pageFocus else remember { FocusRequester() }
         BoxWithConstraints(
-            areaModifier.background(if (flat) pagePaper(pages.firstPt?.paper, pageTint(viewState.darkPages, paperColor)) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
+            areaModifier.background(if (flat) pagePaper(pages.firstPt?.paper, pageTint(pages.firstPt, paperColor)) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
                 .onGloballyPositioned { if (primary) viewportOrigin = it.positionInRoot() }
                 // Two fingers zoom; one finger is left alone so it scrolls and taps. Seen before the
                 // pages are (Initial pass) and consumed only while pinching.
@@ -1768,8 +1768,8 @@ private fun AppContent(
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
             ImeInput(Modifier.focusRequester(areaFocus)) { k -> scope.launch { runCommand(k.command, k.params) } }
             val penInk = MaterialTheme.colorScheme.primary
-            // The engine draws dark pages itself; the app only lays its own tint over them.
-            val tint = pageTint(viewState.darkPages, paperColor)
+            // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
+            val tint = pageTint(pages.firstPt, paperColor)
             val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
             val paper = pagePaper(pages.firstPt?.paper, tint)
             val darkPaper = paper.luminance() < DARK_PAPER_LUMINANCE
