@@ -1,11 +1,16 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.kit.Chord
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.appthere.loki.kit.CommandInfo
 import com.appthere.loki.kit.RibbonGroup
 import com.appthere.loki.kit.RibbonItem
 import com.appthere.loki.kit.RibbonTab
 import com.appthere.loki.kit.parseChord
+import com.appthere.loki.text.engine.Engine
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -154,4 +159,36 @@ internal fun builtInKeys(catalog: Collection<CommandInfo>): Map<String, List<Str
 /** [custom] as the settings file keeps it (the engine's `{command, keys}` list). */
 internal fun KeyCustom.toJson(): JsonArray = buildJsonArray {
     for ((id, keys) in commands) add(buildJsonObject { put("command", id); put("keys", buildJsonArray { keys.forEach { add(JsonPrimitive(it)) } }) })
+}
+
+/** The last customization a window saved, for the other open windows to take up: each has an engine of its own. */
+internal object CustomizationChanges {
+    /** One saved change: the window that made it, told apart by identity. */
+    class Change(val by: Any)
+
+    /**
+     * Held while a window changes its customization (from running the command to saving it) or takes up another's, so
+     * that no window's save or take-up falls in the middle of another's change.
+     */
+    val lock = Mutex()
+
+    var last by mutableStateOf<Change?>(null)
+        private set
+
+    fun announce(by: Any) { last = Change(by) }
+}
+
+/**
+ * Makes this engine's ribbon, toolbar and keys what [saved] says, whatever they were: a fresh engine's at start-up, or
+ * those of a window left behind by a change in another. What [saved] doesn't mention goes back to built in. [builtIn]
+ * is each command's built-in keys ([builtInKeys]).
+ */
+internal fun Engine.applyCustomization(saved: Settings, builtIn: Map<String, List<String>>) {
+    fun attempt(command: String, params: JsonObject) { runCatching { execute(command, params) } }
+    val reset = buildJsonObject { put("reset", true) }
+    attempt("tools.customizeRibbon", saved.ribbon?.let { buildJsonObject { put("layout", it) } } ?: reset)
+    attempt("tools.customizeKeyboard", reset)
+    saved.keys?.let { keys ->
+        for (op in keyReplay(parseKeyCustom(JsonObject(mapOf("custom" to keys))), builtIn)) attempt("tools.customizeKeyboard", op)
+    }
 }
