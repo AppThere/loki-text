@@ -529,6 +529,12 @@ private fun AppContent(
     // The colour laid over the page (View › Screen Paper Color, and Read Mode's page colour), by the engine's name.
     var paperColor by remember { mutableStateOf(AppSettings.value.paperColor) }
     LaunchedEffect(paperColor) { AppSettings.update { it.copy(paperColor = paperColor) } }
+    // The view mode, zoom, ruler, panes and the like: put back into this window's fresh engine at start-up, and kept as
+    // the person changes them. Plain, not state: nothing is kept until the engine has them back.
+    val viewRestored = remember { booleanArrayOf(false) }
+    val viewKeeper = remember { ViewKeeper { change -> AppSettings.update { it.copy(view = change(it.view ?: KeptView())) } } }
+    // The panes the app remembers itself change without the engine, so without a new picture of its view.
+    LaunchedEffect(localPanes) { if (viewRestored[0]) viewKeeper.saw(KeptView.of(viewState, localPanes)) }
     // The stroke a Draw tab tool is making on a page, in pixels of that page.
     var inkPage by remember { mutableStateOf(-1) }
     val inkPoints = remember { mutableStateListOf<Offset>() }
@@ -927,6 +933,10 @@ private fun AppContent(
     }
 
     LaunchedEffect(Unit) {
+        // Before any document is opened, so that a document's own zoom wins over the kept one.
+        val kept = AppSettings.value.view ?: KeptView()
+        engineLock.withLock { withContext(Dispatchers.Default) { engine.applyView(kept) } }
+        localPanes = kept.panes.filter { it.flag == null }.toSet()
         if (installDocumentFonts(engine, engineLock)) revision++
         val fromTemplate = templateOfRequest(initialPath)
         if (fromTemplate != null) {
@@ -937,6 +947,9 @@ private fun AppContent(
             perform { execute("file.open", buildJsonObject { put("path", initialPath) }) }
             stylesRevision++
         }
+        viewRestored[0] = true
+        // A picture of the view from here on, which what is kept is compared against.
+        revision++
     }
     // The font families to pick from: the bundled ones, the document's, and those installed on the system (which the font
     // database scans as it needs them); read again when asked to load the system's.
@@ -1017,7 +1030,10 @@ private fun AppContent(
         val shownZoom = zoom
         val panes = paneWindows.values.toList()
         val generation = ++layoutCount[0]
+        var restored = false
         val snap = engineLock.withLock {
+            // Asked while the engine is held: a picture taken earlier shows a view not yet put back.
+            restored = viewRestored[0]
             withContext(Dispatchers.Default) {
                 val sel = runCatching { engine.selection() }.getOrDefault(SelectionGeometry(null, emptyList()))
                 // Web Layout, Draft and Outline are one continuous column, not sheets of paper.
@@ -1055,6 +1071,7 @@ private fun AppContent(
         formatState = snap.format
         unsaved = snap.dirty
         docPath = snap.path
+        if (restored) viewKeeper.saw(KeptView.of(snap.view, localPanes), snap.path)
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
         if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
