@@ -17,6 +17,7 @@ wordcraft-layout = { path = "../../crates/layout" }
 wordcraft-render = { path = "../../crates/render" }
 # Plural rules, as the desktop's translations use them; at the rev of the engine workspace's craft-libs crates.
 craft = { git = "https://github.com/storytold/craft-libs", rev = "7097741460d683b4ddf1ba78026e7759f2d5ee21", version = "=0.1.0", default-features = false }
+wordcraft-zotero = { path = "../../crates/zotero" }
 serde_json = "1"
 # The transform that picks a strip of a page (the version the renderer draws with).
 kurbo = "0.13"

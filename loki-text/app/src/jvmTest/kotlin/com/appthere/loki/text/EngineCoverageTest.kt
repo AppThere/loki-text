@@ -42,6 +42,13 @@ class EngineCoverageTest {
     }
 
     @Test
+    fun theZoteroCommandsAreOnTheCitationsTab() {
+        val tab = ribbon.single { it.name == "Citations" }.groups.flatMap { g -> g.items.map { it.id } }
+        val zotero = ids.filter(::isZotero)
+        assertTrue(zotero.isNotEmpty() && tab.containsAll(zotero), "$zotero on $tab")
+    }
+
+    @Test
     fun aFormWithNothingFilledInNeverThrows() {
         for (c in commands) buildParams(parseParamForm(c.params), emptyMap())
     }

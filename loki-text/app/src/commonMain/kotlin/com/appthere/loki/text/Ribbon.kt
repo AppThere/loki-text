@@ -249,7 +249,7 @@ fun parseTableState(e: JsonElement?): TableState? {
 }
 
 /** The main tabs, in ribbon order. */
-internal val TAB_ORDER = listOf("Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer")
+internal val TAB_ORDER = listOf("Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View", "Developer", "Citations")
 
 /**
  * Tabs that only make sense with something selected. [parseRibbon] builds them like any other tab;

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.AArrowDown
+import com.composables.icons.lucide.Settings2
+import com.composables.icons.lucide.StickyNote
 import com.composables.icons.lucide.AlignCenterHorizontal
 import com.composables.icons.lucide.Layers
 import com.composables.icons.lucide.LayoutDashboard
@@ -186,6 +188,7 @@ private fun iconFor(id: String): ImageVector? = when (id) {
     "file.print" -> Lucide.Printer
     // Not an engine command: the About button in the quick-access toolbar.
     "app.about" -> Lucide.Info
+    "app.updates" -> Lucide.RefreshCw
     "edit.paste" -> Lucide.ClipboardPaste
     "edit.cut" -> Lucide.Scissors
     "edit.copy" -> Lucide.Copy
@@ -355,6 +358,12 @@ private fun iconFor(id: String): ImageVector? = when (id) {
     "references.toc" -> Lucide.TableOfContents
     "references.caption" -> Lucide.Captions
     "references.citation" -> Lucide.Quote
+    "ui.zotero.addEditCitation" -> Lucide.Quote
+    "ui.zotero.addNote" -> Lucide.StickyNote
+    "ui.zotero.addEditBibliography" -> Lucide.Library
+    "ui.zotero.refresh" -> Lucide.RefreshCw
+    "ui.zotero.setDocPrefs" -> Lucide.Settings2
+    "ui.zotero.removeCodes" -> Lucide.Unlink
     "references.bibliography" -> Lucide.Library
     "references.updateToc" -> Lucide.RefreshCw
     "references.updateFields" -> Lucide.RefreshCw

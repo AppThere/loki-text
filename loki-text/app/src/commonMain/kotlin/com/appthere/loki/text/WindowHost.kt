@@ -18,6 +18,9 @@ interface WindowHost {
     /** The app's other open windows. */
     fun others(): List<OpenWindow>
 
+    /** Brings this window to the front, as Zotero asks when it has finished with its own. */
+    fun toFront() {}
+
     /** Brings window [id] to the front. */
     fun focus(id: Int)
 

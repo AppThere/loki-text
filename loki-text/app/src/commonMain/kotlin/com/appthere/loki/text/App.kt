@@ -444,6 +444,13 @@ private fun AppContent(
     val speech = remember { platformSpeech() }
     var readAloud by remember { mutableStateOf<ReadAloudState?>(null) }
     var readAloudRevision by remember { mutableStateOf(0) }
+    // Bumped when a Zotero command starts; its calls are then answered until it ends, and its questions asked.
+    var zoteroRevision by remember { mutableStateOf(0) }
+    var zoteroQuestion by remember { mutableStateOf<ZoteroQuestion?>(null) }
+    var zoteroBusy by remember { mutableStateOf(false) }
+    var zoteroFailure by remember { mutableStateOf<String?>(null) }
+    // Set while an answer is on its way, so a second press doesn't send another.
+    var zoteroAnswering by remember { mutableStateOf(false) }
     // The selection's font, size and colours, for the Home tab's boxes; and the families to pick from.
     var formatState by remember { mutableStateOf(FormatState.EMPTY) }
     var fontFamilies by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -708,6 +715,11 @@ private fun AppContent(
     var lastCopied by remember { mutableStateOf<String?>(null) }
     suspend fun runCommandNow(command: String, params: JsonObject) {
         if (isReadAloud(command)) readAloudRevision++
+        if (isZotero(command)) {
+            perform { execute(command, params) }
+            if (status.isEmpty()) { zoteroBusy = true; zoteroRevision++ } else { zoteroFailure = status; status = "" }
+            return
+        }
         if (command == "format.fontDialog") {
             // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
             val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("format.state") as? JsonObject }.getOrNull() } }
@@ -1063,6 +1075,7 @@ private fun AppContent(
     }
 
     var showAbout by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
     // Bumped when the recent list changes so the start screen redraws.
     var recentsRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -1075,6 +1088,27 @@ private fun AppContent(
         readAloud = engineLock.withLock {
             withContext(Dispatchers.Default) { runCatching { parseReadAloud(engine.execute("readAloud.status")) }.getOrNull() }
         }
+    }
+    LaunchedEffect(zoteroRevision) {
+        if (zoteroRevision == 0) return@LaunchedEffect
+        do {
+            var busy = false
+            // The reply is taken up before the lock is let go, so an answer sent next isn't undone by an older reply.
+            engineLock.withLock {
+                withContext(Dispatchers.Default) { runCatching { parseZoteroPoll(engine.call("loki.zoteroPoll")) } }
+                    .onSuccess { poll ->
+                        if (poll.changed) { revision++; stylesRevision++ }
+                        if (poll.activate) windowHost?.toFront()
+                        zoteroQuestion = poll.question
+                        poll.ended?.let { if (it.failed) zoteroFailure = it.message else status = it.message }
+                        busy = poll.busy
+                    }
+                    // `loki-ffi` gives up the command when answering it fails.
+                    .onFailure { zoteroQuestion = null; zoteroFailure = it.message ?: tr("Zotero: error") }
+            }
+            zoteroBusy = busy
+            if (busy) delay(ZOTERO_POLL_MS)
+        } while (busy)
     }
     val reading = readAloud
     LaunchedEffect(reading?.playing, reading?.index, reading?.text, reading?.rate) {
@@ -1329,6 +1363,7 @@ private fun AppContent(
             // The Print dialog collects the pages and options; printing itself is [printWith].
             "file.print" -> printDialog = true
             "app.about" -> showAbout = true
+            "app.updates" -> showUpdates = true
             "app.templates" -> templateDialog = true
             "app.commands" -> showCommands = ""
             "app.theme.system", "app.theme.light", "app.theme.dark" -> setTheme(id.substringAfterLast('.'))
@@ -1404,6 +1439,7 @@ private fun AppContent(
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
+    if (showUpdates) UpdatesDialog { showUpdates = false }
     if (printDialog) PrintDialog(
         preview = { page ->
             engineLock.withLock {
@@ -1458,6 +1494,18 @@ private fun AppContent(
             onDismiss = { listLevels = null },
         )
     }
+    zoteroQuestion?.let { q ->
+        ZoteroQuestionDialog(q) { button ->
+            if (zoteroAnswering) return@ZoteroQuestionDialog
+            zoteroAnswering = true
+            scope.launch {
+                perform(requests = false) { execute("ui.zotero.answer", buildJsonObject { put("button", button) }) }
+                zoteroQuestion = null
+                zoteroAnswering = false
+            }
+        }
+    }
+    zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
     pasteSpecial?.let { req ->
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })
     }
@@ -2082,7 +2130,8 @@ private fun AppContent(
         }
         }
         if (chrome) StatusBar(
-            status = status,
+            // A Zotero command in flight is said whenever there is nothing newer to say.
+            status = status.ifEmpty { if (zoteroBusy) tr("Waiting for Zotero…") else "" },
             page = selection.caret?.page?.plus(1),
             counts = counts,
             selected = selection.rects.isNotEmpty(),
