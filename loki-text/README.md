@@ -35,6 +35,17 @@ Gradle directly for Android). iOS (needs Xcode and XcodeGen):
 app in `iosApp/` calls `MainViewControllerKt.MainViewController()`; its Xcode project is generated
 from `iosApp/project.yml` and rebuilds both libraries in its build phase.
 
+## Build and install
+
+- **JDK:** `./gradlew :app:run` works on any JDK 17+, including Android Studio's. `:app:packageDeb`, `packageMsi` and
+  `packageDmg` need a JDK that has `jpackage` (Android Studio's does not): set `JAVA_HOME` to a full JDK 21.
+- **Android release, ARM and Intel in one APK:** `ABIS="arm64-v8a x86_64" VARIANT=Release scripts/build-android.sh`
+  writes `app/build/outputs/apk/release/app-release.apk`. It is signed with the debug key, so it installs over a debug
+  build only if that build used the same key; an app with a different id or key installs beside it or needs an uninstall.
+- **Install on a device:** use a USB cable for the APK (about 120 MB; wireless debugging drops during it). When adb
+  lists the same phone twice (USB and wireless), name one: `adb -s <serial> install -r app-release.apk`, then
+  `adb -s <serial> shell monkey -p com.appthere.loki.text -c android.intent.category.LAUNCHER 1`.
+
 ## Credits
 
 Ribbon icons are [Lucide](https://lucide.dev) (ISC licence; some derived from Feather, MIT),
