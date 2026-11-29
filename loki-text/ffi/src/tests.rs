@@ -1107,3 +1107,54 @@ fn the_layout_id_moves_only_when_the_layout_does() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+/// What stands in for a page not drawn yet takes the paper's colour from `loki.pages`: it is the colour a strip has
+/// where nothing is on it.
+#[test]
+fn each_page_says_what_colour_its_paper_is_drawn() {
+    let s = loki_session_new();
+    let run = |command: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+    };
+    let agrees = |when: &str| {
+        let paper = call(s, "loki.pages", None)["result"][0]["paper"].as_str().unwrap_or_default().to_owned();
+        let (_, _, px) = slice(s, 0, 1.0, 0, 8).unwrap_or_default();
+        let drawn = px.get(..3).map(|c| format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2])).unwrap_or_default();
+        assert_eq!(paper, drawn, "{when}");
+        paper
+    };
+    let white = agrees("as it opens");
+    run("view.darkMode", "{}");
+    assert_ne!(agrees("in dark mode"), white);
+    run("view.darkMode", "{}");
+    run("design.pageColor", r##"{"color":"#1F3864"}"##);
+    assert_ne!(agrees("with a page colour"), white);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Strips drawn one after another may share work: each still shows the page as it is now, also after changes that
+/// don't lay it out again, such as which of the body and the header is dimmed.
+#[test]
+fn strips_follow_every_change_to_how_the_page_looks() {
+    let s = loki_session_new();
+    for (command, params) in [
+        ("text.insert", r#"{"text":"Body text under a header."}"#),
+        ("insert.header", "{}"),
+        ("text.insert", r#"{"text":"Header text."}"#),
+        ("insert.closeHeader", "{}"),
+        ("insert.header", "{}"),
+        ("insert.closeHeader", "{}"),
+        ("view.darkMode", "{}"),
+        ("text.insert", r#"{"text":" And more."}"#),
+        ("view.marks", "{}"),
+        ("edit.undo", "{}"),
+    ] {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+        assert_slices_stack(s, 1.0);
+    }
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}

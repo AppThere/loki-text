@@ -81,6 +81,18 @@ class PagePlanTest {
         }
     }
 
+    @Test fun evenWhatShowsStaysWithinTheLimit() {
+        // A pinch outwards from 200% on a dense screen: letter pages at 6 pixels a point, four screens of them showing.
+        val sharp = PageStrips(List(20) { PagePx(3672, 4752) }, 0, 32)
+        val pinched = PaneWindow(3 * (4752 + 32), 4 * 3200)
+        for (ahead in listOf(0L, PAGE_BYTES_BUDGET)) {
+            val strips = sharp.stripsToDraw(listOf(pinched), ahead)
+            assertTrue(bytes(strips, sharp) <= PAGE_BYTES_BUDGET, "${bytes(strips, sharp)}")
+            // What is drawn is the top of what shows, where a pinch is anchored.
+            assertTrue(strips.any { it.page == 3 && it.index == 0 }, "$strips")
+        }
+    }
+
     @Test fun thePagesNearAWindowAreThoseWithinAScreenOfIt() {
         val window = PaneWindow(30 * (LETTER.h + GAP), SCREEN)
         val near = PageStrips(List(60) { LETTER }, 0, GAP).pagesNear(window)

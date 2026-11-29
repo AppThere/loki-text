@@ -65,6 +65,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.runtime.rememberUpdatedState
@@ -118,7 +119,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -156,8 +156,20 @@ private val DESK_COLOR_DARK = Color(0xFF12141B)
 /** Focus puts the document on black, so nothing but the page draws the eye. */
 private val FOCUS_DESK = Color(0xFF000000)
 
-/** The colour of the paper as shown: black for dark pages, the paper tint when one is set, else white. */
-private fun pagePaper(darkPages: Boolean, paper: String?): Color = if (darkPages) Color.Black else paperTint(paper)?.let { formColor(it) } ?: Color.White
+/**
+ * The colour a page's paper comes out on screen: the engine's [paper] (which follows the page colour, Read Mode and
+ * Dark Mode) under the app's [tint], laid on as it is over the strips. For what stands in for pages not drawn.
+ */
+private fun pagePaper(paper: String?, tint: Color?): Color {
+    val drawn = paper?.let { formColor(it) } ?: Color.White
+    return if (tint == null) drawn else Color(drawn.red * tint.red, drawn.green * tint.green, drawn.blue * tint.blue)
+}
+
+/** The app's own tint over the pages (`view.paperColor`); none on dark pages, which it would only dim. */
+private fun pageTint(darkPages: Boolean, name: String?): Color? = if (darkPages) null else paperTint(name)?.let { formColor(it) }
+
+/** Paper darker than this (relative luminance) takes a light caret and grid. */
+private const val DARK_PAPER_LUMINANCE = 0.18f
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -301,14 +313,6 @@ private fun DrawScope.drawGridlines(pxPerPt: Float, ink: Color) {
     var y = step
     while (y < size.height) { drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f); y += step }
 }
-
-/** Dark pages: lightness inverted and the hue turned back, so white paper is black and colours keep their hue. */
-private val DARK_PAGE_FILTER = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-    0.574f, -1.43f, -0.144f, 0f, 255f,
-    -0.426f, -0.43f, -0.144f, 0f, 255f,
-    -0.426f, -1.43f, 0.856f, 0f, 255f,
-    0f, 0f, 0f, 1f, 0f,
-)))
 
 private fun DrawScope.drawSelection(sel: SelectionGeometry, page: Int, scale: Float, caretColor: Color = Color.Black) {
     for (r in sel.rects) if (r.page == page) {
@@ -1642,7 +1646,7 @@ private fun AppContent(
         val pageArea: @Composable (Modifier, Boolean) -> Unit = { areaModifier, primary -> CompositionLocalProvider(LocalDensity provides pageDensity) {
         val areaFocus = if (primary) pageFocus else remember { FocusRequester() }
         BoxWithConstraints(
-            areaModifier.background(if (flat) pagePaper(viewState.darkPages, paperColor) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
+            areaModifier.background(if (flat) pagePaper(pages.firstPt?.paper, pageTint(viewState.darkPages, paperColor)) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
                 .onGloballyPositioned { if (primary) viewportOrigin = it.positionInRoot() }
                 // Two fingers zoom; one finger is left alone so it scrolls and taps. Seen before the
                 // pages are (Initial pass) and consumed only while pinching.
@@ -1764,10 +1768,13 @@ private fun AppContent(
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
             ImeInput(Modifier.focusRequester(areaFocus)) { k -> scope.launch { runCommand(k.command, k.params) } }
             val penInk = MaterialTheme.colorScheme.primary
-            val pageFilter = if (viewState.darkPages) DARK_PAGE_FILTER else paperTint(paperColor)?.let { hex -> formColor(hex) }?.let { ColorFilter.tint(it, BlendMode.Multiply) }
-            val caretColor = if (viewState.darkPages) Color.White else Color.Black
-            val gridInk = if (viewState.darkPages) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
-            val paper = pagePaper(viewState.darkPages, paperColor)
+            // The engine draws dark pages itself; the app only lays its own tint over them.
+            val tint = pageTint(viewState.darkPages, paperColor)
+            val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
+            val paper = pagePaper(pages.firstPt?.paper, tint)
+            val darkPaper = paper.luminance() < DARK_PAPER_LUMINANCE
+            val caretColor = if (darkPaper) Color.White else Color.Black
+            val gridInk = if (darkPaper) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
             val stripsByPage = pages.strips.entries.groupBy { it.key.page }
             // Pages kept whole wherever they are: the first (the ruler lines up with it), and those something is going on in.
             val keptPages = setOfNotNull(

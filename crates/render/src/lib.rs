@@ -289,8 +289,31 @@ pub fn render_region(doc: &Document, page: &Page, w: u32, h: u32, view: Affine, 
     render_region_capped(doc, page, w, h, view, opts, wordcraft_geom::MAX_RASTER_PIXELS)
 }
 
+/// What [`render_region`] draws over a page's paper: [`page_layers`] for `opts.display`.
+pub type PageLayers = [(f32, Vec<Draw>); 2];
+
+/// [`render_region`] with the page's layers already built: drawing one page region by region builds them once. They
+/// must be those of this `doc`, `page` and `opts.display`.
+pub fn render_region_layers(doc: &Document, page: &Page, layers: &PageLayers, w: u32, h: u32, view: Affine, opts: &RenderOptions) -> Rendered {
+    render_layers_capped(doc, page, layers, (w, h), view, opts, wordcraft_geom::MAX_RASTER_PIXELS)
+}
+
 /// [`render_region`] with an explicit pixel cap (a small one in tests).
 fn render_region_capped(doc: &Document, page: &Page, w: u32, h: u32, view: Affine, opts: &RenderOptions, max_pixels: u64) -> Rendered {
+    render_layers_capped(doc, page, &page_layers(doc, page, &opts.display), (w, h), view, opts, max_pixels)
+}
+
+/// [`render_region_capped`] with the page's layers built, into `size` pixels.
+fn render_layers_capped(
+    doc: &Document,
+    page: &Page,
+    layers: &PageLayers,
+    size: (u32, u32),
+    view: Affine,
+    opts: &RenderOptions,
+    max_pixels: u64,
+) -> Rendered {
+    let (w, h) = size;
     let (w, h) = (w.clamp(1, MAX_SIDE), h.clamp(1, MAX_SIDE));
     let (cw, ch) = wordcraft_geom::fit_pixels(w, h, max_pixels);
     // Over the cap the whole picture is drawn smaller, not cropped.
@@ -308,12 +331,12 @@ fn render_region_capped(doc: &Document, page: &Page, w: u32, h: u32, view: Affin
         draw_watermark(&mut ctx, view, page, wm, opts);
     }
     // A dimmed layer is drawn whole, then faded once, so its overlaps don't darken.
-    for (alpha, items) in page_layers(doc, page, &opts.display) {
-        let faded = alpha < 1.0 && !items.is_empty();
+    for (alpha, items) in layers {
+        let faded = *alpha < 1.0 && !items.is_empty();
         if faded {
-            ctx.push_opacity_layer(alpha);
+            ctx.push_opacity_layer(*alpha);
         }
-        for it in &items {
+        for it in items {
             draw(&mut ctx, doc, it, view, &visible, opts);
         }
         if faded {

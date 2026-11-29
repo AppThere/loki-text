@@ -15,13 +15,19 @@ internal const val STRIP_ROWS = 1024
 /** [pages] stacked in the page area ([padTop] above the first, [gap] between two), each cut into strips. */
 internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
     /**
-     * The strips to have drawn while the page areas show [panes], in the order to draw them: what shows, whatever it
-     * takes, then up to a screen either side of each pane, nearest first, while the bitmaps stay within [budgetBytes].
+     * The strips to have drawn while the page areas show [panes], in the order to draw them: what shows, then up to a
+     * screen either side of each pane, nearest first, while the bitmaps stay within [budgetBytes]. What shows is drawn
+     * even past that budget, but never past [PAGE_BYTES_BUDGET]: a pinch outwards shows several screens at once.
      */
     fun stripsToDraw(panes: List<PaneWindow>, budgetBytes: Long): List<Strip> {
         val chosen = LinkedHashSet<Strip>()
-        for (pane in panes) chosen.addAll(stripsIn(pane.top.toLong(), pane.top.toLong() + pane.height))
-        var bytes = chosen.sumOf(::bytesOf)
+        var bytes = 0L
+        for (strip in panes.flatMap { stripsIn(it.top.toLong(), it.top.toLong() + it.height) }) {
+            if (strip in chosen) continue
+            if (bytes + bytesOf(strip) > PAGE_BYTES_BUDGET) break
+            bytes += bytesOf(strip)
+            chosen.add(strip)
+        }
         val ahead = panes.flatMap { pane ->
             val top = pane.top.toLong()
             val bottom = top + pane.height

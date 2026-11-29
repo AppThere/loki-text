@@ -34,6 +34,18 @@ pub struct LokiSession {
     /// The layout `loki.layoutId` last saw, and the number it gave it. Held weakly: its address isn't reused while this
     /// remembers it, and the layout itself can be let go.
     layout_seen: (Weak<DocLayout>, u64),
+    /// What the last strip drew over its page's paper, for the next one (see [`SliceLayers`]).
+    slice_layers: Option<SliceLayers>,
+}
+
+/// A page's layers, kept from strip to strip: building them takes the whole page, which in a reflowing view is the
+/// whole document. They belong to one layout, page and set of display options (dimming changes without a new layout).
+struct SliceLayers {
+    /// Held weakly, like `layout_seen`: its address isn't reused while this remembers it.
+    layout: Weak<DocLayout>,
+    page: u32,
+    display: String,
+    layers: wordcraft_render::PageLayers,
 }
 
 /// Takes back the preview in the document, if there is one: the steps recorded since it began, and no others.
@@ -70,8 +82,10 @@ unsafe fn str_arg<'a>(p: *const c_char) -> Option<&'a str> {
 /// Create a session holding a blank document. Free with [`loki_session_free`]. Null on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn loki_session_new() -> *mut LokiSession {
-    catch_unwind(|| Box::into_raw(Box::new(LokiSession { inner: Headless::default(), preview: None, layout_seen: (Weak::new(), 0) })))
-        .unwrap_or(ptr::null_mut())
+    catch_unwind(|| {
+        Box::into_raw(Box::new(LokiSession { inner: Headless::default(), preview: None, layout_seen: (Weak::new(), 0), slice_layers: None }))
+    })
+    .unwrap_or(ptr::null_mut())
 }
 
 /// Free a session. Null is ignored. The pointer must not be used afterwards.
@@ -135,9 +149,15 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         };
     }
     if method == "loki.pages" {
-        // Each page's size in points, so the app can make room for all of them and draw only the ones in view.
+        // Each page's size in points, so the app can make room for all of them and draw only the ones in view; and the
+        // colour its paper is drawn, for the places of pages not drawn yet.
         let sess = &mut session.inner.session;
-        return match catch_unwind(AssertUnwindSafe(|| sess.layout().pages.iter().map(|p| json!({"w": p.w, "h": p.h})).collect::<Vec<_>>())) {
+        return match catch_unwind(AssertUnwindSafe(|| {
+            let layout = sess.layout();
+            let c = render_options(sess).paper_of(&sess.doc);
+            let paper = format!("{:02X}{:02X}{:02X}", c.0, c.1, c.2);
+            layout.pages.iter().map(|p| json!({"w": p.w, "h": p.h, "paper": paper})).collect::<Vec<_>>()
+        })) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) laying out the pages"),
         };
@@ -431,7 +451,7 @@ pub unsafe extern "C" fn loki_render_slice(
     let Some(session) = (unsafe { s.as_mut() }) else { return ptr::null_mut() };
     let scale = if scale.is_finite() { scale.clamp(0.1, 6.0) } else { 1.0 };
     let out = catch_unwind(AssertUnwindSafe(|| {
-        let sess = &mut session.inner.session;
+        let (sess, cache) = (&mut session.inner.session, &mut session.slice_layers);
         let l = sess.layout();
         let pg = l.pages.get(usize::try_from(page).ok()?)?;
         // The page's size in pixels, rounded as `loki_render_page` does, with no limit on its height.
@@ -442,7 +462,18 @@ pub unsafe extern "C" fn loki_render_slice(
             return None;
         }
         let view = kurbo::Affine::translate((0.0, -f64::from(top))) * kurbo::Affine::scale(f64::from(scale));
-        let img = wordcraft_render::render_region(&sess.doc, pg, w, h, view, &render_options(sess));
+        let opts = render_options(sess);
+        let display = format!("{:?}", opts.display);
+        if cache.as_ref().is_some_and(|c| !ptr::eq(c.layout.as_ptr(), Arc::as_ptr(&l)) || c.page != page || c.display != display) {
+            *cache = None;
+        }
+        let kept = cache.get_or_insert_with(|| SliceLayers {
+            layout: Arc::downgrade(&l),
+            page,
+            display,
+            layers: wordcraft_layout::display::page_layers(&sess.doc, pg, &opts.display),
+        });
+        let img = wordcraft_render::render_region_layers(&sess.doc, pg, &kept.layers, w, h, view, &opts);
         Some((img.to_straight(), img.width, img.height, u32::try_from(l.pages.len()).unwrap_or(u32::MAX)))
     }));
     let Ok(Some((px, w, h, n))) = out else { return ptr::null_mut() };
