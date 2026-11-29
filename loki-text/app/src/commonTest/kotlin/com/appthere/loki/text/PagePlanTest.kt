@@ -81,6 +81,20 @@ class PagePlanTest {
         }
     }
 
+    @Test fun thePagesNearAWindowAreThoseWithinAScreenOfIt() {
+        val window = PaneWindow(30 * (LETTER.h + GAP), SCREEN)
+        val near = PageStrips(List(60) { LETTER }, 0, GAP).pagesNear(window)
+        assertTrue(30 in near && 29 in near && near.first >= 28 && near.last <= 32, "$near")
+        // Every page with a strip to be drawn is one of them.
+        val stack = PageStrips(List(60) { LETTER }, 0, GAP)
+        for (scroll in listOf(0, 700, 41 * (LETTER.h + GAP) + 900, 60 * (LETTER.h + GAP) - SCREEN)) {
+            val pane = PaneWindow(scroll, SCREEN)
+            assertTrue(stack.stripsToDraw(listOf(pane), 160L shl 20).all { it.page in stack.pagesNear(pane) }, "at $scroll")
+        }
+        assertTrue(PageStrips(emptyList(), 0, GAP).pagesNear(window).isEmpty())
+        assertTrue(stack.pagesNear(PaneWindow(Int.MAX_VALUE - 10, SCREEN)).isEmpty())
+    }
+
     @Test fun nothingToShowIsNoStrips() {
         assertTrue(PageStrips(emptyList(), PAD, GAP).stripsToDraw(listOf(PaneWindow(0, SCREEN)), 1 shl 20).isEmpty())
         assertTrue(PageStrips(listOf(PagePx(0, 0)), PAD, GAP).stripsToDraw(listOf(PaneWindow(0, SCREEN)), 1 shl 20).isEmpty())

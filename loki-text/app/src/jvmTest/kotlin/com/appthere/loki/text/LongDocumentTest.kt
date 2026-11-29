@@ -9,6 +9,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -71,6 +80,25 @@ class LongDocumentTest {
         onNode(hasContentDescriptionExactly("Page 60"), useUnmergedTree = true).performScrollTo()
         waitFor("page 60") { drawn(60) > 0 }
         waitFor("page 1 to be let go") { drawn(1) == 0 }
+    }
+
+    @Test fun theViewFollowsTheCaretToAPageFarAway() = runComposeUiTest {
+        val file = document {
+            for (n in 1..60) {
+                insertText("Sheet $n")
+                if (n < 60) execute("text.pageBreak")
+            }
+            execute("caret.docStart")
+        }
+        setContent { Box(Modifier.size(1000.dp, 700.dp)) { App(initialPath = file.path) } }
+        waitFor("page 1") { drawn(1) > 0 }
+        // A click puts the keyboard in the page area; then to the end of the document, and back.
+        onNode(hasContentDescriptionExactly("Page 1"), useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
+        waitForIdle()
+        onAllNodes(isFocused()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveEnd) } }
+        waitFor("page 60 to be shown") { drawn(60) > 0 && drawn(1) == 0 }
+        onAllNodes(isFocused()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveHome) } }
+        waitFor("page 1 to be shown again") { drawn(1) > 0 && drawn(60) == 0 }
     }
 
     /** A reflowing view's page can be taller than Compose's `Constraints` can say: what lies over it must not ask for that. */

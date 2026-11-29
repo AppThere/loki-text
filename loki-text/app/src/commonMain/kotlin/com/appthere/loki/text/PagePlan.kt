@@ -37,6 +37,15 @@ internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
         return chosen.toList()
     }
 
+    /**
+     * The pages within a screen of what [window] shows: every page with a strip to draw for it. Only these need what
+     * a page on screen has (touch, drawing over it); the others just keep their place.
+     */
+    fun pagesNear(window: PaneWindow): IntRange {
+        val found = stripsIn(window.top.toLong() - window.height, window.top.toLong() + 2L * window.height)
+        return if (found.isEmpty()) IntRange.EMPTY else found.first().page..found.last().page
+    }
+
     /** Where each page starts in the stack. */
     private val pageTops: LongArray = LongArray(pages.size).also { tops ->
         var y = padTop.toLong()
