@@ -186,6 +186,7 @@ private fun iconFor(id: String): ImageVector? = when (id) {
     "file.print" -> Lucide.Printer
     // Not an engine command: the About button in the quick-access toolbar.
     "app.about" -> Lucide.Info
+    "app.updates" -> Lucide.RefreshCw
     "edit.paste" -> Lucide.ClipboardPaste
     "edit.cut" -> Lucide.Scissors
     "edit.copy" -> Lucide.Copy

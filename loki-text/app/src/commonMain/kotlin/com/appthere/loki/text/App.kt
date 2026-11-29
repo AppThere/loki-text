@@ -1063,6 +1063,7 @@ private fun AppContent(
     }
 
     var showAbout by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
     // Bumped when the recent list changes so the start screen redraws.
     var recentsRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -1329,6 +1330,7 @@ private fun AppContent(
             // The Print dialog collects the pages and options; printing itself is [printWith].
             "file.print" -> printDialog = true
             "app.about" -> showAbout = true
+            "app.updates" -> showUpdates = true
             "app.templates" -> templateDialog = true
             "app.commands" -> showCommands = ""
             "app.theme.system", "app.theme.light", "app.theme.dark" -> setTheme(id.substringAfterLast('.'))
@@ -1404,6 +1406,7 @@ private fun AppContent(
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
+    if (showUpdates) UpdatesDialog { showUpdates = false }
     if (printDialog) PrintDialog(
         preview = { page ->
             engineLock.withLock {

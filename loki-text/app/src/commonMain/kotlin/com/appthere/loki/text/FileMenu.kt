@@ -57,6 +57,7 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
     FileMenuItem("app.uiSize.larger", "Interface Size: Larger"),
     null,
     FileMenuItem("app.commands", "All Commands…"),
+    FileMenuItem("app.updates", "Check for Updates…"),
     FileMenuItem("app.about", "About $APP_NAME"),
 )
 

@@ -226,9 +226,13 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, update checks, counted strings
+  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
+* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): the app has no updater, so a dialog
+  says it doesn't check, shows the version, and says how this platform is updated: the project page on the desktop,
+  the store or a newer APK on Android (with what uninstalling would lose), the App Store, TestFlight or Xcode on iOS.
+  Unlike the desktop's `help.checkForUpdates`, it is not an engine or `loki-ffi` command.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size and the interface language. Zoom, view
@@ -253,8 +257,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
 3. **Item 7 remainders.**
    * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
-   * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are
-     not packaged for an updater.
+   * Update checks: the app doesn't check. Desktop builds are not packaged for an updater, and no releases are
+     published to look for.
    * Translation: counted strings (plurals, "5 words") and most of the app's own dialog text still
      show in English.
 4. **Smaller gaps.** Zoom, view mode and the other view state are not saved. Alignment guides snap
