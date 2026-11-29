@@ -214,8 +214,14 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   size (File menu; the pages keep the screen's density), the SmartArt Text Pane (`ShapePanes.kt`) and a
   Format Shape pane (fill, line colour and width, size and position), and interface language
   (`I18n.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
-  command labels, tabs, groups, the File menu, the kit's dialog words and the page counter; File ›
-  Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
+  command labels, tabs, groups, the File menu, the kit's dialog words, the app's own dialogs, panes, bars,
+  messages and context menu, and counted strings by each language's plural rules (`Plurals.kt`;
+  `loki.pluralTable` asks `craft-i18n` which form a count takes). A string the catalogs don't have shows in
+  English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
+  straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
+  a variable, a list or a helper of the app's own. Still English: many labels and menu choices of the ribbon's own controls, colour names,
+  the About box's license and third-party names, and what the engine and the kit's result dialogs report.
+  File › Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
@@ -226,8 +232,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, update checks, counted strings
-  (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
+  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero and update checks. The Format Shape pane
   has not been tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
@@ -255,8 +260,6 @@ Roughly largest first. Do not assume any of these are solved without checking.
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are
      not packaged for an updater.
-   * Translation: counted strings (plurals, "5 words") and most of the app's own dialog text still
-     show in English.
 4. **Smaller gaps.** Zoom, view mode and the other view state are not saved. Alignment guides snap
    to the page, not to other objects. Untitled windows are all listed as "Untitled".
 5. **Platforms and testing.**

@@ -124,7 +124,7 @@ internal fun SmartArtTextPane(items: List<SmartArtItem>?, run: suspend (String, 
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (items == null) {
-            Text("Select a SmartArt graphic to type its text here.", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Select a SmartArt graphic to type its text here."), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         draft.forEachIndexed { i, item ->
@@ -134,7 +134,7 @@ internal fun SmartArtTextPane(items: List<SmartArtItem>?, run: suspend (String, 
                     item.text, { t -> draft = draft.mapIndexed { j, it -> if (j == i) it.copy(text = t) else it } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
-                        .semantics { contentDescription = "Item ${i + 1}, level ${item.level + 1}" }
+                        .semantics { contentDescription = trf("Item {n}, level {level}", "n" to i + 1, "level" to item.level + 1) }
                         .onFocusChanged { if (!it.isFocused && draft != items) send(draft) },
                 )
                 FlowRow {
@@ -164,13 +164,13 @@ internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject
     var lineColor by remember { mutableStateOf<String?>("000000") }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (obj == null || obj.kind == "image") {
-            Text("Select a shape or text box to format it here.", style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Select a shape or text box to format it here."), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
-        Text("Fill", style = MaterialTheme.typography.titleSmall)
+        Text(tr("Fill"), style = MaterialTheme.typography.titleSmall)
         ColorRow(none = "No fill") { hex -> go("shape.fill", buildJsonObject { if (hex == null) put("color", JsonNull) else put("color", hex) }) }
         HorizontalDivider()
-        Text("Line", style = MaterialTheme.typography.titleSmall)
+        Text(tr("Line"), style = MaterialTheme.typography.titleSmall)
         ColorRow(none = "No line") { hex -> lineColor = hex; go("shape.outline", buildJsonObject { if (hex == null) put("color", JsonNull) else put("color", hex) }) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (w in LINE_WIDTHS) FilterChip(false, {
@@ -178,12 +178,12 @@ internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject
             }, label = { Text("$w pt") })
         }
         HorizontalDivider()
-        Text("Size and position", style = MaterialTheme.typography.titleSmall)
+        Text(tr("Size and position"), style = MaterialTheme.typography.titleSmall)
         // Inches, as the rulers show them; sent in points.
         @Composable fun inch(label: String, pt: Float, set: (Float) -> JsonObject) {
             var text by remember(pt) { mutableStateOf(formatInches(pt)) }
             OutlinedTextField(
-                text, { text = it }, singleLine = true, label = { Text("$label (in)") },
+                text, { text = it }, singleLine = true, label = { Text(trf("{what} (in)", "what" to tr(label))) },
                 modifier = Modifier.width(140.dp).onFocusChanged {
                     if (!it.isFocused) text.trim().removeSuffix("\"").toFloatOrNull()?.takeIf { v -> v.isFinite() && v >= 0f }?.let { v ->
                         if (formatInches(v * 72f) != formatInches(pt)) go("arrange.bounds", set(v * 72f))
@@ -212,14 +212,14 @@ internal fun formatInches(pt: Float): String {
 @Composable
 private fun ColorRow(none: String, pick: (String?) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(false, { pick(null) }, label = { Text(none) })
+        FilterChip(false, { pick(null) }, label = { Text(tr(none)) })
         for (hex in FORM_COLORS) {
             androidx.compose.material3.Surface(
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = com.appthere.loki.kit.formColor(hex) ?: androidx.compose.ui.graphics.Color.Transparent,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 onClick = { pick(hex) },
-                modifier = Modifier.padding(2.dp).width(28.dp).semantics { contentDescription = "Colour $hex" },
+                modifier = Modifier.padding(2.dp).width(28.dp).semantics { contentDescription = trf("Colour {hex}", "hex" to hex) },
             ) { Text(" ", Modifier.padding(4.dp)) }
         }
     }

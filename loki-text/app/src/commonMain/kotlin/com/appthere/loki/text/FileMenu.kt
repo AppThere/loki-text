@@ -67,7 +67,7 @@ internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> =
     var open by remember { mutableStateOf(false) }
     KeytipTarget(tr("File"), { open = true }, fixed = FILE_KEYTIP, opensMenu = true) {
         IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
-            Icon(Lucide.Menu, contentDescription = "Menu", modifier = Modifier.size(18.dp))
+            Icon(Lucide.Menu, contentDescription = tr("Menu"), modifier = Modifier.size(18.dp))
             KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 for (item in FILE_MENU) {
                     if (item == null) { HorizontalDivider(); continue }

@@ -109,7 +109,7 @@ internal fun DropCapDialog(start: DropCapForm, fonts: List<String>, onApply: (Js
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; distanceText = null }, label = { Text(u.label) }, enabled = on)
+                    for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; distanceText = null }, label = { Text(tr(u.label)) }, enabled = on)
                 }
             }
         },

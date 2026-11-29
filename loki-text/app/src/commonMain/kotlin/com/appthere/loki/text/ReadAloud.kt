@@ -77,17 +77,17 @@ internal fun ReadAloudBar(state: ReadAloudState, onRun: (String) -> Unit) {
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val where = if (state.count > 0) "Reading ${state.index + 1} of ${state.count}" else "Nothing to read"
+        val where = if (state.count > 0) trf("Reading {index} of {count}", "index" to state.index + 1, "count" to state.count) else tr("Nothing to read")
         Text(
             state.error ?: where,
             style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
-        TextButton(onClick = { onRun("readAloud.previous") }, enabled = state.index > 0) { Text("Previous") }
-        TextButton(onClick = { onRun("readAloud.playPause") }) { Text(if (state.playing) "Pause" else "Play") }
-        TextButton(onClick = { onRun("readAloud.next") }, enabled = !state.last) { Text("Next") }
+        TextButton(onClick = { onRun("readAloud.previous") }, enabled = state.index > 0) { Text(tr("Previous")) }
+        TextButton(onClick = { onRun("readAloud.playPause") }) { Text(if (state.playing) tr("Pause") else tr("Play")) }
+        TextButton(onClick = { onRun("readAloud.next") }, enabled = !state.last) { Text(tr("Next")) }
         Spacer(Modifier.padding(4.dp))
-        TextButton(onClick = { onRun("readAloud.stop") }) { Text("Stop") }
+        TextButton(onClick = { onRun("readAloud.stop") }) { Text(tr("Stop")) }
     }
 }
 

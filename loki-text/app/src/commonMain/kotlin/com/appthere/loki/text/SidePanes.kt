@@ -65,10 +65,10 @@ private fun objects(e: JsonElement?): List<JsonObject> = (e as? JsonArray).orEmp
 private const val MAX_PANE_ROWS = 500
 
 private fun changeVerb(kind: String) = when (kind) {
-    "insert" -> "Inserted"
-    "delete" -> "Deleted"
-    "format" -> "Formatted"
-    "move" -> "Moved"
+    "insert" -> tr("Inserted")
+    "delete" -> tr("Deleted")
+    "format" -> tr("Formatted")
+    "move" -> tr("Moved")
     else -> fieldLabel(kind.ifEmpty { "change" })
 }
 
@@ -77,10 +77,10 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
     PaneKind.Styles -> PaneContent(
         objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
             val id = o.text("id").ifEmpty { return@mapNotNull null }
-            PaneRow(o.text("name").ifEmpty { id }, fieldLabel(o.text("kind")), tap = PaneAction("Apply", listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
+            PaneRow(o.text("name").ifEmpty { id }, fieldLabel(o.text("kind")), tap = PaneAction(tr("Apply"), listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
         },
-        "This document has no styles.",
-        listOf(PaneAction("New Style…", ui = "styles.create"), PaneAction("Manage Styles…", ui = "styles.manage")),
+        tr("This document has no styles."),
+        listOf(PaneAction(tr("New Style…"), ui = "styles.create"), PaneAction(tr("Manage Styles…"), ui = "styles.manage")),
     )
     PaneKind.Clipboard -> PaneContent(
         objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
@@ -89,13 +89,13 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             val objectsIn = o.int("objects") ?: 0
             val detail = listOfNotNull(trn(o.int("chars") ?: 0, "{n} character", "{n} characters"), if (objectsIn > 0) trn(objectsIn, "{n} object", "{n} objects") else null).joinToString(" · ")
             PaneRow(
-                o.text("preview").ifBlank { "(no text)" }, detail,
-                tap = PaneAction("Paste", listOf(PaneStep("edit.pasteClipboardItem", at))),
-                actions = listOf(PaneAction("Delete", listOf(PaneStep("edit.deleteClipboardItem", at)))),
+                o.text("preview").ifBlank { tr("(no text)") }, detail,
+                tap = PaneAction(tr("Paste"), listOf(PaneStep("edit.pasteClipboardItem", at))),
+                actions = listOf(PaneAction(tr("Delete"), listOf(PaneStep("edit.deleteClipboardItem", at)))),
             )
         },
-        "Nothing has been copied yet.",
-        listOf(PaneAction("Clear All", listOf(PaneStep("edit.clearClipboard")))),
+        tr("Nothing has been copied yet."),
+        listOf(PaneAction(tr("Clear All"), listOf(PaneStep("edit.clearClipboard")))),
     )
     PaneKind.Reviewing -> PaneContent(
         objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
@@ -106,55 +106,55 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             PaneRow(
                 "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { "(formatting)" }}",
                 listOf(o.text("author"), o.text("date").take(10)).filter { it.isNotEmpty() }.joinToString(" · "),
-                tap = PaneAction("Go to", listOf(go)),
-                actions = listOf(PaneAction("Accept", listOf(go, PaneStep("review.accept"))), PaneAction("Reject", listOf(go, PaneStep("review.reject")))),
+                tap = PaneAction(tr("Go to"), listOf(go)),
+                actions = listOf(PaneAction(tr("Accept"), listOf(go, PaneStep("review.accept"))), PaneAction(tr("Reject"), listOf(go, PaneStep("review.reject")))),
             )
         },
-        "There are no tracked changes.",
-        listOf(PaneAction("Accept All", listOf(PaneStep("review.acceptAll"))), PaneAction("Reject All", listOf(PaneStep("review.rejectAll")))),
+        tr("There are no tracked changes."),
+        listOf(PaneAction(tr("Accept All"), listOf(PaneStep("review.acceptAll"))), PaneAction(tr("Reject All"), listOf(PaneStep("review.rejectAll")))),
     )
     PaneKind.Accessibility -> PaneContent(
         objects((result as? JsonObject)?.get("issues")).take(MAX_PANE_ROWS).map { o ->
-            PaneRow(o.text("issue").ifEmpty { "Issue" }, listOf(fieldLabel(o.text("kind")), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
+            PaneRow(o.text("issue").ifEmpty { tr("Issue") }, listOf(fieldLabel(o.text("kind")), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
         },
-        "No accessibility issues found.",
+        tr("No accessibility issues found."),
     )
     PaneKind.StyleInspector -> {
         val o = result as? JsonObject
         fun level(key: String, name: String): List<PaneRow> {
             val part = o?.get(key) as? JsonObject ?: return emptyList()
             val direct = (part["direct"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            fun clear(what: String) = listOf(PaneAction("Clear", listOf(PaneStep("styles.inspectorClear", buildJsonObject { put("level", what) }))))
+            fun clear(what: String) = listOf(PaneAction(tr("Clear"), listOf(PaneStep("styles.inspectorClear", buildJsonObject { put("level", what) }))))
             return listOf(
-                PaneRow("$name style", part.text("styleName").ifEmpty { "None" }, actions = clear("${key}Style")),
-                PaneRow("$name formatting", direct.joinToString(", ").ifEmpty { "None" }, actions = clear("${key}Formatting")),
+                PaneRow(trf("{name} style", "name" to tr(name)), part.text("styleName").ifEmpty { tr("None") }, actions = clear("${key}Style")),
+                PaneRow(trf("{name} formatting", "name" to tr(name)), direct.joinToString(", ").ifEmpty { tr("None") }, actions = clear("${key}Formatting")),
             )
         }
-        PaneContent(level("paragraph", "Paragraph") + level("character", "Character"), "Nothing to inspect here.")
+        PaneContent(level("paragraph", "Paragraph") + level("character", "Character"), tr("Nothing to inspect here."))
     }
     PaneKind.Selection -> PaneContent(
         objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
             val index = o.int("index") ?: return@mapNotNull null
             val hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true
             PaneRow(
-                o.text("name").ifEmpty { "Object ${index + 1}" }, fieldLabel(o.text("kind")) + if (hidden) " · hidden" else "",
-                tap = PaneAction("Select", listOf(PaneStep("select.objects", buildJsonObject { put("index", index) }))),
+                o.text("name").ifEmpty { trf("Object {n}", "n" to index + 1) }, fieldLabel(o.text("kind")) + if (hidden) " · " + tr("hidden") else "",
+                tap = PaneAction(tr("Select"), listOf(PaneStep("select.objects", buildJsonObject { put("index", index) }))),
             )
         },
-        "This document has no pictures, shapes or text boxes.",
+        tr("This document has no pictures, shapes or text boxes."),
     )
     PaneKind.Comments, PaneKind.AltText, PaneKind.SmartArtText, PaneKind.FormatShape -> PaneContent(emptyList(), "")
 }
 
 /** The Alt Text pane: what the selected object says, and the way to change it. */
 internal fun altTextPane(picture: PictureState?, disabled: String?): PaneContent {
-    if (disabled != null && picture == null) return PaneContent(emptyList(), "Select a picture, shape or text box to describe it.")
+    if (disabled != null && picture == null) return PaneContent(emptyList(), tr("Select a picture, shape or text box to describe it."))
     val rows = listOf(
-        PaneRow("Description", picture?.alt?.ifBlank { null } ?: "None"),
-        PaneRow("Title", picture?.title?.ifBlank { null } ?: "None"),
-        PaneRow("Decorative", if (picture?.decorative == true) "Yes" else "No"),
+        PaneRow(tr("Description"), picture?.alt?.ifBlank { null } ?: tr("None")),
+        PaneRow(tr("Title"), picture?.title?.ifBlank { null } ?: tr("None")),
+        PaneRow(tr("Decorative"), if (picture?.decorative == true) tr("Yes") else tr("No")),
     )
-    return PaneContent(rows, "", listOf(PaneAction("Edit…", ui = "object.altText")))
+    return PaneContent(rows, "", listOf(PaneAction(tr("Edit…"), ui = "object.altText")))
 }
 
 /**
@@ -185,7 +185,7 @@ internal fun PaneHost(
         Column {
             if (open.size > 1) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in open) FilterChip(k == kind, { chosen = k }, label = { Text(k.title) })
+                    for (k in open) FilterChip(k == kind, { chosen = k }, label = { Text(tr(k.title)) })
                 }
                 HorizontalDivider()
             }
@@ -224,10 +224,10 @@ private fun DataPane(
             error = ""
             for (step in a.steps) {
                 val failed = run(step.command, step.params).exceptionOrNull()
-                if (failed != null) { error = failed.message ?: "Failed"; break }
+                if (failed != null) { error = failed.message ?: tr("Failed"); break }
             }
             reload()
         }
     }
-    PaneList(kind.title, content, error, ::perform, onClose, modifier)
+    PaneList(tr(kind.title), content, error, ::perform, onClose, modifier)
 }

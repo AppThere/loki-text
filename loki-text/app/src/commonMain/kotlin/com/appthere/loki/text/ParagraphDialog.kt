@@ -122,35 +122,35 @@ internal fun ParagraphDialog(start: ParaForm, onApply: (JsonObject) -> Unit, onD
         OutlinedTextField(value, set, label = { Text(label) }, singleLine = true, modifier = modifier, placeholder = { Text("—") })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Paragraph") },
+        title = { Text(tr("Paragraph")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Alignment", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Alignment"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((id, name) in ALIGNMENTS) FilterChip(f.align == id, { f = f.copy(align = id) }, label = { Text(name) })
+                    for ((id, name) in ALIGNMENTS) FilterChip(f.align == id, { f = f.copy(align = id) }, label = { Text(tr(name)) })
                 }
-                Text("Indentation (pt)", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Indentation (pt)"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Num("Left", f.left, Modifier.weight(1f)) { f = f.copy(left = it) }
-                    Num("Right", f.right, Modifier.weight(1f)) { f = f.copy(right = it) }
-                    Num("First line", f.first, Modifier.weight(1f)) { f = f.copy(first = it) }
+                    Num(tr("Left"), f.left, Modifier.weight(1f)) { f = f.copy(left = it) }
+                    Num(tr("Right"), f.right, Modifier.weight(1f)) { f = f.copy(right = it) }
+                    Num(tr("First line"), f.first, Modifier.weight(1f)) { f = f.copy(first = it) }
                 }
-                Text("Spacing", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Spacing"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Num("Before (pt)", f.before, Modifier.weight(1f)) { f = f.copy(before = it) }
-                    Num("After (pt)", f.after, Modifier.weight(1f)) { f = f.copy(after = it) }
-                    Num("Line (×)", f.line, Modifier.weight(1f)) { f = f.copy(line = it) }
+                    Num(tr("Before (pt)"), f.before, Modifier.weight(1f)) { f = f.copy(before = it) }
+                    Num(tr("After (pt)"), f.after, Modifier.weight(1f)) { f = f.copy(after = it) }
+                    Num(tr("Line (×)"), f.line, Modifier.weight(1f)) { f = f.copy(line = it) }
                 }
-                Flag("Don't add space between paragraphs of the same style", f.contextualSpacing) { f = f.copy(contextualSpacing = it) }
-                Text("Line and page breaks", style = MaterialTheme.typography.labelLarge)
-                Flag("Widow/orphan control", f.widowControl) { f = f.copy(widowControl = it) }
-                Flag("Keep with next", f.keepNext) { f = f.copy(keepNext = it) }
-                Flag("Keep lines together", f.keepLines) { f = f.copy(keepLines = it) }
-                Flag("Page break before", f.pageBreakBefore) { f = f.copy(pageBreakBefore = it) }
+                Flag(tr("Don't add space between paragraphs of the same style"), f.contextualSpacing) { f = f.copy(contextualSpacing = it) }
+                Text(tr("Line and page breaks"), style = MaterialTheme.typography.labelLarge)
+                Flag(tr("Widow/orphan control"), f.widowControl) { f = f.copy(widowControl = it) }
+                Flag(tr("Keep with next"), f.keepNext) { f = f.copy(keepNext = it) }
+                Flag(tr("Keep lines together"), f.keepLines) { f = f.copy(keepLines = it) }
+                Flag(tr("Page break before"), f.pageBreakBefore) { f = f.copy(pageBreakBefore = it) }
             }
         },
-        confirmButton = { TextButton(enabled = !invalid, onClick = { onApply(paraChanges(start, f) ?: JsonObject(emptyMap())) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = !invalid, onClick = { onApply(paraChanges(start, f) ?: JsonObject(emptyMap())) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 

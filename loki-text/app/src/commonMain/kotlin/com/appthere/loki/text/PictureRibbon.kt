@@ -204,7 +204,7 @@ private fun PictureBorderButton(env: RibbonEnv) {
         KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val head = MaterialTheme.typography.labelSmall
             val dim = MaterialTheme.colorScheme.outline
-            Text("Width (pixels)", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Width (pixels)"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 5) {
                 for (w in PICTURE_BORDER_WIDTHS) {
                     KeytipTarget("$w", { width = w }) {
@@ -212,7 +212,7 @@ private fun PictureBorderButton(env: RibbonEnv) {
                     }
                 }
             }
-            Text("Color", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Color"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
                 for (sw in FONT_COLORS) {
                     KeytipTarget(sw.name, { color = sw }) {
@@ -229,7 +229,7 @@ private fun PictureBorderButton(env: RibbonEnv) {
                 open = false
                 env.onRunWith("picture.border", buildJsonObject { put("width", width); put("color", color.param) })
             }
-            Text("Reset Picture removes a border.", style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            Text(tr("Reset Picture removes a border."), style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
     }
 }
@@ -241,19 +241,19 @@ private fun PictureAltTextDialog(pic: PictureState?, onSubmit: (JsonObject) -> U
     var decorative by remember { mutableStateOf(pic?.decorative == true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Alt Text") },
+        title = { Text(tr("Alt Text")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(text, { text = it }, label = { Text("Description") }, minLines = 3, enabled = !decorative, modifier = Modifier.width(288.dp))
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, enabled = !decorative, modifier = Modifier.width(288.dp))
+                OutlinedTextField(text, { text = it }, label = { Text(tr("Description")) }, minLines = 3, enabled = !decorative, modifier = Modifier.width(288.dp))
+                OutlinedTextField(title, { title = it }, label = { Text(tr("Title")) }, singleLine = true, enabled = !decorative, modifier = Modifier.width(288.dp))
                 Row(Modifier.clickable { decorative = !decorative }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(decorative, onCheckedChange = null, modifier = Modifier.padding(8.dp))
-                    Text("Mark as decorative", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Mark as decorative"), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         },
-        confirmButton = { TextButton({ onSubmit(pictureAltParams(text, title, decorative)) }) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ onSubmit(pictureAltParams(text, title, decorative)) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -264,22 +264,22 @@ private fun CropDialog(crop: List<Float>, onSubmit: (JsonObject) -> Unit, onDism
     val params = cropParams(values)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Crop") },
+        title = { Text(tr("Crop")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Percent of the picture to trim from each side.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(tr("Percent of the picture to trim from each side."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(values[0], { set(0, it) }, label = { Text("Left %") }, singleLine = true, modifier = Modifier.width(120.dp))
-                    OutlinedTextField(values[2], { set(2, it) }, label = { Text("Right %") }, singleLine = true, modifier = Modifier.width(120.dp))
+                    OutlinedTextField(values[0], { set(0, it) }, label = { Text(tr("Left %")) }, singleLine = true, modifier = Modifier.width(120.dp))
+                    OutlinedTextField(values[2], { set(2, it) }, label = { Text(tr("Right %")) }, singleLine = true, modifier = Modifier.width(120.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(values[1], { set(1, it) }, label = { Text("Top %") }, singleLine = true, modifier = Modifier.width(120.dp))
-                    OutlinedTextField(values[3], { set(3, it) }, label = { Text("Bottom %") }, singleLine = true, modifier = Modifier.width(120.dp))
+                    OutlinedTextField(values[1], { set(1, it) }, label = { Text(tr("Top %")) }, singleLine = true, modifier = Modifier.width(120.dp))
+                    OutlinedTextField(values[3], { set(3, it) }, label = { Text(tr("Bottom %")) }, singleLine = true, modifier = Modifier.width(120.dp))
                 }
-                TextButton({ values = listOf("0", "0", "0", "0") }) { Text("Remove Crop") }
+                TextButton({ values = listOf("0", "0", "0", "0") }) { Text(tr("Remove Crop")) }
             }
         },
-        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }

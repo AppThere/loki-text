@@ -73,17 +73,17 @@ internal fun RecipientsDialog(start: RecipientTable, error: String?, onSave: (Re
     SheetDialog(
         tr("Edit recipient list"), trn(t.rows.size, "{n} record", "{n} records"), onDismiss, maxWidth = 900,
         buttons = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-            TextButton(onClick = { onSave(t) }) { Text("Save") }
+            TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
+            TextButton(onClick = { onSave(t) }) { Text(tr("Save")) }
         },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(newField, { newField = it }, singleLine = true, label = { Text("New field") }, modifier = Modifier.width(200.dp))
-                TextButton(onClick = { t = t.withField(newField.trim()); newField = "" }, enabled = t.canAddField(newField)) { Text("Add field") }
-                TextButton(onClick = { t = t.withRow() }, enabled = t.fields.isNotEmpty()) { Text("Add record") }
+                OutlinedTextField(newField, { newField = it }, singleLine = true, label = { Text(tr("New field")) }, modifier = Modifier.width(200.dp))
+                TextButton(onClick = { t = t.withField(newField.trim()); newField = "" }, enabled = t.canAddField(newField)) { Text(tr("Add field")) }
+                TextButton(onClick = { t = t.withRow() }, enabled = t.fields.isNotEmpty()) { Text(tr("Add record")) }
             }
-            if (t.fields.isEmpty()) Text("This list has no fields yet. Add one to begin.", style = MaterialTheme.typography.bodyMedium)
+            if (t.fields.isEmpty()) Text(tr("This list has no fields yet. Add one to begin."), style = MaterialTheme.typography.bodyMedium)
             Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     t.fields.forEachIndexed { i, name ->
@@ -97,7 +97,7 @@ internal fun RecipientsDialog(start: RecipientTable, error: String?, onSave: (Re
                 t.rows.forEachIndexed { r, cells ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         cells.forEachIndexed { c, v -> OutlinedTextField(v, { t = t.withCell(r, c, it) }, singleLine = true, modifier = Modifier.width(160.dp)) }
-                        TextButton(onClick = { t = t.withoutRow(r) }) { Text("Delete") }
+                        TextButton(onClick = { t = t.withoutRow(r) }) { Text(tr("Delete")) }
                     }
                 }
             }

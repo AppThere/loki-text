@@ -56,25 +56,25 @@ fun AboutDialog(onDismiss: () -> Unit) {
     var tab by remember { mutableStateOf(LicenseTab.Mit) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
         title = {
             Column {
                 Text(APP_NAME, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Version $APP_VERSION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                Text(trf("Version {version}", "version" to APP_VERSION), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
             }
         },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Heading("Editing engine")
-                        Text("$APP_NAME is built on WordCraft, an open-source word processing engine.", style = MaterialTheme.typography.bodyMedium)
+                        Heading(tr("Editing engine"))
+                        Text(trf("{app} is built on WordCraft, an open-source word processing engine.", "app" to APP_NAME), style = MaterialTheme.typography.bodyMedium)
                         Text(ENGINE_CREDIT, style = MaterialTheme.typography.bodySmall)
                         Text(ENGINE_URL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
 
-                        Heading("License")
+                        Heading(tr("License"))
                         Text(
-                            "WordCraft and this app are offered under the MIT License or the Apache License, Version 2.0, at your option. The full texts are below.",
+                            tr("WordCraft and this app are offered under the MIT License or the Apache License, Version 2.0, at your option. The full texts are below."),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -88,7 +88,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                 SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Heading("Third-party software")
+                        Heading(tr("Third-party software"))
                         for ((name, license) in THIRD_PARTY) {
                             Column {
                                 Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -96,7 +96,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                             }
                         }
                         Text(
-                            "Fonts, hyphenation data and Rust libraries bundled with the WordCraft engine carry their own licenses; they are listed in the NOTICE and ATTRIBUTION.md files of the WordCraft source.",
+                            tr("Fonts, hyphenation data and Rust libraries bundled with the WordCraft engine carry their own licenses; they are listed in the NOTICE and ATTRIBUTION.md files of the WordCraft source."),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }

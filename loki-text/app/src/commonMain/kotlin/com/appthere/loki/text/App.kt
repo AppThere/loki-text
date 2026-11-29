@@ -211,7 +211,7 @@ private var lastWarning: String? = null
 
 /** Logs [what] failed with [e] (once per distinct message) and returns [fallback], so a broken engine call is visible, not silent. */
 private fun <T> warnOnce(what: String, e: Throwable, fallback: T): T {
-    val msg = "$what failed: ${e.message ?: e::class.simpleName}"
+    val msg = trf("{what} failed: {why}", "what" to what, "why" to (e.message ?: e::class.simpleName.orEmpty()))
     if (msg != lastWarning) {
         lastWarning = msg
         println(msg)
@@ -265,7 +265,7 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 private const val MAX_PAGE_PX_PER_PT = 6f
 
 /** What a screen reader is told about page [i] (from 0), drawn or not. */
-private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = "Page ${i + 1}"; role = Role.Image }
+private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = trf("Page {page}", "page" to i + 1); role = Role.Image }
 
 /** Moves the caret to a pixel position on a rendered page; the engine takes points. */
 private fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boolean) {
@@ -802,7 +802,7 @@ private fun AppContent(
             // The engine lists what the clipboard can be pasted as; this UI asks which.
             val listed = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute(command, p) }.getOrNull() } }
             val formats = parsePasteFormats(listed)
-            if (formats.isEmpty()) status = "The clipboard is empty" else pasteSpecial = PasteSpecialRequest(formats, p)
+            if (formats.isEmpty()) status = tr("The clipboard is empty") else pasteSpecial = PasteSpecialRequest(formats, p)
             return
         }
         perform {
@@ -1190,7 +1190,7 @@ private fun AppContent(
                 parseOptions(r)
             }
         }
-        if (optionsForm == null) optionsError = "The settings could not be read"
+        if (optionsForm == null) optionsError = tr("The settings could not be read")
     }
     fun applyOptions(changes: JsonObject) {
         scope.launch {
@@ -1216,7 +1216,7 @@ private fun AppContent(
                 r.map { parseRecipients(it) }
             }
         }
-        table.onFailure { status = it.message ?: "The recipient list could not be read"; return }
+        table.onFailure { status = it.message ?: tr("The recipient list could not be read"); return }
         recipients = table.getOrNull() ?: RecipientTable(emptyList(), emptyList())
         recipientsError = null
     }
@@ -1245,7 +1245,7 @@ private fun AppContent(
         var r: JsonElement? = null
         customizing("tools.customizeRibbon") { perform(requests = false) { r = execute("tools.customizeRibbon", params) } }
         if (status.isNotEmpty()) return Result.failure(IllegalStateException(status.also { status = "" }))
-        return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException("The ribbon layout could not be read"))
+        return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException(tr("The ribbon layout could not be read")))
     }
     suspend fun openRibbonDialog() {
         ribbonCall(JsonObject(emptyMap()))
@@ -1262,20 +1262,20 @@ private fun AppContent(
         val host = windowHost
         val others = host?.others().orEmpty()
         when (id) {
-            "view.switchWindows" -> if (others.isEmpty()) status = "This is the only open window" else switchWindows = others
+            "view.switchWindows" -> if (others.isEmpty()) status = tr("This is the only open window") else switchWindows = others
             "view.arrangeAll" -> status = when {
-                host == null -> "This device shows one window at a time"
-                others.isEmpty() -> "This is the only open window"
+                host == null -> tr("This device shows one window at a time")
+                others.isEmpty() -> tr("This is the only open window")
                 else -> host.arrangeAll() ?: ""
             }
             "view.sideBySide" -> when {
                 sideBySideWith != null -> { host?.sideBySide(sideBySideWith!!, false); sideBySideWith = null; syncScroll = false; host?.setSyncScroll(false) }
-                host == null -> status = "This device shows one window at a time"
-                others.isEmpty() -> status = "Open another document to compare it with this one"
+                host == null -> status = tr("This device shows one window at a time")
+                others.isEmpty() -> status = tr("Open another document to compare it with this one")
                 others.size == 1 -> startSideBySide(others.single().id)
                 else -> pickSideBySide = others
             }
-            "view.syncScroll" -> if (sideBySideWith == null) status = "Turn on View Side by Side first" else { syncScroll = !syncScroll; host?.setSyncScroll(syncScroll) }
+            "view.syncScroll" -> if (sideBySideWith == null) status = tr("Turn on View Side by Side first") else { syncScroll = !syncScroll; host?.setSyncScroll(syncScroll) }
         }
     }
 
@@ -1294,7 +1294,7 @@ private fun AppContent(
             id == "tools.customizeRibbon" -> openRibbonDialog()
             id == "file.info" || id == "file.properties" -> infoDialog = true
             id == "file.options" -> optionsPane = OptionsPane.General
-            id == "shape.link" -> { linkMode = true; status = "Tap the empty text box the text should continue in" }
+            id == "shape.link" -> { linkMode = true; status = tr("Tap the empty text box the text should continue in") }
             c == null || id in APP_DIALOGS || id in LOCAL_PANES || id in CLIPBOARD_COMMANDS || id == "tools.search" -> runCommand(id)
             c.needsInput || (FORM_DEFAULTS[id]?.opensForm == true && c.hasParams) -> commandForm = c
             !c.mutates -> executeFromUi(c, JsonObject(emptyMap()))?.let { status = it }
@@ -1352,12 +1352,12 @@ private fun AppContent(
             "print" -> runFileMenu("file.print")
             "openFile" -> runFileMenu("file.open")
             // Installed fonts are part of the font list already; reading it again picks up any added since.
-            "loadSystemFonts" -> { fontsRevision++; status = "The fonts installed on this device are in the font list" }
+            "loadSystemFonts" -> { fontsRevision++; status = tr("The fonts installed on this device are in the font list") }
             "customizeKeyboard" -> openKeyboard()
             "customizeRibbon" -> openRibbonDialog()
             "exportPdf" -> exportTo("file.exportPdf")
             "exportPng" -> exportTo("file.exportPng")
-            "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = "This device shows one document at a time"
+            "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = tr("This device shows one document at a time")
             "commands" -> showCommands = ""
             "options" -> optionsPane = OptionsPane.forId(text("pane"))
             "find" -> findBar = (findBar ?: FindState()).copy(mode = FindMode.Find)
@@ -1387,7 +1387,7 @@ private fun AppContent(
     val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> scope.launch { runFileMenu(id) } } })
     val quickCommands: @Composable () -> Unit = {
         // The Quick Access Toolbar's commands as the person arranged them (the engine's list); Undo and Redo until it is read.
-        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS
+        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
         qat.forEachIndexed { i, (label, command, shortcut) ->
             // Numbered from 1, as the toolbar's keytips are, beside the tab letters.
             CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, keytip = if (i < 9) "${i + 1}" else null) {
@@ -1396,7 +1396,7 @@ private fun AppContent(
         }
         // Every command by name, at every window size: the way to what the ribbon has no room for.
         Box {
-            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = tr("Search all commands"), modifier = Modifier.size(18.dp)) }
             SearchKeytipBadge()
         }
     }
@@ -1419,10 +1419,10 @@ private fun AppContent(
     keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
     ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
     switchWindows?.let { list ->
-        WindowListDialog("Switch windows", windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
+        WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
     }
     pickSideBySide?.let { list ->
-        WindowListDialog("Compare side by side with", list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
+        WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
     }
     if (languageDialog) LanguageDialog(onPick = { code ->
         languageDialog = false
@@ -1550,13 +1550,13 @@ private fun AppContent(
     pendingAction?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingAction = null },
-            title = { Text("Save changes?") },
-            text = { Text("This document has changes that are not saved. If you don't save them, they will be lost.") },
+            title = { Text(tr("Save changes?")) },
+            text = { Text(tr("This document has changes that are not saved. If you don't save them, they will be lost.")) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
                     scope.launch { if (saveDocument()) action() }
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
             dismissButton = {
                 Row {
@@ -1567,8 +1567,8 @@ private fun AppContent(
                             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
                             action()
                         }
-                    }) { Text("Don't save") }
-                    TextButton(onClick = { pendingAction = null }) { Text("Cancel") }
+                    }) { Text(tr("Don't save")) }
+                    TextButton(onClick = { pendingAction = null }) { Text(tr("Cancel")) }
                 }
             },
         )
@@ -1957,7 +1957,7 @@ private fun AppContent(
                                             if (linkMode) {
                                                 linkMode = false
                                                 val box = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox }.getOrNull() } }
-                                                if (box == null) status = "Not linked: tap a text box"
+                                                if (box == null) status = tr("Not linked: tap a text box")
                                                 else perform { execute("shape.link", buildJsonObject { put("target", box) }) }
                                                 return@launch
                                             }
@@ -2175,7 +2175,7 @@ private fun StatusBar(
                     KeytipDropdownMenu(expanded = zoomMenu, onDismissRequest = { zoomMenu = false }) {
                         for ((label, command) in ZOOM_CHOICES) {
                             val choose = { zoomMenu = false; onView(command) }
-                            KeytipTarget(label, choose, badge = Alignment.CenterEnd) { DropdownMenuItem(text = { Text(label) }, onClick = choose) }
+                            KeytipTarget(tr(label), choose, badge = Alignment.CenterEnd) { DropdownMenuItem(text = { Text(tr(label)) }, onClick = choose) }
                         }
                     }
                 }
@@ -2184,14 +2184,14 @@ private fun StatusBar(
         if (sizeClass != SizeClass.Compact) {
             val step = 0.1f
             IconButton(onClick = { onZoom(((zoom - step) * 10).roundToInt() / 10f) }, enabled = zoom > MIN_ZOOM, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(16.dp))
+                Icon(Lucide.ZoomOut, contentDescription = tr("Zoom out"), modifier = Modifier.size(16.dp))
             }
             // Clicking the percentage returns to 100%.
             TextButton(onClick = { onZoom(1f) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) {
                 Text("${(zoom * 100).roundToInt()}%", style = small)
             }
             IconButton(onClick = { onZoom(((zoom + step) * 10).roundToInt() / 10f) }, enabled = zoom < MAX_ZOOM, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(16.dp))
+                Icon(Lucide.ZoomIn, contentDescription = tr("Zoom in"), modifier = Modifier.size(16.dp))
             }
         }
         for ((label, cmd, active) in listOf(Triple("Print", "view.printLayout", !flat), Triple("Web", "view.webLayout", flat))) {
@@ -2200,7 +2200,8 @@ private fun StatusBar(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.height(28.dp),
             ) {
-                Text(label, style = small, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Normal)
+                // With a context: these name views (Print Layout), and the plain "Print" is the verb.
+                Text(tr(label, "view"), style = small, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Normal)
             }
         }
     }

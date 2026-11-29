@@ -147,19 +147,19 @@ internal fun NavPane(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     query, { query = it; if (it.isNotEmpty()) tab = NavTab.Results }, singleLine = true,
-                    placeholder = { Text("Search document") }, modifier = Modifier.weight(1f),
+                    placeholder = { Text(tr("Search document")) }, modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = "Close navigation pane", modifier = Modifier.size(18.dp)) }
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close navigation pane"), modifier = Modifier.size(18.dp)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (t in NavTab.entries) FilterChip(tab == t, { tab = t }, label = { Text(t.label) })
+                for (t in NavTab.entries) FilterChip(tab == t, { tab = t }, label = { Text(tr(t.label)) })
             }
             HorizontalDivider()
             when (tab) {
                 NavTab.Headings -> {
                     val items = headings.items
                     if (items.isEmpty()) {
-                        Text("Apply Heading styles to see an outline of your document here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                        Text(tr("Apply Heading styles to see an outline of your document here."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                     } else {
                         val children = hasChildren(items)
                         val keys = items.map { "${it.level}:${it.text}" }
@@ -178,7 +178,7 @@ internal fun NavPane(
                                 ) {
                                     if (children[i]) {
                                         IconButton(onClick = { collapsed = if (keys[i] in collapsed) collapsed - keys[i] else collapsed + keys[i] }, modifier = Modifier.size(24.dp)) {
-                                            Icon(if (flags[i]) Lucide.ChevronRight else Lucide.ChevronDown, contentDescription = if (flags[i]) "Expand" else "Collapse", modifier = Modifier.size(16.dp))
+                                            Icon(if (flags[i]) Lucide.ChevronRight else Lucide.ChevronDown, contentDescription = if (flags[i]) tr("Expand") else tr("Collapse"), modifier = Modifier.size(16.dp))
                                         }
                                     } else {
                                         Box(Modifier.size(24.dp))
@@ -192,7 +192,7 @@ internal fun NavPane(
                 NavTab.Pages -> LazyColumn {
                     itemsIndexed(List(pages.coerceIn(0, 5000)) { it + 1 }) { _, n ->
                         Text(
-                            "Page $n",
+                            trf("Page {page}", "page" to n),
                             fontWeight = if (n == currentPage) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.fillMaxWidth()
                                 .background(if (n == currentPage) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)

@@ -164,34 +164,34 @@ fun TableDialogView(dialog: TableDialog, table: TableState?, on: Set<String>, on
 private fun FormDialog(title: String, params: JsonObject?, onSubmit: (JsonObject) -> Unit, onDismiss: () -> Unit, body: @Composable () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(tr(title)) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { body() } },
-        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ params?.let(onSubmit) }, enabled = params != null) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
 @Composable
 private fun Field(label: String, value: String, modifier: Modifier = Modifier.width(140.dp), onChange: (String) -> Unit) =
-    OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, modifier = modifier)
+    OutlinedTextField(value, onChange, label = { Text(tr(label)) }, singleLine = true, modifier = modifier)
 
 @Composable
 private fun Check(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked, onCheckedChange = null, modifier = Modifier.padding(8.dp))
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(tr(label), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 @Composable
-private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun Heading(text: String) = Text(tr(text), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
 /** One chip per choice, as (label, value); [selected] is a value. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun Chips(choices: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((label, value) in choices) FilterChip(selected = selected == value, onClick = { onPick(value) }, label = { Text(label) })
+        for ((label, value) in choices) FilterChip(selected = selected == value, onClick = { onPick(value) }, label = { Text(tr(label)) })
     }
 }
 
@@ -216,7 +216,7 @@ private fun SortDialog(columns: Int, header: Boolean, onSubmit: (JsonObject) -> 
     var hasHeader by remember { mutableStateOf(header) }
     FormDialog("Sort", sortParams(column, descending, hasHeader), onSubmit, onDismiss) {
         Heading("Sort by")
-        Chips((0 until columns.coerceIn(1, MAX_SPLIT)).map { "Column ${it + 1}" to it.toString() }, column.toString()) { column = it.toIntOrNull() ?: 0 }
+        Chips((0 until columns.coerceIn(1, MAX_SPLIT)).map { trf("Column {n}", "n" to it + 1) to it.toString() }, column.toString()) { column = it.toIntOrNull() ?: 0 }
         Chips(listOf("Ascending" to "asc", "Descending" to "desc"), if (descending) "desc" else "asc") { descending = it == "desc" }
         Check("My list has a header row", hasHeader) { hasHeader = it }
     }
@@ -227,7 +227,7 @@ private fun FormulaDialog(onSubmit: (JsonObject) -> Unit, onDismiss: () -> Unit)
     var formula by remember { mutableStateOf("=SUM(ABOVE)") }
     FormDialog("Formula", formulaParams(formula), onSubmit, onDismiss) {
         Field("Formula", formula, Modifier.width(288.dp)) { formula = it }
-        Text("For example =SUM(ABOVE), =AVERAGE(LEFT), =A1*B2", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        Text(tr("For example =SUM(ABOVE), =AVERAGE(LEFT), =A1*B2"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -237,7 +237,7 @@ private fun AltTextDialog(table: TableState?, onSubmit: (JsonObject) -> Unit, on
     var text by remember { mutableStateOf(table?.altText.orEmpty()) }
     FormDialog("Alt Text", altTextParams(title, text), onSubmit, onDismiss) {
         Field("Title", title, Modifier.width(288.dp)) { title = it }
-        OutlinedTextField(text, { text = it }, label = { Text("Description") }, minLines = 3, modifier = Modifier.width(288.dp))
+        OutlinedTextField(text, { text = it }, label = { Text(tr("Description")) }, minLines = 3, modifier = Modifier.width(288.dp))
     }
 }
 
@@ -264,7 +264,7 @@ private fun PropertiesDialog(table: TableState?, header: Boolean, onSubmit: (Jso
     val before = remember { tablePropsForm(table, header) }
     var f by remember { mutableStateOf(before) }
     FormDialog("Table Properties", propertiesParams(before, f), onSubmit, onDismiss) {
-        Text("Sizes are in inches; leave a box blank for automatic.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+        Text(tr("Sizes are in inches; leave a box blank for automatic."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
         Heading("Table")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Field("Preferred width", f.width) { f = f.copy(width = it) }

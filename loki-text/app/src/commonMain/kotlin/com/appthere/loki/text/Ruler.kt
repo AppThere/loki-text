@@ -276,7 +276,7 @@ internal fun HorizontalRuler(
                     RulerTarget.Empty -> if (!moved) tabAddParams(g, x)?.let { onRun("para.tabs", it) }
                 }
             }
-        }.semantics { contentDescription = "Ruler: drag the indent markers, tab stops or margin edges; click to set a tab stop" },
+        }.semantics { contentDescription = tr("Ruler: drag the indent markers, tab stops or margin edges; click to set a tab stop") },
     ) {
         fun x(pt: Float) = leftPx + pt * pxPerPt
         val shown = dragging

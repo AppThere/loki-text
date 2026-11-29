@@ -241,17 +241,17 @@ internal fun TemplateGallery(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (t in builtin) TemplateCard(t.label, thumbs[t.id]) { onChoose(t) }
+            for (t in builtin) TemplateCard(tr(t.label), thumbs[t.id]) { onChoose(t) }
         }
         if (builtin.isEmpty() && mine.isEmpty()) {
-            Text("No templates match “${query.trim()}”.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(trf("No templates match “{query}”.", "query" to query.trim()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onBrowse) { Text("Browse for a template…") }
-            if (onMore != null) TextButton(onClick = onMore) { Text("More templates") }
+            OutlinedButton(onClick = onBrowse) { Text(tr("Browse for a template…")) }
+            if (onMore != null) TextButton(onClick = onMore) { Text(tr("More templates")) }
         }
         if (mine.isNotEmpty() && showPersonal) {
-            Text("Personal", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Personal"), style = MaterialTheme.typography.titleSmall)
             for ((category, group) in mine.groupBy { it.category }) {
                 if (category.isNotEmpty()) Text(category, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,7 +267,7 @@ internal fun TemplateGallery(
 private fun TemplateCard(label: String, picture: ImageBitmap?, pictureModifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         Modifier.width(120.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(4.dp)
-            .semantics { contentDescription = "New document from the $label template" },
+            .semantics { contentDescription = trf("New document from the {name} template", "name" to label) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(17f / 22f).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -289,17 +289,17 @@ internal fun TemplateGalleryDialog(
     var query by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New from template") },
+        title = { Text(tr("New from template")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 androidx.compose.material3.OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search templates") },
+                    value = query, onValueChange = { query = it }, singleLine = true, label = { Text(tr("Search templates")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
                 TemplateGallery(personal, onChoose, onBrowse, query = query)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

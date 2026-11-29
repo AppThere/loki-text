@@ -184,7 +184,7 @@ internal fun RibbonDialog(
         is RibbonNode.Tab -> node.tab
         is RibbonNode.Group -> node.group
         is RibbonNode.Command -> label(node.id)
-        RibbonNode.Toolbar -> "Quick Access Toolbar"
+        RibbonNode.Toolbar -> tr("Quick Access Toolbar")
         is RibbonNode.ToolbarCommand -> label(node.id)
     }
     fun select(node: RibbonNode?) { selected = node; renameTo = null }
@@ -198,7 +198,7 @@ internal fun RibbonDialog(
     }
     fun answered(r: JsonObject?, k: String) = (r?.get(k) as? JsonPrimitive)?.contentOrNull
     fun move(node: RibbonNode, by: Int) {
-        if (canMove(layout, node, by)) send(ribbonMove(node, by), "Moved ${nameOf(node)} ${if (by < 0) "up" else "down"}")
+        if (canMove(layout, node, by)) send(ribbonMove(node, by), if (by < 0) trf("Moved {name} up", "name" to nameOf(node)) else trf("Moved {name} down", "name" to nameOf(node)))
     }
 
     // Where each row was last drawn, for finding what a drag passed. Not state: only a finished drag reads it.
@@ -225,7 +225,7 @@ internal fun RibbonDialog(
         ) {
             before()
             Text(
-                if (hidden) "$text (hidden)" else text,
+                if (hidden) trf("{name} (hidden)", "name" to text) else text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).selectable(isSelected) { select(node) }.padding(vertical = 8.dp, horizontal = 4.dp),
@@ -245,8 +245,8 @@ internal fun RibbonDialog(
 
     @Composable
     fun Commands(modifier: Modifier) = Column(modifier) {
-        Text("Commands", style = MaterialTheme.typography.titleSmall)
-        OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Find a command") }, modifier = Modifier.fillMaxWidth())
+        Text(tr("Commands"), style = MaterialTheme.typography.titleSmall)
+        OutlinedTextField(query, { query = it }, singleLine = true, label = { Text(tr("Find a command")) }, modifier = Modifier.fillMaxWidth())
         val choices = remember(catalog, query) { commandChoices(catalog.values, query) }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).border(1.dp, MaterialTheme.colorScheme.outline)) {
             items(choices, key = { it.id }) { c ->
@@ -265,26 +265,26 @@ internal fun RibbonDialog(
             onClick = {
                 val id = chosen ?: return@TextButton
                 val into = selected ?: return@TextButton
-                send(add ?: return@TextButton, "Added ${label(id)}") {
+                send(add ?: return@TextButton, trf("Added {name}", "name" to label(id))) {
                     // The next command goes after this one.
                     if (into is RibbonNode.Command) select(RibbonNode.Command(into.tab, into.group, id))
                 }
             },
             enabled = add != null,
-        ) { Text("Add") }
-        Text("To add a command, select one of your groups or the Quick Access Toolbar.", style = MaterialTheme.typography.bodySmall)
+        ) { Text(tr("Add")) }
+        Text(tr("To add a command, select one of your groups or the Quick Access Toolbar."), style = MaterialTheme.typography.bodySmall)
     }
 
     @Composable
     fun Tree(modifier: Modifier) = Column(modifier) {
-        Text("Tabs and groups", style = MaterialTheme.typography.titleSmall)
+        Text(tr("Tabs and groups"), style = MaterialTheme.typography.titleSmall)
         Column(Modifier.fillMaxWidth().weight(1f).border(1.dp, MaterialTheme.colorScheme.outline).verticalScroll(rememberScrollState())) {
             for (t in layout.tabs) {
                 TreeRow(RibbonNode.Tab(t.name), t.name, 0, t.hidden) {
                     Checkbox(
                         checked = !t.hidden,
-                        onCheckedChange = { show -> send(buildJsonObject { put(if (show) "show" else "hide", t.name) }, "${if (show) "Showing" else "Hid"} ${t.name}") },
-                        modifier = Modifier.semantics { contentDescription = "Show ${t.name}" },
+                        onCheckedChange = { show -> send(buildJsonObject { put(if (show) "show" else "hide", t.name) }, if (show) trf("Showing {name}", "name" to t.name) else trf("Hid {name}", "name" to t.name)) },
+                        modifier = Modifier.semantics { contentDescription = trf("Show {name}", "name" to t.name) },
                     )
                 }
                 for ((group, ids) in t.groups) {
@@ -293,45 +293,45 @@ internal fun RibbonDialog(
                 }
             }
             HorizontalDivider()
-            TreeRow(RibbonNode.Toolbar, "Quick Access Toolbar", 0)
+            TreeRow(RibbonNode.Toolbar, tr("Quick Access Toolbar"), 0)
             for (id in layout.qat) TreeRow(RibbonNode.ToolbarCommand(id), label(id), 2)
         }
         val node = selected
         FlowRow {
-            TextButton({ node?.let { move(it, -1) } }, enabled = node != null && canMove(layout, node, -1)) { Text("Move up") }
-            TextButton({ node?.let { move(it, 1) } }, enabled = node != null && canMove(layout, node, 1)) { Text("Move down") }
+            TextButton({ node?.let { move(it, -1) } }, enabled = node != null && canMove(layout, node, -1)) { Text(tr("Move up")) }
+            TextButton({ node?.let { move(it, 1) } }, enabled = node != null && canMove(layout, node, 1)) { Text(tr("Move down")) }
             val remove = node?.let { ribbonRemove(layout, it) }
-            TextButton({ if (node != null && remove != null) send(remove, "Removed ${nameOf(node)}") { select(null) } }, enabled = remove != null) { Text("Remove") }
-            TextButton({ node?.let { renameTo = nameOf(it) } }, enabled = canRename(layout, node)) { Text("Rename") }
+            TextButton({ if (node != null && remove != null) send(remove, trf("Removed {name}", "name" to nameOf(node))) { select(null) } }, enabled = remove != null) { Text(tr("Remove")) }
+            TextButton({ node?.let { renameTo = nameOf(it) } }, enabled = canRename(layout, node)) { Text(tr("Rename")) }
             TextButton({
-                send(ribbonNewTab(tabOf(node)), "Added a tab") { r -> answered(r, "tab")?.let { select(RibbonNode.Tab(it)) } }
-            }) { Text("New tab") }
+                send(ribbonNewTab(tabOf(node)), tr("Added a tab")) { r -> answered(r, "tab")?.let { select(RibbonNode.Tab(it)) } }
+            }) { Text(tr("New tab")) }
             val tab = tabOf(node)
             TextButton({
-                if (tab != null) send(ribbonNewGroup(tab), "Added a group to $tab") { r -> answered(r, "group")?.let { select(RibbonNode.Group(tab, it)) } }
-            }, enabled = tab != null) { Text("New group") }
+                if (tab != null) send(ribbonNewGroup(tab), trf("Added a group to {tab}", "tab" to tab)) { r -> answered(r, "group")?.let { select(RibbonNode.Group(tab, it)) } }
+            }, enabled = tab != null) { Text(tr("New group")) }
         }
         renameTo?.let { name ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { renameTo = it }, singleLine = true, label = { Text("New name") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(name, { renameTo = it }, singleLine = true, label = { Text(tr("New name")) }, modifier = Modifier.weight(1f))
                 TextButton({
                     val target = selected ?: return@TextButton
-                    send(ribbonRename(target, name), "Renamed to ${name.trim()}") { r ->
+                    send(ribbonRename(target, name), trf("Renamed to {name}", "name" to name.trim())) { r ->
                         val to = answered(r, "name") ?: return@send
                         select(if (target is RibbonNode.Group) RibbonNode.Group(target.tab, to) else RibbonNode.Tab(to))
                     }
-                }, enabled = name.isNotBlank()) { Text("OK") }
-                TextButton({ renameTo = null }) { Text("Cancel") }
+                }, enabled = name.isNotBlank()) { Text(tr("OK")) }
+                TextButton({ renameTo = null }) { Text(tr("Cancel")) }
             }
         }
     }
 
     SheetDialog(
-        "Customize ribbon", "Tabs, your own groups, and the Quick Access Toolbar", onDismiss,
+        tr("Customize ribbon"), tr("Tabs, your own groups, and the Quick Access Toolbar"), onDismiss,
         buttons = {
-            TextButton({ send(buildJsonObject { put("reset", "ribbon") }, "The ribbon is reset") { select(null) } }) { Text("Reset ribbon") }
-            TextButton({ send(buildJsonObject { put("reset", "qat") }, "The toolbar is reset") { select(null) } }) { Text("Reset toolbar") }
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton({ send(buildJsonObject { put("reset", "ribbon") }, tr("The ribbon is reset")) { select(null) } }) { Text(tr("Reset ribbon")) }
+            TextButton({ send(buildJsonObject { put("reset", "qat") }, tr("The toolbar is reset")) { select(null) } }) { Text(tr("Reset toolbar")) }
+            TextButton(onClick = onDismiss) { Text(tr("Close")) }
         },
         maxWidth = 860,
     ) {

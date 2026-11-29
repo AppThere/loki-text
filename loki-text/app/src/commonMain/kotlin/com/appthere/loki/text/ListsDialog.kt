@@ -202,7 +202,7 @@ private fun Choice(label: String, current: String, options: List<Pair<String, St
     var open by remember { mutableStateOf(false) }
     Column(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$label: ${options.firstOrNull { it.first == current }?.second ?: current.ifEmpty { "(none)" }}", maxLines = 1)
+            Text("$label: ${options.firstOrNull { it.first == current }?.second ?: current.ifEmpty { tr("(none)") }}", maxLines = 1)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for ((v, l) in options) DropdownMenuItem(text = { Text(l) }, onClick = { open = false; onPick(v) })
@@ -232,7 +232,7 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Define New Multilevel List") },
+        title = { Text(tr("Define New Multilevel List")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -255,11 +255,11 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for ((u) in LengthUnit.entries.map { it to it.label }) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(u.label) })
+                    for ((u) in LengthUnit.entries.map { it to it.label }) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(tr(u.label)) })
                 }
-                Text("Number format", style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(l.text, { t -> update { it.copy(text = t) } }, label = { Text("Number text (%1 = level 1's number)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Choice("Style", l.format, NUMBER_STYLES.map { (k, s) -> k to s }, { k ->
+                Text(tr("Number format"), style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(l.text, { t -> update { it.copy(text = t) } }, label = { Text(tr("Number text (%1 = level 1's number)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Choice(tr("Style"), l.format, NUMBER_STYLES.map { (k, s) -> k to tr(s) }, { k ->
                     update {
                         // A new style puts this level's number in the text if it had none (a bullet its character).
                         val text = if (k == "bullet") "•" else if (it.format == "bullet" || !it.text.contains('%')) "%${level + 1}." else it.text
@@ -267,51 +267,51 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
                     }
                 }, Modifier.fillMaxWidth())
                 if (level > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Include:", style = MaterialTheme.typography.bodyMedium)
-                    for (k in 0 until level) TextButton(onClick = { update { it.copy(text = it.text + "%${k + 1}") } }) { Text("Level ${k + 1}") }
+                    Text(tr("Include:"), style = MaterialTheme.typography.bodyMedium)
+                    for (k in 0 until level) TextButton(onClick = { update { it.copy(text = it.text + "%${k + 1}") } }) { Text(trf("Level {n}", "n" to k + 1)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         l.start.toString(), { t -> t.trim().toIntOrNull()?.let { v -> update { it.copy(start = v.coerceIn(0, 32_767)) } } },
-                        label = { Text("Start at") }, singleLine = true, modifier = Modifier.weight(1f),
+                        label = { Text(tr("Start at")) }, singleLine = true, modifier = Modifier.weight(1f),
                     )
                     if (level > 0) Row(Modifier.weight(2f).clickable { update { it.copy(restart = !it.restart) } }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(l.restart, { c -> update { it.copy(restart = c) } })
-                        Text("Restart after level ${l.restartAfter.coerceIn(1, level)}", style = MaterialTheme.typography.bodyMedium)
+                        Text(trf("Restart after level {n}", "n" to l.restartAfter.coerceIn(1, level)), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (level > 1 && l.restart) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (k in 1..level) FilterChip(l.restartAfter.coerceIn(1, level) == k, { update { it.copy(restartAfter = k) } }, label = { Text("$k") })
                 }
-                Choice("Link to style", l.style, listOf("" to "(no style)") + styles, { s -> update { it.copy(style = s) } }, Modifier.fillMaxWidth())
+                Choice(tr("Link to style"), l.style, listOf("" to tr("(no style)")) + styles, { s -> update { it.copy(style = s) } }, Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(l.font, { t -> update { it.copy(font = t) } }, label = { Text("Font") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Row(Modifier.clickable { update { it.copy(bold = !it.bold) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.bold, { c -> update { it.copy(bold = c) } }); Text("Bold") }
-                    Row(Modifier.clickable { update { it.copy(italic = !it.italic) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.italic, { c -> update { it.copy(italic = c) } }); Text("Italic") }
+                    OutlinedTextField(l.font, { t -> update { it.copy(font = t) } }, label = { Text(tr("Font")) }, singleLine = true, modifier = Modifier.weight(1f))
+                    Row(Modifier.clickable { update { it.copy(bold = !it.bold) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.bold, { c -> update { it.copy(bold = c) } }); Text(tr("Bold")) }
+                    Row(Modifier.clickable { update { it.copy(italic = !it.italic) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.italic, { c -> update { it.copy(italic = c) } }); Text(tr("Italic")) }
                 }
                 Row(Modifier.clickable { update { it.copy(legal = !it.legal) } }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(l.legal, { c -> update { it.copy(legal = c) } })
-                    Text("Legal style numbering")
+                    Text(tr("Legal style numbering"))
                 }
-                Text("Position (${unit.label})", style = MaterialTheme.typography.labelLarge)
+                Text(trf("Position ({unit})", "unit" to tr(unit.label)), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((k, name) in listOf("left" to "Left", "center" to "Center", "right" to "Right")) FilterChip(l.align == k, { update { it.copy(align = k) } }, label = { Text(name) })
+                    for ((k, name) in listOf("left" to "Left", "center" to "Center", "right" to "Right")) FilterChip(l.align == k, { update { it.copy(align = k) } }, label = { Text(tr(name)) })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(shown("a$level", l.alignedAt), { length("a$level", it) { f, v -> f.copy(alignedAt = v) } }, label = { Text("Aligned at") }, singleLine = true, isError = bad("a$level"), modifier = Modifier.weight(1f))
-                    OutlinedTextField(shown("i$level", l.indentAt), { length("i$level", it) { f, v -> f.copy(indentAt = v) } }, label = { Text("Text indent at") }, singleLine = true, isError = bad("i$level"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("a$level", l.alignedAt), { length("a$level", it) { f, v -> f.copy(alignedAt = v) } }, label = { Text(tr("Aligned at")) }, singleLine = true, isError = bad("a$level"), modifier = Modifier.weight(1f))
+                    OutlinedTextField(shown("i$level", l.indentAt), { length("i$level", it) { f, v -> f.copy(indentAt = v) } }, label = { Text(tr("Text indent at")) }, singleLine = true, isError = bad("i$level"), modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((k, name) in listOf("tab" to "Tab", "space" to "Space", "nothing" to "Nothing")) FilterChip(l.follow == k, { update { it.copy(follow = k) } }, label = { Text("Follow: $name") })
+                    for ((k, name) in listOf("tab" to "Tab", "space" to "Space", "nothing" to "Nothing")) FilterChip(l.follow == k, { update { it.copy(follow = k) } }, label = { Text(trf("Follow: {what}", "what" to tr(name))) })
                 }
                 if (l.follow == "tab") Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.clickable { update { it.copy(tabOn = !it.tabOn) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.tabOn, { c -> update { it.copy(tabOn = c) } }); Text("Tab stop at") }
+                    Row(Modifier.clickable { update { it.copy(tabOn = !it.tabOn) } }, verticalAlignment = Alignment.CenterVertically) { Checkbox(l.tabOn, { c -> update { it.copy(tabOn = c) } }); Text(tr("Tab stop at")) }
                     OutlinedTextField(shown("t$level", l.tabAt), { length("t$level", it) { f, v -> f.copy(tabAt = v) } }, enabled = l.tabOn, singleLine = true, isError = bad("t$level"), modifier = Modifier.weight(1f))
                 }
             }
         },
-        confirmButton = { TextButton(enabled = texts.keys.none { bad(it) }, onClick = { onApply(listParams(levels)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = texts.keys.none { bad(it) }, onClick = { onApply(listParams(levels)) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -338,17 +338,17 @@ internal fun DefineBulletDialog(onApply: (JsonObject) -> Unit, onDismiss: () -> 
     var symbol by remember { mutableStateOf("★") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Define New Bullet") },
+        title = { Text(tr("Define New Bullet")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (g in listOf("•", "○", "■", "◆", "★", "✓", "➢", "–")) FilterChip(symbol == g, { symbol = g }, label = { Text(g) })
                 }
-                OutlinedTextField(symbol, { symbol = it.take(2) }, label = { Text("Symbol") }, singleLine = true)
+                OutlinedTextField(symbol, { symbol = it.take(2) }, label = { Text(tr("Symbol")) }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(enabled = bulletParams(symbol) != null, onClick = { bulletParams(symbol)?.let(onApply) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = bulletParams(symbol) != null, onClick = { bulletParams(symbol)?.let(onApply) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -360,17 +360,17 @@ internal fun DefineNumberDialog(onApply: (JsonObject) -> Unit, onDismiss: () -> 
     var start by remember { mutableStateOf("1") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Define New Number Format") },
+        title = { Text(tr("Define New Number Format")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choice("Number style", format, NUMBER_STYLES.filter { it.first != "bullet" && it.first != "none" }, { format = it }, Modifier.fillMaxWidth())
-                OutlinedTextField(text, { text = it }, label = { Text("Number text (%1 = the number)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(start, { start = it }, label = { Text("Start at") }, singleLine = true, isError = numberParams(format, text, start) == null)
-                Text("Preview: " + sampleNumber(listOf(LevelForm(text = text, format = format, start = start.trim().toIntOrNull() ?: 1)), 0), style = MaterialTheme.typography.bodyMedium)
+                Choice(tr("Number style"), format, NUMBER_STYLES.filter { it.first != "bullet" && it.first != "none" }.map { (k, s) -> k to tr(s) }, { format = it }, Modifier.fillMaxWidth())
+                OutlinedTextField(text, { text = it }, label = { Text(tr("Number text (%1 = the number)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(start, { start = it }, label = { Text(tr("Start at")) }, singleLine = true, isError = numberParams(format, text, start) == null)
+                Text(tr("Preview:") + " " + sampleNumber(listOf(LevelForm(text = text, format = format, start = start.trim().toIntOrNull() ?: 1)), 0), style = MaterialTheme.typography.bodyMedium)
             }
         },
-        confirmButton = { TextButton(enabled = numberParams(format, text, start) != null, onClick = { numberParams(format, text, start)?.let(onApply) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = numberParams(format, text, start) != null, onClick = { numberParams(format, text, start)?.let(onApply) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -384,9 +384,9 @@ internal fun NumberingValueDialog(onApply: (JsonObject) -> Unit, onDismiss: () -
     var value by remember { mutableStateOf("1") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Numbering Value") },
-        text = { OutlinedTextField(value, { value = it }, label = { Text("Set value to") }, singleLine = true, isError = numberingValueParams(value) == null) },
-        confirmButton = { TextButton(enabled = numberingValueParams(value) != null, onClick = { numberingValueParams(value)?.let(onApply) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(tr("Set Numbering Value")) },
+        text = { OutlinedTextField(value, { value = it }, label = { Text(tr("Set value to")) }, singleLine = true, isError = numberingValueParams(value) == null) },
+        confirmButton = { TextButton(enabled = numberingValueParams(value) != null, onClick = { numberingValueParams(value)?.let(onApply) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

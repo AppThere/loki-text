@@ -49,10 +49,10 @@ fun PasteSpecialDialog(request: PasteSpecialRequest, onPaste: (JsonObject) -> Un
     var chosen by remember(request) { mutableStateOf(request.formats.firstOrNull()?.first) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Paste Special") },
+        title = { Text(tr("Paste Special")) },
         text = {
             Column {
-                Text("Paste as:", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+                Text(tr("Paste as:"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
                 for ((id, label) in request.formats) {
                     Row(Modifier.fillMaxWidth().clickable { chosen = id }, verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = chosen == id, onClick = { chosen = id })
@@ -61,7 +61,7 @@ fun PasteSpecialDialog(request: PasteSpecialRequest, onPaste: (JsonObject) -> Un
                 }
             }
         },
-        confirmButton = { TextButton({ chosen?.let { onPaste(pasteSpecialParams(request, it)) } }, enabled = chosen != null) { Text("OK") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ chosen?.let { onPaste(pasteSpecialParams(request, it)) } }, enabled = chosen != null) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } },
     )
 }
