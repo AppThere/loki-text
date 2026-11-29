@@ -189,7 +189,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon is still the generated form, not a drag-and-drop dialog. Menus,
+  assignments). Customize Ribbon has a dialog of its own (`RibbonDialog.kt`): the commands on one
+  side; the tabs, the person's groups and the Quick Access Toolbar on the other; New tab, New group,
+  Add, Remove, Rename, show or hide a tab, reset, and reordering by a drag handle or Move up and
+  Move down. Menus,
   tooltips and the Quick Access Toolbar show the person's keys after a key change (the macOS menu bar
   falls back to its built-in key for a command whose keys were all taken away), and a change made in
   one desktop window reaches the others only at the next launch.
@@ -229,12 +232,13 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
 
 Roughly largest first. Do not assume any of these are solved without checking.
 
-1. **Bespoke dialogs.** The desktop has about sixty; this app has twenty of its own and the
+1. **Bespoke dialogs.** The desktop has about sixty; this app has twenty-one of its own and the
    generated form for the rest. Forms start with the document's values for the 39 commands in
    `FORM_DEFAULTS`; the rest start blank, mostly because nothing reports their current value. A few parameter types stay JSON on purpose (listed above). The Tabs, Borders and
    Shading and Zoom dialogs and the new map and grid fields have not been tried in a running app.
 2. **Backstage and customization.** File › Options pages are not tried on a device yet; the folders are text boxes, not pickers.
-   Customize Ribbon is the generic form, not a drag-and-drop dialog. The macOS menu bar still shows
+   The Customize Ribbon dialog has not been tried in a running app, a dragged row does not scroll
+   the list, and commands are added with Add, not dragged in. The macOS menu bar still shows
    a built-in key for a command whose keys were all taken away, and a customization made in one desktop window reaches the
    others only at the next launch. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
