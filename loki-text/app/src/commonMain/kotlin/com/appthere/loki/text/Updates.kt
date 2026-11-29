@@ -25,15 +25,15 @@ private const val PROJECT_URL = "https://github.com/AppThere/loki-text"
  * look for, so it says that rather than seeming to check, and how a newer version gets installed.
  */
 internal fun updateAdvice(platform: AppPlatform): List<String> {
-    val none = tr("Loki Text doesn't check for updates or install them itself.")
-    return listOf(none) + when (platform) {
+    val noUpdater = tr("Loki Text doesn't check for updates or install them itself.")
+    return listOf(noUpdater) + when (platform) {
         AppPlatform.Desktop -> listOf(
-            tr("To update it, get the newer version from the project page and install it the way you installed this one:"),
+            tr("So far no releases are published to download. To update it, get the newer source from the project page and build it again:"),
             PROJECT_URL,
         )
         AppPlatform.Android -> listOf(
             tr("If you installed it from a store, updates come from that store. If you installed an APK file, install the newer APK over this one."),
-            tr("If Android won't install it over this one, don't uninstall until you have saved your documents elsewhere: uninstalling removes the app's settings and unsaved documents."),
+            tr("If Android won't install it over this one, save any unsaved documents before you uninstall it: uninstalling removes the app's settings and unsaved documents."),
         )
         AppPlatform.Ios -> listOf(
             tr("If you installed it from the App Store or TestFlight, updates come from there. If you built it with Xcode, build and run the newer version."),

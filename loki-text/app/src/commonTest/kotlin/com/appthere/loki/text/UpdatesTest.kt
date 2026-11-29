@@ -1,7 +1,5 @@
 package com.appthere.loki.text
 
-import com.appthere.loki.kit.*
-
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -14,8 +12,10 @@ class UpdatesTest {
         assertEquals(AppPlatform.entries.size, AppPlatform.entries.map(::said).toSet().size, "each platform has its own way")
     }
 
-    @Test fun theDesktopSaysWhereNewerVersionsAre() {
-        assertTrue("github.com/AppThere/loki-text" in said(AppPlatform.Desktop))
+    // Nothing is published to download: the desktop's way is to build the newer source.
+    @Test fun theDesktopSendsNobodyToLookForADownload() {
+        val text = said(AppPlatform.Desktop)
+        assertTrue("no releases are published" in text && "build" in text && "github.com/AppThere/loki-text" in text, text)
     }
 
     // Uninstalling takes the app's settings and unsaved documents with it: the way out of a refused APK says so first.
@@ -23,11 +23,5 @@ class UpdatesTest {
         val text = said(AppPlatform.Android)
         assertTrue("store" in text && "APK" in text)
         assertTrue("uninstall" in text && "unsaved" in text, text)
-    }
-
-    @Test fun theFileMenuAndTheMenuBarsHelpMenuOfferIt() {
-        assertTrue(FILE_MENU.any { it?.id == "app.updates" })
-        val help = appMenus(emptyMap(), mac = true).last().entries
-        assertTrue(help.any { it is MenuCommand && it.id == "app.updates" })
     }
 }

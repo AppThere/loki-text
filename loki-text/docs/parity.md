@@ -232,7 +232,8 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
 * **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): the app has no updater, so a dialog
   says it doesn't check, shows the version, and says how this platform is updated: the project page on the desktop,
   the store or a newer APK on Android (with what uninstalling would lose), the App Store, TestFlight or Xcode on iOS.
-  Unlike the desktop's `help.checkForUpdates`, it is not an engine or `loki-ffi` command.
+  It is only in the interface: unlike the desktop's `help.checkForUpdates`, no command or automation call gives the
+  answer, as it is fixed text and none of this app's own `app.*` entries has one.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size and the interface language. Zoom, view
