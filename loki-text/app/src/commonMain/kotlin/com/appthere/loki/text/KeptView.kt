@@ -38,7 +38,7 @@ data class KeptView(
 ) {
     /** These settings with what differs between [before] and [now] taken from [now]; everything else stays. */
     fun changed(before: KeptView, now: KeptView): KeptView {
-        fun <T> pick(kept: T, was: T, is_: T) = if (is_ != was) is_ else kept
+        fun <T> pick(kept: T, was: T, shown: T) = if (shown != was) shown else kept
         // A view mode and a zoom are each one choice, so their two values go together.
         val view = pick(mode to readMode, before.mode to before.readMode, now.mode to now.readMode)
         val size = pick(zoom to fit, before.zoom to before.fit, now.zoom to now.fit)
@@ -110,21 +110,33 @@ data class KeptView(
 /**
  * Decides what of a window's view to keep. Only what changes in this window is kept, so a window that started before
  * another saved doesn't put its older view back. What changes along with the document's path is the document's doing
- * (it brings its own zoom), not a choice. [keep] changes the saved view.
+ * (it brings its own zoom), not a choice, and neither is a view mode the window changes by itself ([windowSets]).
+ * [keep] changes the saved view.
  */
 internal class ViewKeeper(private val keep: ((KeptView) -> KeptView) -> Unit) {
     private var seen: Pair<KeptView, String?>? = null
+    private var windowMode: Pair<String, Boolean>? = null
+
+    /** The window is about to switch to [mode] by itself, as a phone-width one does to Web Layout. */
+    fun windowSets(mode: String) { windowMode = mode to false }
 
     /** The window now shows [view], with the document at [path]. */
     fun saw(view: KeptView, path: String?) {
         val before = seen
         seen = view to path
-        if (before == null || before.second != path || before.first == view) return
-        keep { it.changed(before.first, view) }
+        var was = before?.first
+        if (was != null && (view.mode != was.mode || view.readMode != was.readMode)) {
+            // The first change of view mode settles it: the window's own, or the person got there first.
+            if (windowMode == view.mode to view.readMode) was = was.copy(mode = view.mode, readMode = view.readMode)
+            windowMode = null
+        }
+        if (was == null || before?.second != path || was == view) return
+        val from = was
+        keep { it.changed(from, view) }
     }
 
-    /** [saw], with the document the window already had; nothing before the first picture of it. */
-    fun saw(view: KeptView) {
+    /** The app's own panes changed: [view] with them, and the document the window already had. Nothing before [saw]. */
+    fun panesChanged(view: KeptView) {
         val before = seen ?: return
         saw(view, before.second)
     }

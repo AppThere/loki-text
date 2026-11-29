@@ -3,6 +3,14 @@ package com.appthere.loki.text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithText
+import com.appthere.loki.text.engine.Engine
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -37,4 +45,43 @@ class KeptViewAppTest {
     @Test fun anEnginePaneComesBackAndStaysClosed() = startsAsKeptAndKeepsWhatIsClosed(PaneKind.Styles, "Close Styles pane")
 
     @Test fun anAppPaneComesBackAndStaysClosed() = startsAsKeptAndKeepsWhatIsClosed(PaneKind.Reviewing, "Close Reviewing pane")
+
+    // A window narrower than a page reads as Web Layout by itself, and gets its pages back when widened: neither is a
+    // choice, so neither may replace the kept view.
+    private fun aNarrowWindowLeavesTheKeptViewAlone(kept: KeptView) = runComposeUiTest {
+        AppSettings.update { it.copy(view = kept) }
+        var width by mutableStateOf(400.dp)
+        setContent { Box(Modifier.size(width, 800.dp)) { App() } }
+        fun settle() {
+            repeat(3) { waitForIdle(); Thread.sleep(700) }
+            waitForIdle()
+        }
+        waitForNode("Search all commands")
+        settle()
+        assertEquals(kept, AppSettings.value.view, "narrow")
+        width = 1400.dp
+        settle()
+        assertEquals(kept, AppSettings.value.view, "widened")
+    }
+
+    @Test fun aNarrowWindowsWebLayoutIsNotKeptOverPrintLayout() = aNarrowWindowLeavesTheKeptViewAlone(KeptView(zoom = 1.5f))
+
+    @Test fun aNarrowWindowDoesNotReplaceAKeptDraftView() = aNarrowWindowLeavesTheKeptViewAlone(KeptView(mode = "draft"))
+
+    @Test fun aDocumentOpenedAtStartupKeepsItsZoomToItself() = runComposeUiTest {
+        val file = File.createTempFile("loki-zoomed-", ".docx").apply { delete(); deleteOnExit() }
+        Engine().use { engine ->
+            engine.execute("view.zoom", buildJsonObject { put("value", 200) })
+            engine.execute("file.saveAs", buildJsonObject { put("path", file.path) })
+        }
+        val kept = KeptView(zoom = 1.5f, panes = setOf(PaneKind.Styles))
+        AppSettings.update { it.copy(view = kept) }
+        setContent { Box(Modifier.size(1400.dp, 800.dp)) { App(initialPath = file.path) } }
+        waitForNode("Close Styles pane")
+        waitUntil("the document's zoom to show", 40_000) { onAllNodesWithText("200%").fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        assertEquals(kept, AppSettings.value.view)
+        onNodeWithContentDescription("Close Styles pane").performClick()
+        waitUntil("the closed pane to be forgotten", 10_000) { AppSettings.value.view == kept.copy(panes = emptySet()) }
+    }
 }

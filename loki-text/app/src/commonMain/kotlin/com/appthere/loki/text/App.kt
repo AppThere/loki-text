@@ -530,11 +530,11 @@ private fun AppContent(
     var paperColor by remember { mutableStateOf(AppSettings.value.paperColor) }
     LaunchedEffect(paperColor) { AppSettings.update { it.copy(paperColor = paperColor) } }
     // The view mode, zoom, ruler, panes and the like: put back into this window's fresh engine at start-up, and kept as
-    // the person changes them. Plain, not state: nothing is kept until the engine has them back.
-    val viewRestored = remember { booleanArrayOf(false) }
+    // the person changes them. Nothing is kept, and the window changes no view itself, until the engine has them back.
+    var viewRestored by remember { mutableStateOf(false) }
     val viewKeeper = remember { ViewKeeper { change -> AppSettings.update { it.copy(view = change(it.view ?: KeptView())) } } }
     // The panes the app remembers itself change without the engine, so without a new picture of its view.
-    LaunchedEffect(localPanes) { if (viewRestored[0]) viewKeeper.saw(KeptView.of(viewState, localPanes)) }
+    LaunchedEffect(localPanes) { if (viewRestored) viewKeeper.panesChanged(KeptView.of(viewState, localPanes)) }
     // The stroke a Draw tab tool is making on a page, in pixels of that page.
     var inkPage by remember { mutableStateOf(-1) }
     val inkPoints = remember { mutableStateListOf<Offset>() }
@@ -947,7 +947,7 @@ private fun AppContent(
             perform { execute("file.open", buildJsonObject { put("path", initialPath) }) }
             stylesRevision++
         }
-        viewRestored[0] = true
+        viewRestored = true
         // A picture of the view from here on, which what is kept is compared against.
         revision++
     }
@@ -1033,7 +1033,7 @@ private fun AppContent(
         var restored = false
         val snap = engineLock.withLock {
             // Asked while the engine is held: a picture taken earlier shows a view not yet put back.
-            restored = viewRestored[0]
+            restored = viewRestored
             withContext(Dispatchers.Default) {
                 val sel = runCatching { engine.selection() }.getOrDefault(SelectionGeometry(null, emptyList()))
                 // Web Layout, Draft and Outline are one continuous column, not sheets of paper.
@@ -1808,13 +1808,27 @@ private fun AppContent(
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.setViewport(widthPt, heightPt) } } }
             revision++
         }
-        // A window narrower than a page (a phone) reads as Web Layout; widening it restores the pages.
+        // A window narrower than a page (a phone) reads Print Layout as Web Layout; widening it restores the pages. A view the
+        // person chose instead (Draft, Outline, Read Mode) stays.
         var autoWeb by remember { mutableStateOf(false) }
         val narrow = viewport < NARROW_WINDOW
-        LaunchedEffect(narrow) {
-            if (!primary) return@LaunchedEffect
-            if (narrow) { autoWeb = true; runCommand("view.webLayout") }
-            else if (autoWeb) { autoWeb = false; runCommand("view.printLayout") }
+        LaunchedEffect(narrow, viewRestored) {
+            if (!primary || !viewRestored) return@LaunchedEffect
+            // Asked of the engine: the picture of the view may not show the kept one yet.
+            val shown = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseViewState(engine.execute("view.state")) }.getOrNull() } }
+                ?: return@LaunchedEffect
+            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
+            if (narrow && inMode("print")) {
+                autoWeb = true
+                viewKeeper.windowSets("web")
+                runCommand("view.webLayout")
+            } else if (!narrow && autoWeb) {
+                autoWeb = false
+                if (inMode("web")) {
+                    viewKeeper.windowSets("print")
+                    runCommand("view.printLayout")
+                }
+            }
         }
         // Where each page sits in the scrolled content (top, pixels per point), to find the caret on screen.
         val pageGeo = remember { mutableMapOf<Int, Pair<Float, Float>>() }

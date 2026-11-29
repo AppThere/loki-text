@@ -3,7 +3,6 @@ package com.appthere.loki.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class KeptViewTest {
     private val chosen = KeptView(
@@ -59,7 +58,15 @@ class KeptViewTest {
         assertEquals(1.2f, kept().zoom)
     }
 
-    @Test fun aFreshEngineNeedsNoStepsForItsOwnView() {
-        assertTrue(KeptView().restoreSteps().isEmpty())
+    @Test fun aViewModeTheWindowSetsItselfIsNotKeptButTheNextChoiceIs() {
+        val (window, kept) = keeper()
+        window.saw(KeptView(), null)
+        window.windowSets("web")
+        window.saw(KeptView(mode = "web", gridlines = true), null)
+        assertEquals(KeptView(gridlines = true), kept(), "the rest of the picture is still the person's")
+        window.saw(KeptView(mode = "draft", gridlines = true), null)
+        assertEquals("draft", kept().mode)
+        window.saw(KeptView(mode = "web", gridlines = true), null)
+        assertEquals("web", kept().mode, "choosing Web Layout later is a choice")
     }
 }

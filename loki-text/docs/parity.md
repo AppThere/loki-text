@@ -256,7 +256,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
   (`KeptView.kt`): the view mode, zoom or fit, ruler, gridlines, dark pages and the open panes, put back into each new
   window's engine before its document opens. A document saved with a zoom still opens at it, and that zoom is not kept.
-  Only what a window changes is kept, so the last change wins and an older window doesn't undo it. Not kept: Focus,
+  Only what a window changes is kept, so the last change wins and an older window doesn't undo it. A phone-width
+  window's own switch from Print Layout to Web Layout is not kept, and leaves a chosen Draft, Outline or Read Mode alone.
+  A pane the app opens itself (Comments, after adding one) is kept as open. A change drawn together with a new document
+  path, such as one made during a first Save, is not. Not kept: Focus,
   the full screen views, Split, the Draw tool, Show/Hide ¶ and the Styles pane's position. Pane widths and positions
   aren't settings here. Not tried by quitting and relaunching on a device or the desktop.
 * **System fonts**: the engine's font database scans the platform's font folders (on Android
