@@ -20,8 +20,8 @@ class UntranslatedTextGuardTest {
         Regex("""\b(?:contentDescription|label|title|placeholder) = "($body)""""),
     )
 
-    /** Not words to translate: units, sample lettering. */
-    private val asWritten = setOf("pt", "in", "cm", "mm", "px", "RRGGBB", "Aa", "AaBb", "AaBbCc", "AaBbYyZz")
+    /** Not words to translate: units, sample lettering, another program's name. */
+    private val asWritten = setOf("Zotero", "pt", "in", "cm", "mm", "px", "RRGGBB", "Aa", "AaBb", "AaBbCc", "AaBbYyZz")
 
     private fun words(literal: String): Boolean {
         // What is left once the values put into it are taken out.
