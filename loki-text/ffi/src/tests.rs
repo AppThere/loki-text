@@ -1062,7 +1062,8 @@ fn a_very_large_letter_is_whole_across_slices() {
 #[test]
 fn the_end_of_a_long_web_page_is_drawn() {
     let s = loki_session_new();
-    for i in 0..320 {
+    // Enough to be well past the height below whichever installed fonts the text is set in: line heights differ.
+    for i in 0..480 {
         call(
             s,
             "engine.execute",
