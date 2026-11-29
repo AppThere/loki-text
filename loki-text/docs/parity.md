@@ -255,6 +255,17 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu bar) leaves only the tab bar, for screens where the keyboard leaves little room, such as a tablet held sideways.
   The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
+* **Saving on Android and iOS** (`SaveFlow.kt`; Android's `SafeCopy.kt`): the engine writes a copy in the app's
+  storage, which is then copied to the picked file. The document stays unsaved (`loki.holdUnsaved`) until that has
+  worked (`loki.confirmSaved`), so closing asks and recovery keeps a copy; a failure is said in a dialog. On Android the
+  file's earlier contents are set aside first, the new file is read back to check it, and after a failure the earlier
+  contents are put back; if that fails too they stay in the app's `save-backups` folder, which nothing in the app
+  shows yet. Which file a staged copy belongs to is kept on disk, so it outlives the app being ended, as does a mark on a copy that
+  never got there: opened again, it shows as unsaved. A save over a file changed elsewhere since it was opened
+  overwrites it, with no warning. On iOS that link
+  is still in memory, so after a restart Save says to use Save As. iOS is not compiled. Not tried on a device or with a
+  cloud provider, which might not read back at once what was just written. Documents with a password get no recovery
+  copy.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown

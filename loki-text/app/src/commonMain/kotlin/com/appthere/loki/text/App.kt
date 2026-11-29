@@ -346,10 +346,17 @@ private fun sameClipboardText(a: String, b: String) =
     a.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') == b.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
 
 /**
- * Called after the engine has written [path] for Save As. Android copies it to the place the user
- * picked; the desktop picked a real path, so there is nothing to do.
+ * Called after the engine has written [path]. Android and iOS copy it to the file the person picked; the desktop picked
+ * a real path, so there is nothing to do. Null when the file is where they put it, else why it isn't, to be shown.
+ * Blocks; call off the UI thread.
  */
-expect fun publishFile(path: String)
+expect fun publishFile(path: String): String?
+
+/**
+ * Does the file at [path] hold what never got to the person's file: a staged copy left by a save that failed, or was cut
+ * off, which a later run has opened again?
+ */
+expect fun neverPublished(path: String): Boolean
 
 /** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
 expect fun printJobPath(): String
@@ -858,21 +865,48 @@ private fun AppContent(
         if (status.isNotEmpty()) { pinch = 1f; pinchPending = false }
     }
 
+    var saveFailure by remember { mutableStateOf<String?>(null) }
+
+    // Runs a command that writes a file, through to the person's own. Null when the engine refused it (the status says
+    // why). A copy that failed is shown in a dialog. [requests] false: the caller answers the engine's questions itself.
+    suspend fun writeFile(command: String, params: JsonObject, requests: Boolean = true): SaveOutcome? {
+        val outcome = try {
+            saveToUsersFile(engine, engineLock, command, params, ::publishFile)
+        } catch (e: EngineException) {
+            status = e.message ?: "error"
+            return null
+        }
+        status = ""
+        if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
+        if (outcome is SaveOutcome.CopyFailed) {
+            saveFailure = if (savesDocument(command)) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
+        }
+        revision++
+        return outcome
+    }
+
     // Runs [c] with [params] for a form or a menu and returns why it failed (null when it ran). An answer
     // worth reading is shown; a file the command wrote is handed to the place the person picked.
     suspend fun executeFromUi(c: CommandInfo, params: JsonObject, showResult: Boolean = true): String? {
         var result: JsonElement? = null
         if (isReadAloud(c.id)) readAloudRevision++
-        customizing(c.id) {
-            perform {
-                result = execute(c.id, params)
-                if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
+        var copyFailed = false
+        if (writesFile(c.id)) {
+            val outcome = writeFile(c.id, params)
+            result = (outcome as? SaveOutcome.Saved)?.result ?: (outcome as? SaveOutcome.NotSaved)?.result
+            copyFailed = outcome is SaveOutcome.CopyFailed
+        } else {
+            customizing(c.id) {
+                perform {
+                    result = execute(c.id, params)
+                    if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
+                }
             }
         }
         if (status.isNotEmpty()) return status.also { status = "" }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
-        if (writesFile(c.id)) (params["path"] as? JsonPrimitive)?.contentOrNull?.let { path -> withContext(Dispatchers.Default) { runCatching { publishFile(path) } } }
-        if (showResult && showsResult(c, result)) commandResult = c to result
+        // The failure has its dialog; a result beside it would read as success.
+        if (showResult && !copyFailed && showsResult(c, result)) commandResult = c to result
         return null
     }
 
@@ -958,7 +992,10 @@ private fun AppContent(
             perform { execute(id, params) }
             stylesRevision++
         } else if (initialPath != null) {
-            perform { execute("file.open", buildJsonObject { put("path", initialPath) }) }
+            perform {
+                execute("file.open", buildJsonObject { put("path", initialPath) })
+                if (neverPublished(initialPath)) call("loki.holdUnsaved")
+            }
             stylesRevision++
         }
         viewRestored = true
@@ -1153,22 +1190,18 @@ private fun AppContent(
     }
     DisposableEffect(Unit) { onDispose { speech?.stop() } }
 
-    // Save, or Save As for a document that has no file yet. True when the document was written
-    // (and published, on platforms that need it); false when the user cancelled or it failed.
+    // Save, or Save As for a document that has no file yet. True once the person's file holds the document; false when
+    // they cancelled or it failed.
     suspend fun saveDocument(): Boolean {
-        var saved: String? = null
         // Save asks for a place itself, so the engine's request for one is not also acted on.
-        perform(requests = false) {
-            val r = execute("file.save") as? JsonObject
-            if (r?.get("saved")?.jsonPrimitive?.booleanOrNull == true) saved = r["path"]?.jsonPrimitive?.contentOrNull
+        return when (writeFile("file.save", JsonObject(emptyMap()), requests = false)) {
+            is SaveOutcome.Saved -> true
+            is SaveOutcome.NotSaved -> {
+                val target = withContext(Dispatchers.Default) { pickFile(save = true) } ?: return false
+                writeFile("file.saveAs", buildJsonObject { put("path", target) }) is SaveOutcome.Saved
+            }
+            is SaveOutcome.CopyFailed, null -> false
         }
-        if (status.isNotEmpty()) return false
-        val path = saved ?: (withContext(Dispatchers.Default) { pickFile(save = true) } ?: return false).also { target ->
-            perform { execute("file.saveAs", buildJsonObject { put("path", target) }) }
-            if (status.isNotEmpty()) return false
-        }
-        withContext(Dispatchers.Default) { runCatching { publishFile(path) } }
-        return true
     }
 
     // Runs [action] now, or after the user has chosen what to do with unsaved changes.
@@ -1215,7 +1248,10 @@ private fun AppContent(
     }
 
     suspend fun openHere(path: String) {
-        perform { execute("file.open", buildJsonObject { put("path", path) }) }
+        perform {
+            execute("file.open", buildJsonObject { put("path", path) })
+            if (neverPublished(path)) call("loki.holdUnsaved")
+        }
         stylesRevision++
     }
 
@@ -1388,8 +1424,7 @@ private fun AppContent(
             "file.save" -> saveDocument()
             "file.saveAs" -> {
                 val path = withContext(Dispatchers.Default) { pickFile(save = true) } ?: return
-                perform { execute("file.saveAs", buildJsonObject { put("path", path) }) }
-                if (status.isEmpty()) withContext(Dispatchers.Default) { runCatching { publishFile(path) } }
+                writeFile("file.saveAs", buildJsonObject { put("path", path) })
             }
             // The Print dialog collects the pages and options; printing itself is [printWith].
             "file.print" -> printDialog = true
@@ -1537,6 +1572,7 @@ private fun AppContent(
         }
     }
     zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
+    saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
     pasteSpecial?.let { req ->
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })
     }

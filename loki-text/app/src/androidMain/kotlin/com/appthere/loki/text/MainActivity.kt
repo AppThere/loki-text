@@ -48,9 +48,6 @@ internal fun activityFilesDir(): File? = activity?.filesDir
 /** The running activity as a context, for services that outlive it (speech); null before it exists. */
 internal fun activityContext(): android.content.Context? = activity
 
-/** A saved document waits here, in app storage, until [publishFile] copies it to the place the user chose. */
-private val pendingSaves = HashMap<String, Uri>()
-
 private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 /** The media type of a file to create, from its extension; a document when it has none this app writes. */
@@ -116,14 +113,19 @@ private fun keepAccess(host: MainActivity, uri: Uri, write: Boolean) {
 private fun stage(host: MainActivity, uri: Uri, save: Boolean, suggestedName: String): String? {
     val resolver = host.contentResolver
     val dir = File(host.cacheDir, (if (save) "save/" else "open/") + Integer.toHexString(uri.toString().hashCode())).apply { mkdirs() }
-    var name = safeName(resolver.displayName(uri), "document.docx")
+    var name = stagedName(safeName(resolver.displayName(uri), "document.docx"))
     // A provider may drop the extension; the engine picks the format from it.
     if (save && '.' !in name) name += "." + suggestedName.substringAfterLast('.', "docx").ifEmpty { "docx" }
     val file = File(dir, name)
     return try {
-        if (!save) resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: return null
-        // Save writes back to the document the user opened (when the provider allows writing).
-        pendingSaves[file.path] = uri
+        if (!save) {
+            resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: return null
+            // A fresh copy of the user's file: nothing in it is missing from there.
+            clearUnpublished(file.path)
+        }
+        // Save writes back to the document the user opened (when the provider allows writing). Kept on disk: Android
+        // may end the app and later bring a document's window back on this copy. Without it a later Save says so.
+        rememberSource(file, uri.toString())
         file.path
     } catch (e: Exception) {
         null
@@ -131,7 +133,7 @@ private fun stage(host: MainActivity, uri: Uri, save: Boolean, suggestedName: St
 }
 
 /** The document a staged [path] came from, as a string a later run can use to find it again. */
-actual fun documentSource(path: String): String? = pendingSaves[path]?.toString()
+actual fun documentSource(path: String): String? = sourceOf(path)
 
 /** True while the file is still staged, or while Android still lets this app read the document it came from. */
 actual fun recentAvailable(r: RecentDocument): Boolean {
@@ -149,12 +151,29 @@ actual fun materializeRecent(r: RecentDocument): String? {
     return r.path.takeIf { File(it).isFile }
 }
 
-/** Copies a document Save As wrote to app storage over to the file the user picked. */
-actual fun publishFile(path: String) {
-    val host = activity ?: return
-    val uri = pendingSaves[path] ?: return
-    // A read-only source (or a revoked grant) must not crash the app; Save As remains.
-    runCatching { host.contentResolver.openOutputStream(uri, "wt")?.use { out -> File(path).inputStream().use { it.copyTo(out) } } }
+actual fun neverPublished(path: String): Boolean = isUnpublished(path)
+
+/** The user's document behind [uri], as [safeCopy] reads and writes it. */
+private class UriTarget(private val resolver: ContentResolver, private val uri: Uri) : CopyTarget {
+    override fun read() = resolver.openInputStream(uri)
+
+    // "wt": a plain "w" leaves a longer earlier version's tail behind with some providers.
+    override fun overwrite() = resolver.openOutputStream(uri, "wt")
+}
+
+/** Copies a file the engine wrote in app storage over to the file the user picked, and checks that it got there. */
+actual fun publishFile(path: String): String? {
+    // With no window there is no way to the file: nothing is touched.
+    val host = activity ?: return fileKeptAsItWas()
+    val source = sourceOf(path)
+        // A path that is no staged copy is the file itself; one that is has lost track of the user's.
+        ?: return if (isStaged(path, listOf(File(host.cacheDir, "open"), File(host.cacheDir, "save")))) fileLinkLost() else null
+    // Earlier versions are set aside in files, which Android doesn't clear away as it may the cache.
+    return when (publishStaged(File(path), UriTarget(host.contentResolver, Uri.parse(source)), File(host.filesDir, "save-backups"))) {
+        null -> null
+        CopyFailure.EarlierVersionKept -> fileKeptAsItWas()
+        CopyFailure.FileMayBeDamaged -> fileMayBeDamaged()
+    }
 }
 
 /** A new file per job: the print service reads it after we return, so a later job must not overwrite it. */

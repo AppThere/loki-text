@@ -24,6 +24,7 @@ use wordcraft_mcp::{Backend, Headless};
 mod dialogs;
 mod plurals;
 mod pointer;
+mod publish;
 mod state;
 mod zotero;
 
@@ -142,6 +143,17 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading the selection"),
+        };
+    }
+    if method == "loki.holdUnsaved" || method == "loki.confirmSaved" {
+        let sess = &mut session.inner.session;
+        return match catch_unwind(AssertUnwindSafe(
+            || {
+                if method == "loki.holdUnsaved" { publish::hold(sess) } else { publish::confirm(sess, &params) }
+            },
+        )) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) saving"),
         };
     }
     if method == "loki.pluralTable" {

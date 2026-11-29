@@ -68,7 +68,10 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     return java.io.File(dialog.directory ?: "", name).path
 }
 
-actual fun publishFile(path: String) {}
+// The picker gave a real path, which the engine has written.
+actual fun publishFile(path: String): String? = null
+
+actual fun neverPublished(path: String): Boolean = false
 
 actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
 

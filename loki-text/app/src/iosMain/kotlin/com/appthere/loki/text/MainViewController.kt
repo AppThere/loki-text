@@ -19,6 +19,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.dataWithContentsOfURL
+import platform.Foundation.isEqualToData
 import platform.Foundation.writeToFile
 import platform.Foundation.writeToURL
 import platform.UIKit.UIApplication
@@ -179,13 +180,24 @@ private fun pickSave(suggestedName: String): String? {
     return path
 }
 
-/** Copies a document the engine wrote to a staged path over to the file the user picked. Failure leaves Save As open to them. */
-actual fun publishFile(path: String) {
-    val dest = withSources { this[path] } ?: return
-    val data = NSData.dataWithContentsOfFile(path) ?: return
-    // Atomic writes need a temporary file beside the destination, which a document provider may refuse.
-    scoped(dest) { data.writeToURL(dest, atomically = false) }
+/** Copies a document the engine wrote to a staged path over to the file the user picked, and checks that it got there. */
+actual fun publishFile(path: String): String? {
+    val dest = withSources { this[path] }
+        // A staged copy whose link has gone (the app was ended) must say so; any other path is the file itself.
+        ?: return if (listOf("open/", "save/").any { path.startsWith(NSTemporaryDirectory() + it) }) fileLinkLost() else null
+    val data = NSData.dataWithContentsOfFile(path) ?: return fileKeptAsItWas()
+    return scoped(dest) {
+        fun holds(bytes: NSData) = NSData.dataWithContentsOfURL(dest)?.isEqualToData(bytes) == true
+        // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
+        val earlier = NSData.dataWithContentsOfURL(dest)
+        if (data.writeToURL(dest, atomically = false) && holds(data)) null
+        else if (earlier != null && (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier)))) fileKeptAsItWas()
+        else fileMayBeDamaged()
+    }
 }
+
+// iOS keeps no such mark yet: its link to the file is in memory, so after a restart a save says to use Save As.
+actual fun neverPublished(path: String): Boolean = false
 
 /** The document the staged [path] came from, or null when the path is the document. */
 internal fun pickedSource(path: String): NSURL? = withSources { this[path] }
