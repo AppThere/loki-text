@@ -21,24 +21,18 @@ internal expect val appPlatform: AppPlatform
 private const val PROJECT_URL = "https://github.com/AppThere/loki-text"
 
 /**
- * What Check for Updates answers on [platform], a paragraph each. The app has no updater and no published releases to
- * look for, so it says that rather than seeming to check, and how a newer version gets installed.
+ * What Check for Updates answers on [platform], a paragraph each. The mobile apps are distributed through their
+ * platform's store, which updates them. The desktop has no updater and no published releases to look for, so it says
+ * that rather than seeming to check, and how a newer version gets installed.
  */
-internal fun updateAdvice(platform: AppPlatform): List<String> {
-    val noUpdater = tr("Loki Text doesn't check for updates or install them itself.")
-    return listOf(noUpdater) + when (platform) {
-        AppPlatform.Desktop -> listOf(
-            tr("So far no releases are published to download. To update it, get the newer source from the project page and build it again:"),
-            PROJECT_URL,
-        )
-        AppPlatform.Android -> listOf(
-            tr("If you installed it from a store, updates come from that store. If you installed an APK file, install the newer APK over this one."),
-            tr("If Android won't install it over this one, save any unsaved documents before you uninstall it: uninstalling removes the app's settings and unsaved documents."),
-        )
-        AppPlatform.Ios -> listOf(
-            tr("If you installed it from the App Store or TestFlight, updates come from there. If you built it with Xcode, build and run the newer version."),
-        )
-    }
+internal fun updateAdvice(platform: AppPlatform): List<String> = when (platform) {
+    AppPlatform.Desktop -> listOf(
+        tr("Loki Text doesn't check for updates or install them itself."),
+        tr("So far no releases are published to download. To update it, get the newer source from the project page and build it again:"),
+        PROJECT_URL,
+    )
+    AppPlatform.Android -> listOf(tr("Updates for Loki Text come through Google Play."))
+    AppPlatform.Ios -> listOf(tr("Updates for Loki Text come through the App Store."))
 }
 
 /** Check for Updates: the installed version and how this platform is updated. The text can be selected and copied. */
