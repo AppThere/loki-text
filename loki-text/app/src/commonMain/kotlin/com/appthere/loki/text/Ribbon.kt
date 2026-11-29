@@ -23,6 +23,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.SlidersHorizontal
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -436,10 +437,28 @@ private fun GroupFrame(modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
-/** The ribbon's tab bar: white labels on [BarBlue], a white bar under the selected tab. */
+/**
+ * The ribbon's tab bar: white labels on [BarBlue], a white bar under the selected tab. At its end is the button that
+ * collapses the ribbon to this bar and brings it back ([onCollapse]; null for no button). [leading] goes before the tabs:
+ * the quick-access buttons while the ribbon is collapsed, so File and Undo stay at hand.
+ */
 @Composable
-private fun RibbonTabRow(tabs: List<RibbonTab>, selectedIndex: Int, height: Dp, onSelect: (Int) -> Unit) = Box {
+private fun RibbonTabRow(
+    tabs: List<RibbonTab>,
+    selectedIndex: Int,
+    height: Dp,
+    collapsed: Boolean,
+    onCollapse: ((Boolean) -> Unit)?,
+    leading: (@Composable () -> Unit)?,
+    onSelect: (Int) -> Unit,
+) = Box {
+    Row(Modifier.fillMaxWidth().background(BarBlue), verticalAlignment = Alignment.CenterVertically) {
+    // On a patch of the controls' own colour: their icons and menus are made for it, not for the bar's.
+    if (leading != null) Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(4.dp), modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { leading() }
+    }
     ScrollableTabRow(
+        modifier = Modifier.weight(1f),
         selectedTabIndex = selectedIndex,
         edgePadding = 0.dp,
         containerColor = BarBlue,
@@ -468,6 +487,15 @@ private fun RibbonTabRow(tabs: List<RibbonTab>, selectedIndex: Int, height: Dp, 
                 }
             }
         }
+    }
+    if (onCollapse != null) {
+        val label = if (collapsed) tr("Expand the ribbon") else tr("Collapse the ribbon")
+        KeytipTarget(label, { onCollapse(!collapsed) }) {
+            IconButton(onClick = { onCollapse(!collapsed) }, modifier = Modifier.size(height)) {
+                Icon(if (collapsed) Lucide.ChevronDown else Lucide.ChevronUp, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
     }
     // A legacy menu sequence waiting for its next letter says what it is, as the desktop's hint does.
     LocalKeytips.current?.legacyPending?.takeIf { it.isNotEmpty() }?.let { typed ->
@@ -578,6 +606,10 @@ fun Ribbon(
     onTableTool: (String?) -> Unit = {},
     /** The structures and symbols the Equation tab offers. */
     equation: EquationGallery = EquationGallery.EMPTY,
+    /** Only the tab bar shows. */
+    collapsed: Boolean = false,
+    /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */
+    onCollapse: ((Boolean) -> Unit)? = null,
 ) {
     val shown = remember(tabs, state.contextual) { visibleTabs(tabs, state) }
     if (shown.isEmpty()) return
@@ -587,18 +619,27 @@ fun Ribbon(
     val inHeaderFooter = "Header & Footer" in state.contextual
     LaunchedEffect(inHeaderFooter) { if (inHeaderFooter) selectedName = "Header & Footer" }
     val tab = shown.firstOrNull { it.name == selectedName } ?: shown.first()
-    LocalKeytips.current?.let { k -> k.tabs = shown.map { it.name }; k.openTab = { name -> selectedName = name } }
+    // Choosing a tab of a collapsed ribbon is asking to see it.
+    fun open(name: String) {
+        selectedName = name
+        if (collapsed) onCollapse?.invoke(false)
+    }
+    LocalKeytips.current?.let { k -> k.tabs = shown.map { it.name }; k.openTab = ::open }
     val previews = rememberPreviewFonts()
     val env = remember(tabs, state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation) {
         RibbonEnv(tabs.flatMap { t -> t.groups.flatMap { it.items } }.associateBy { it.id }, state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation)
     }
+    if (collapsed) {
+        RibbonTabRow(shown, shown.indexOf(tab), tabStripHeight(sizeClass), true, onCollapse, leading) { i -> shown.getOrNull(i)?.let { open(it.name) } }
+        return
+    }
     if (sizeClass != SizeClass.Expanded) {
-        SimpleRibbon(shown, tab, { selectedName = shown.getOrNull(it)?.name ?: selectedName }, styles, onApplyStyle, onRun, state, leading, env, hideFont = sizeClass == SizeClass.Compact)
+        SimpleRibbon(shown, tab, { selectedName = shown.getOrNull(it)?.name ?: selectedName }, onCollapse, styles, onApplyStyle, onRun, state, leading, env, hideFont = sizeClass == SizeClass.Compact)
         return
     }
     Column(Modifier.fillMaxWidth()) {
         // The row's own divider stops at the last tab; a divider of our own spans the whole width.
-        RibbonTabRow(shown, shown.indexOf(tab), tabStripHeight(sizeClass)) { selectedName = shown.getOrNull(it)?.name ?: selectedName }
+        RibbonTabRow(shown, shown.indexOf(tab), tabStripHeight(sizeClass), false, onCollapse, null) { selectedName = shown.getOrNull(it)?.name ?: selectedName }
         HorizontalDivider()
         ScrollRow(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             tab.groups.forEachIndexed { gi, g ->
@@ -784,6 +825,7 @@ private fun SimpleRibbon(
     tabs: List<RibbonTab>,
     tab: RibbonTab,
     onSelect: (Int) -> Unit,
+    onCollapse: ((Boolean) -> Unit)?,
     styles: List<StylePreview>,
     onApplyStyle: (String) -> Unit,
     onRun: (String) -> Unit,
@@ -795,7 +837,7 @@ private fun SimpleRibbon(
 ) {
     val shown = tab
     Column(Modifier.fillMaxWidth()) {
-        RibbonTabRow(tabs, tabs.indexOf(tab), TAB_HEIGHT_TOUCH, onSelect)
+        RibbonTabRow(tabs, tabs.indexOf(tab), TAB_HEIGHT_TOUCH, false, onCollapse, null, onSelect)
         HorizontalDivider()
         ScrollRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
             leading()

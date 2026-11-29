@@ -251,6 +251,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   them, so it names the store.
   It is only in the interface: unlike the desktop's `help.checkForUpdates`, no command or automation call gives the
   answer, as it is fixed text and none of this app's own `app.*` entries has one.
+* **Collapse the ribbon**: a button at the end of the tab bar (and Ctrl+F1; Command+Option+R where the app has a Mac's
+  menu bar) leaves only the tab bar, for screens where the keyboard leaves little room, such as a tablet held sideways.
+  The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
+  keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown

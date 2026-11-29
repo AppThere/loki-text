@@ -65,6 +65,8 @@ data class Settings(
     val language: String = "auto",
     /** The view mode, zoom, ruler, panes and the like as last chosen; null while nothing was. */
     val view: KeptView? = null,
+    /** The ribbon shows only its tab bar, leaving more of the screen to the page. */
+    val ribbonCollapsed: Boolean = false,
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
@@ -86,6 +88,7 @@ data class Settings(
         if (uiScale != 1f) put("uiScale", uiScale)
         if (language != "auto") put("language", language)
         view?.let { put("view", it.toJson()) }
+        if (ribbonCollapsed) put("ribbonCollapsed", true)
     }.toString()
 
     companion object {
@@ -111,6 +114,7 @@ data class Settings(
                 keys = o["keys"] as? JsonArray,
                 ribbon = o["ribbon"] as? JsonObject,
                 view = KeptView.parse(o["view"]),
+                ribbonCollapsed = (o["ribbonCollapsed"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
                 language = str("language")?.takeIf { it.matches(Regex("auto|[a-z]{2,3}(-[a-z0-9]{2,8})?")) } ?: "auto",
                 uiScale = (o["uiScale"] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { s -> UI_SIZES.any { it.second == s } } ?: 1f,
             )
@@ -148,6 +152,17 @@ internal fun ageLabel(openedAt: Long, now: Long): String {
 
 /** The interface sizes File offers: a name and how much larger than the system's size. */
 internal val UI_SIZES = listOf("small" to 0.85f, "normal" to 1f, "large" to 1.15f, "larger" to 1.3f)
+
+/** Whether every window's ribbon is down to its tab bar, kept in the settings file. */
+object RibbonCollapse {
+    var collapsed by androidx.compose.runtime.mutableStateOf(AppSettings.value.ribbonCollapsed)
+        private set
+
+    fun set(on: Boolean) {
+        collapsed = on
+        AppSettings.update { it.copy(ribbonCollapsed = on) }
+    }
+}
 
 /** The interface size every window draws at, kept in the settings file; changing it redraws them all. */
 object UiSize {
