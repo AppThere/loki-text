@@ -253,8 +253,18 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   answer, as it is fixed text and none of this app's own `app.*` entries has one.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
-  person's ribbon layout and key changes, the interface size and the interface language. Zoom, view
-  mode and the other view state are still per run.
+  person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
+  (`KeptView.kt`): the view mode, zoom or fit, ruler, gridlines, dark pages and the open panes, put back into each new
+  window's engine before its document opens. A document saved with a zoom still opens at it, and that zoom is not kept.
+  Only what a window changes is kept, so the last change wins and an older window doesn't undo it. A page area too
+  narrow for the whole page (at the zoom, or at 100% when zoomed in) shows Print Layout as Web Layout, and goes back
+  when widened; a Page Width or other fit keeps the pages, and a chosen Draft, Outline or Read Mode stays. This switch
+  is not kept. It is looked at when the area's width or the document changes, so zooming, or a wider section further
+  down, doesn't switch; side panes narrow the area.
+  A pane the app opens itself (Comments, after adding one) is kept as open. A change drawn together with a new document
+  path, such as one made during a first Save, is not. Not kept: Focus,
+  the full screen views, Split, the Draw tool, Show/Hide ¶ and the Styles pane's position. Pane widths and positions
+  aren't settings here. Not tried by quitting and relaunching on a device or the desktop.
 * **System fonts**: the engine's font database scans the platform's font folders (on Android
   `/system/fonts`, `/product/fonts` and the font APEX), and `font.loadSystem` loads them into the
   font list.
@@ -275,8 +285,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
 3. **Item 7 remainders.**
    * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
      packaged for an updater.
-4. **Smaller gaps.** Zoom, view mode and the other view state are not saved. Alignment guides snap
-   to the page, not to other objects. Untitled windows are all listed as "Untitled".
+4. **Smaller gaps.** Alignment guides snap to the page, not to other objects. Untitled windows are all listed as
+   "Untitled".
 5. **Platforms and testing.**
    * iOS: builds for devices and the simulator and opens on the simulator's start screen. Not tried yet:
      opening and saving through the document picker (Save asks for the place first, then writes back

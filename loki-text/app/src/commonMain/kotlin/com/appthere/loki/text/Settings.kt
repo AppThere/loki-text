@@ -49,8 +49,9 @@ data class RecentDocument(val path: String, val openedAt: Long, val uri: String?
 }
 
 /**
- * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, and the
- * person's key changes and ribbon layout (as the engine reports them; null while they have changed nothing).
+ * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
+ * documents are shown, and the person's key changes and ribbon layout (as the engine reports them; null while they
+ * have changed nothing).
  */
 data class Settings(
     val theme: String = "system",
@@ -62,6 +63,8 @@ data class Settings(
     val uiScale: Float = 1f,
     /** Interface language: "auto" (the system's) or a catalog's code. */
     val language: String = "auto",
+    /** The view mode, zoom, ruler, panes and the like as last chosen; null while nothing was. */
+    val view: KeptView? = null,
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
@@ -82,6 +85,7 @@ data class Settings(
         ribbon?.let { put("ribbon", it) }
         if (uiScale != 1f) put("uiScale", uiScale)
         if (language != "auto") put("language", language)
+        view?.let { put("view", it.toJson()) }
     }.toString()
 
     companion object {
@@ -106,6 +110,7 @@ data class Settings(
                 recents = recents,
                 keys = o["keys"] as? JsonArray,
                 ribbon = o["ribbon"] as? JsonObject,
+                view = KeptView.parse(o["view"]),
                 language = str("language")?.takeIf { it.matches(Regex("auto|[a-z]{2,3}(-[a-z0-9]{2,8})?")) } ?: "auto",
                 uiScale = (o["uiScale"] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { s -> UI_SIZES.any { it.second == s } } ?: 1f,
             )
