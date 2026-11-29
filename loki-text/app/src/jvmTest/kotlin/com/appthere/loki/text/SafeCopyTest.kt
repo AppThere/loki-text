@@ -29,13 +29,22 @@ class SafeCopyTest {
         val breaks = ArrayDeque<Int?>()
         var refusesWriting = false
         var unreadable = false
+        /** Can be read this many times, then no more. */
+        var readsLeft = Int.MAX_VALUE
+        /** As "wt" may: the file is emptied and then the opening fails, once. */
+        var emptiesThenRefuses = false
         /** Bytes the provider drops without saying so. */
         var silentlyKeeps: Int? = null
 
-        override fun read(): InputStream? = if (unreadable) null else ByteArrayInputStream(holds)
+        override fun read(): InputStream? = if (unreadable || readsLeft-- <= 0) null else ByteArrayInputStream(holds)
 
         override fun overwrite(): OutputStream? {
             if (refusesWriting) throw IOException("read-only")
+            if (emptiesThenRefuses) {
+                emptiesThenRefuses = false
+                holds = ByteArray(0)
+                throw IOException("gone as it opened")
+            }
             val limit = if (breaks.isEmpty()) null else breaks.removeFirst()
             holds = ByteArray(0)
             return object : ByteArrayOutputStream() {
@@ -52,7 +61,7 @@ class SafeCopyTest {
         }
     }
 
-    private fun leftBackups() = backups.listFiles().orEmpty().toList()
+    private fun leftBackups() = backups.walk().filter { it.isFile }.toList()
 
     @Test fun aGoodCopyPutsTheNewVersionThereAndKeepsNoBackup() {
         val provider = Provider()
@@ -86,10 +95,33 @@ class SafeCopyTest {
         assertContentEquals(old, provider.holds)
     }
 
-    // With nothing read first there is nothing to put back, and nothing to check the copy against.
-    @Test fun aCopyThatCantBeCheckedIsNotTakenAsSaved() {
+    @Test fun aFileThatCantBeReadFirstIsNotWrittenOver() {
         val provider = Provider().apply { unreadable = true }
+        assertEquals(CopyFailure.EarlierVersionKept, safeCopy(staged, provider, backups))
+        assertContentEquals(old, provider.holds)
+    }
+
+    @Test fun aCopyThatCantBeReadBackIsNotTakenAsSaved() {
+        val provider = Provider().apply { readsLeft = 1 }
         assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups))
+        assertContentEquals(old, leftBackups().single().readBytes())
+    }
+
+    @Test fun anOpeningThatEmptiesTheFileAndFailsIsPutRight() {
+        val provider = Provider().apply { emptiesThenRefuses = true }
+        assertEquals(CopyFailure.EarlierVersionKept, safeCopy(staged, provider, backups))
+        assertContentEquals(old, provider.holds)
+    }
+
+    // The next try finds the damaged file: it must neither take that as the version to keep, nor call it the earlier one.
+    @Test fun theGoodVersionIsKeptUntilASaveSucceeds() {
+        val provider = Provider().apply { breaks.add(5); breaks.add(2) }
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups))
+        provider.breaks.add(3)
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups))
+        assertContentEquals(old, leftBackups().single().readBytes())
+        assertNull(safeCopy(staged, provider, backups))
+        assertTrue(leftBackups().isEmpty())
     }
 
     // Access taken away: it can be neither read nor opened, so nothing was written over.
@@ -102,51 +134,5 @@ class SafeCopyTest {
         val provider = Provider()
         assertEquals(CopyFailure.EarlierVersionKept, safeCopy(File(dir, "gone.docx"), provider, backups))
         assertContentEquals(old, provider.holds)
-    }
-
-    // The link to the user's file is kept beside the staged copy, so a later run still has it.
-    @Test fun theLinkToTheUsersFileOutlivesTheProcess() {
-        val open = File(dir, "open/abc").apply { mkdirs() }
-        val copy = File(open, "report.docx").apply { writeText("x") }
-        assertTrue(rememberSource(copy, "content://docs/report"))
-        // Nothing but the files is carried over: this is what the next run reads.
-        assertEquals("content://docs/report", sourceOf(copy.path))
-    }
-
-    // A later run that opens the staged copy must know the user's file never got it.
-    @Test fun aStagedCopyIsMarkedUntilTheUsersFileHoldsIt() {
-        val open = File(dir, "open/abc").apply { mkdirs() }
-        val copy = File(open, "report.docx").apply { writeBytes(new) }
-        val provider = Provider().apply { breaks.add(5) }
-        publishStaged(copy, provider, backups)
-        assertTrue(isUnpublished(copy.path), "after a failed copy")
-        assertNull(publishStaged(copy, provider, backups))
-        assertTrue(!isUnpublished(copy.path), "once it got there")
-    }
-
-    @Test fun theMarkIsThereWhileTheCopyIsUnderWay() {
-        val open = File(dir, "open/def").apply { mkdirs() }
-        val copy = File(open, "report.docx").apply { writeBytes(new) }
-        var markedWhenWritten = false
-        val provider = object : CopyTarget {
-            var holds = old
-            override fun read(): InputStream = ByteArrayInputStream(holds)
-            override fun overwrite(): OutputStream {
-                // The app may be ended here.
-                markedWhenWritten = isUnpublished(copy.path)
-                return object : ByteArrayOutputStream() { override fun close() { holds = toByteArray() } }
-            }
-        }
-        assertNull(publishStaged(copy, provider, backups))
-        assertTrue(markedWhenWritten)
-    }
-
-    @Test fun aStagedCopyWithoutItsLinkIsToldApartFromAFileOfTheAppsOwn() {
-        val roots = listOf(File(dir, "open"), File(dir, "save"))
-        assertTrue(isStaged(File(dir, "open/abc/report.docx").path, roots))
-        assertTrue(isStaged(File(dir, "save/abc/report.docx").path, roots))
-        assertTrue(!isStaged(File(dir, "print/job.pdf").path, roots))
-        assertTrue(!isStaged(File(dir, "opened-elsewhere.docx").path, roots))
-        assertNull(sourceOf(File(dir, "open/abc/report.docx").path))
     }
 }

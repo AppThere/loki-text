@@ -78,9 +78,81 @@ fn confirming_a_copy_in_a_lossy_format_does_not_mark_the_document_saved() {
 fn confirming_nonsense_changes_nothing() {
     let (s, path) = saved_to_staging("nonsense.docx");
     run(s, "text.insert", json!({"text": "x"}));
-    for held in [json!({}), json!({"clean": true}), json!({"clean": true, "document": 99, "rev": 0}), json!({"clean": "yes"})] {
+    hold(s);
+    for held in [json!({}), json!({"token": 99}), json!({"token": "1"}), json!({"clean": true})] {
         confirm(s, &held);
         assert!(dirty(s), "{held}");
     }
     done(s, path);
+}
+
+/// Some commands change what a save would write without a new revision: confirming must see the change itself.
+#[test]
+fn a_change_without_a_new_revision_is_not_taken_as_saved() {
+    for (command, params) in
+        [("file.encrypt", json!({"password": "correct horse battery"})), ("table.newStyle", json!({"name": "Mine", "apply": false}))]
+    {
+        let (s, path) = saved_to_staging("norev.docx");
+        let held = hold(s);
+        run(s, command, params);
+        confirm(s, &held);
+        assert!(dirty(s), "{command}");
+        done(s, path);
+    }
+}
+
+/// Ticks recovery in `sessions` for `time`, as the app does.
+fn tick_for(sessions: &[*mut LokiSession], time: std::time::Duration) {
+    let start = std::time::Instant::now();
+    while start.elapsed() < time {
+        for s in sessions {
+            call(*s, "loki.recoveryTick", None);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// The recovery copies a later run finds in `dir`.
+fn offered(dir: &std::path::Path) -> usize {
+    let next = loki_session_new();
+    call(next, "loki.enableRecovery", Some(&json!({"dir": dir.to_str().unwrap()}).to_string()));
+    let mut count = 0;
+    for _ in 0..40 {
+        call(next, "loki.recoveryTick", None);
+        // Refused while the worker is busy: asked again on the next turn.
+        call(next, "engine.execute", Some(r#"{"command":"file.recover","params":{"refresh":true}}"#));
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        count = run(next, "file.recover", json!({}))["documents"].as_array().map_or(0, Vec::len);
+    }
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(next) };
+    count
+}
+
+/// Takes the engine's ten seconds before a first recovery copy, once for both sessions.
+#[test]
+fn recovery_keeps_a_held_save_and_lets_a_confirmed_one_go() {
+    let root = std::env::temp_dir().join(format!("loki-publish-recovery-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dirs = [root.join("held"), root.join("confirmed")];
+    let saves: Vec<_> = dirs
+        .iter()
+        .zip(["recover-held.docx", "recover-confirmed.docx"])
+        .map(|(dir, name)| {
+            let (s, path) = saved_to_staging(name);
+            let r = call(s, "loki.enableRecovery", Some(&json!({"dir": dir.to_str().unwrap()}).to_string()));
+            assert_eq!(r["ok"], true, "{r}");
+            (s, path, hold(s))
+        })
+        .collect();
+    let sessions: Vec<_> = saves.iter().map(|(s, ..)| *s).collect();
+    tick_for(&sessions, std::time::Duration::from_secs(11));
+    confirm(saves[1].0, &saves[1].2);
+    tick_for(&sessions, std::time::Duration::from_secs(1));
+    for (s, path, _) in saves {
+        done(s, path);
+    }
+    assert_eq!(offered(&dirs[0]), 1, "the copy of a save that never got there is kept");
+    assert_eq!(offered(&dirs[1]), 0, "a saved document needs none");
+    let _ = std::fs::remove_dir_all(&root);
 }

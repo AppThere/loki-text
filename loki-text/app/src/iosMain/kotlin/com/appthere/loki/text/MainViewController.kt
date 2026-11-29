@@ -189,15 +189,20 @@ actual fun publishFile(path: String): String? {
     return scoped(dest) {
         fun holds(bytes: NSData) = NSData.dataWithContentsOfURL(dest)?.isEqualToData(bytes) == true
         // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
-        val earlier = NSData.dataWithContentsOfURL(dest)
+        // A file whose contents can't be kept isn't written over.
+        val earlier = NSData.dataWithContentsOfURL(dest) ?: return@scoped fileKeptAsItWas()
         if (data.writeToURL(dest, atomically = false) && holds(data)) null
-        else if (earlier != null && (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier)))) fileKeptAsItWas()
+        else if (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier))) fileKeptAsItWas()
         else fileMayBeDamaged()
     }
 }
 
 // iOS keeps no such mark yet: its link to the file is in memory, so after a restart a save says to use Save As.
-actual fun neverPublished(path: String): Boolean = false
+actual fun hasUnpublishedChanges(path: String): Boolean = false
+
+actual fun preparePublish(path: String): (() -> Unit)? = {}
+
+actual fun discardUnpublished(path: String) {}
 
 /** The document the staged [path] came from, or null when the path is the document. */
 internal fun pickedSource(path: String): NSURL? = withSources { this[path] }

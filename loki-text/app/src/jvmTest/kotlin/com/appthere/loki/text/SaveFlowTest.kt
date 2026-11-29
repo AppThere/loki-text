@@ -1,6 +1,10 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.text.engine.Engine
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
+import com.appthere.loki.text.engine.EngineException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonObject
@@ -19,13 +23,13 @@ class SaveFlowTest {
     private val staged = File.createTempFile("loki-saveflow-", ".docx").apply { delete(); deleteOnExit() }
 
     private fun Engine.unsaved() = execute("file.info").jsonObject.getValue("dirty").jsonPrimitive.booleanOrNull
-    private fun to(path: File) = buildJsonObject { put("path", path.path) }
+    private fun savingTo(path: File) = buildJsonObject { put("path", path.path) }
 
-    private fun saving(publish: (Engine, String) -> String?, command: String = "file.saveAs", params: JsonObject = to(staged), check: (Engine, SaveOutcome) -> Unit) =
+    private fun saving(publish: (Engine, String) -> String?, command: String = "file.saveAs", params: JsonObject = savingTo(staged), check: (Engine, SaveOutcome) -> Unit) =
         runBlocking {
             Engine().use { engine ->
                 engine.insertText("Words worth keeping.")
-                val outcome = saveToUsersFile(engine, Mutex(), command, params) { publish(engine, it) }
+                val outcome = saveToUsersFile(engine, Mutex(), command, params, prepare = { {} }) { publish(engine, it) }
                 check(engine, outcome)
             }
         }
@@ -35,7 +39,7 @@ class SaveFlowTest {
         assertEquals(true, engine.unsaved(), "while the copy is on its way, it is not saved")
         null
     }) { engine, outcome ->
-        assertIs<SaveOutcome.Saved>(outcome)
+        assertTrue(assertIs<SaveOutcome.Saved>(outcome).upToDate)
         assertEquals(false, engine.unsaved())
     }
 
@@ -49,9 +53,60 @@ class SaveFlowTest {
         assertEquals(true, engine.unsaved())
     }
 
+    // Not up to date: whoever saved in order to close or open something else must not go on as if all were saved.
     @Test fun whatIsTypedWhileCopyingStaysUnsaved() = saving({ engine, _ -> engine.insertText(" More."); null }) { engine, outcome ->
-        assertIs<SaveOutcome.Saved>(outcome)
+        assertFalse(assertIs<SaveOutcome.Saved>(outcome).upToDate)
         assertEquals(true, engine.unsaved())
+    }
+
+    @Test fun aPasswordSetWhileCopyingIsNotSaidToBeSaved() =
+        saving({ engine, _ -> engine.execute("file.encrypt", buildJsonObject { put("password", "correct horse battery") }); null }) { engine, outcome ->
+            assertFalse(assertIs<SaveOutcome.Saved>(outcome).upToDate)
+            assertEquals(true, engine.unsaved())
+        }
+
+    // An exception's own words mean nothing to the person, and don't say what became of the file.
+    @Test fun aThrownCopyIsExplainedByWhatBecameOfTheFile() = saving({ _, _ -> throw IllegalStateException("EIO 5 at 0x7f") }) { _, outcome ->
+        assertEquals(fileMayBeDamaged(), assertIs<SaveOutcome.CopyFailed>(outcome).why)
+    }
+
+    private class Marks {
+        val log = mutableListOf<String>()
+        val prepare: (String) -> (() -> Unit)? = { path -> log += "marked, file ${if (File(path).exists()) "there" else "not written"}: $path"; { log += "abandoned" } }
+    }
+
+    // Marked before the engine writes: ended at any point after, a later run knows the person's file may not have it.
+    @Test fun theCopyIsMarkedBeforeTheEngineWritesIt() = runBlocking {
+        Engine().use { engine ->
+            val marks = Marks()
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), marks.prepare) { null }
+            assertEquals(listOf("marked, file not written: ${staged.path}"), marks.log)
+            // A plain Save names no path: the document's own is marked.
+            marks.log.clear()
+            engine.insertText("More.")
+            saveToUsersFile(engine, Mutex(), "file.save", JsonObject(emptyMap()), marks.prepare) { null }
+            assertEquals(listOf("marked, file there: ${staged.path}"), marks.log)
+        }
+    }
+
+    @Test fun whenTheCopyCantBeMarkedNothingIsWritten() = runBlocking {
+        Engine().use { engine ->
+            engine.insertText("Words.")
+            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), prepare = { null }) { error("nothing to copy") }
+            assertIs<SaveOutcome.CopyFailed>(outcome)
+            assertFalse(staged.exists())
+            assertEquals(true, engine.unsaved())
+        }
+    }
+
+    @Test fun aSaveTheEngineRefusesTakesItsMarkBack() = runBlocking {
+        Engine().use { engine ->
+            val marks = Marks()
+            val nowhere = File(staged.path, "no/such/folder.docx")
+            staged.writeText("a file, so nothing can be made under it")
+            assertFailsWith<EngineException> { saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(nowhere), marks.prepare) { null } }
+            assertEquals("abandoned", marks.log.last())
+        }
     }
 
     // Save with no file yet: the engine asks for a place, and nothing is copied anywhere.

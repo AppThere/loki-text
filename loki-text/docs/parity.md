@@ -255,17 +255,25 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu bar) leaves only the tab bar, for screens where the keyboard leaves little room, such as a tablet held sideways.
   The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
-* **Saving on Android and iOS** (`SaveFlow.kt`; Android's `SafeCopy.kt`): the engine writes a copy in the app's
-  storage, which is then copied to the picked file. The document stays unsaved (`loki.holdUnsaved`) until that has
-  worked (`loki.confirmSaved`), so closing asks and recovery keeps a copy; a failure is said in a dialog. On Android the
-  file's earlier contents are set aside first, the new file is read back to check it, and after a failure the earlier
-  contents are put back; if that fails too they stay in the app's `save-backups` folder, which nothing in the app
-  shows yet. Which file a staged copy belongs to is kept on disk, so it outlives the app being ended, as does a mark on a copy that
-  never got there: opened again, it shows as unsaved. A save over a file changed elsewhere since it was opened
-  overwrites it, with no warning. On iOS that link
-  is still in memory, so after a restart Save says to use Save As. iOS is not compiled. Not tried on a device or with a
-  cloud provider, which might not read back at once what was just written. Documents with a password get no recovery
-  copy.
+* **Saving on Android and iOS** (`SaveFlow.kt`; Android's `Staging.kt` and `SafeCopy.kt`): the engine writes a copy in
+  the app's storage, which is then copied to the picked file. The document stays unsaved (`loki.holdUnsaved`) until that
+  has worked and `loki.confirmSaved` finds it unchanged: edits or a new password made on the way leave it unsaved, and
+  "Save changes?" asks again instead of closing. A failure is said in a dialog.
+  * Android keeps one copy of each file, for Open and Save As, in files the system doesn't clear, with the link back
+    beside it. It is marked before the engine writes it, and nothing replaces a marked copy: opening that file again,
+    after a restart too, opens it, shown as unsaved, until it is saved or its changes are given up. Save As over such a
+    file first sets the copy aside. A window the system brings back opens the document it had last.
+  * Android sets the file's contents aside before writing, and doesn't write a file it can't read. It reads the new
+    file back, and after a failure puts the earlier contents back. Until a save works, the version from before the first
+    failure is kept, and later failures say the file may be incomplete.
+  * Limits: nothing in the app shows the kept or set-aside versions. A file changed elsewhere since it was opened is
+    overwritten with no warning, and a restored window opens the app's copy as it was, not the file afresh. A recovery
+    copy is first made about ten seconds after a change, and documents with a password get none. Back and swipe-away
+    don't ask (#84). The copies are never pruned.
+  * iOS refuses to overwrite a file it can't read, and puts the earlier contents back from memory. It keeps no link or
+    mark on disk: after a restart Save says to use Save As, and a copy that never got there isn't shown as unsaved. iOS
+    is not compiled.
+  * Not tried on a device or with a cloud provider, which might not read back at once what was just written.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown

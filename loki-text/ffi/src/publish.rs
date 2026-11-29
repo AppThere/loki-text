@@ -4,23 +4,53 @@
 //! and recovery keeps its copy), and `loki.confirmSaved` takes that back once the user's file holds it.
 
 use serde_json::{Value, json};
+use wordcraft_doc::Document;
 use wordcraft_engine::Session;
 
-/// Marks the active document unsaved, and answers what `loki.confirmSaved` needs: `{document, rev, clean}`, where
-/// `clean` is whether the engine had it as saved (a copy in a format that keeps less leaves it unsaved).
-pub(crate) fn hold(session: &mut Session) -> Value {
-    let clean = !session.dirty;
-    session.touch();
-    json!({"document": session.document_id(), "rev": session.rev(), "clean": clean})
+/// What a held save wrote, to tell whether the document has changed since.
+struct Written {
+    token: u64,
+    document: u64,
+    rev: u64,
+    // Compared as well as the revision: a password, a table style and a list definition change with no new one.
+    content: Document,
+    password: Option<wordcraft_engine::Password>,
 }
 
-/// Marks the document saved again, as the engine had it: only the one that was held, and only if nothing has changed
-/// it since. Answers `{saved}`.
-pub(crate) fn confirm(session: &mut Session, held: &Value) -> Value {
-    let number = |k: &str| held.get(k).and_then(Value::as_u64);
-    let saved = held.get("clean").and_then(Value::as_bool) == Some(true)
-        && number("document") == Some(session.document_id())
-        && number("rev") == Some(session.rev());
+/// A session's held save. One at a time: the front end saves one thing at a time.
+#[derive(Default)]
+pub(crate) struct Held {
+    next: u64,
+    written: Option<Written>,
+}
+
+/// Marks the active document unsaved, and answers `{token}` for `loki.confirmSaved`. Only a document the engine had
+/// as saved can be confirmed: a copy in a format that keeps less leaves it unsaved.
+pub(crate) fn hold(held: &mut Held, session: &mut Session) -> Value {
+    held.next = held.next.wrapping_add(1);
+    let clean = !session.dirty;
+    session.touch();
+    held.written = clean.then(|| Written {
+        token: held.next,
+        document: session.document_id(),
+        rev: session.rev(),
+        content: session.doc.clone(),
+        password: session.password.clone(),
+    });
+    json!({"token": held.next})
+}
+
+/// Marks the held document saved again: only if it is the one on screen and nothing has changed it since. Answers
+/// `{saved}`.
+pub(crate) fn confirm(held: &mut Held, session: &mut Session, params: &Value) -> Value {
+    let token = params.get("token").and_then(Value::as_u64);
+    let Some(written) = held.written.take_if(|w| Some(w.token) == token) else {
+        return json!({"saved": false});
+    };
+    let saved = written.document == session.document_id()
+        && written.rev == session.rev()
+        && written.password == session.password
+        && written.content == session.doc;
     if saved {
         session.dirty = false;
     }

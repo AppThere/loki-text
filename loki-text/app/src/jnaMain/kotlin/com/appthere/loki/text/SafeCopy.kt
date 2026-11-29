@@ -16,41 +16,40 @@ internal interface CopyTarget {
 /** Why a copy to the user's file failed, by what that leaves there. */
 internal enum class CopyFailure { EarlierVersionKept, FileMayBeDamaged }
 
+/** In a file's backup folder: its contents as they were before the first save that didn't work. */
+private const val LAST_GOOD = "last-good.bak"
+
 /**
  * Copies [source] over [target], and answers null only once the target reads back as [source]. A provider can't
- * replace a file in one step, so what it held is first set aside in [backups]; after a failure it is put back, and
- * when even that fails the backup stays there.
+ * replace a file in one step, so what it holds is first set aside in [backups], a folder of this file's own, and put
+ * back after a failure; a file that can't be set aside isn't written over. When it can't be put back, or the app is
+ * ended part way, that earlier version stays there until a save works: later tries never replace it, and never claim
+ * the file is as it was.
  */
 internal fun safeCopy(source: File, target: CopyTarget, backups: File): CopyFailure? {
     if (!source.isFile) return CopyFailure.EarlierVersionKept
-    var backup: File? = null
-    val earlier = runCatching { target.read() }.getOrNull()
-    if (earlier != null) {
-        val aside = runCatching {
-            backups.mkdirs()
-            File.createTempFile("earlier-", ".bak", backups).also { file -> earlier.use { i -> file.outputStream().use { i.copyTo(it) } } }
-        }.getOrNull()
-        // Better not to save than to write over a file whose contents couldn't be kept.
-        backup = aside ?: return CopyFailure.EarlierVersionKept
-    }
-    val wrote = write(source, target)
-    if (wrote == Wrote.All && holds(target, source)) {
-        backup?.delete()
+    val good = File(backups, LAST_GOOD)
+    // The file may already be damaged: what it holds now is only what this try has to put back.
+    val damagedBefore = good.isFile
+    val aside = File(backups, if (damagedBefore) "attempt.bak" else "$LAST_GOOD.part")
+    if (!setAside(target, aside)) return CopyFailure.EarlierVersionKept
+    // Named as the good version only once all of it is here.
+    val before = if (damagedBefore) aside else good.takeIf { aside.renameTo(it) } ?: return CopyFailure.EarlierVersionKept
+    if (write(source, target) == Wrote.All && holds(target, source)) {
+        backups.deleteRecursively()
         return null
     }
-    if (wrote == Wrote.Nothing) {
-        // It never opened for writing, so the file is as it was.
-        backup?.delete()
-        return CopyFailure.EarlierVersionKept
-    }
-    val kept = backup ?: return CopyFailure.FileMayBeDamaged
     // Left alone when the failure didn't reach it; else put back.
-    if (holds(target, kept) || (write(kept, target) == Wrote.All && holds(target, kept))) {
-        kept.delete()
-        return CopyFailure.EarlierVersionKept
-    }
-    return CopyFailure.FileMayBeDamaged
+    val restored = holds(target, before) || (write(before, target) == Wrote.All && holds(target, before))
+    if (restored || damagedBefore) before.delete()
+    return if (restored && !damagedBefore) CopyFailure.EarlierVersionKept else CopyFailure.FileMayBeDamaged
 }
+
+private fun setAside(target: CopyTarget, to: File): Boolean = runCatching {
+    to.parentFile?.mkdirs()
+    val there = target.read() ?: return false
+    there.use { i -> to.outputStream().use { i.copyTo(it) } }
+}.onFailure { to.delete() }.isSuccess
 
 /** How far a write got: the target never opened, it broke after opening, or everything was handed over. */
 private enum class Wrote { Nothing, Part, All }
@@ -85,40 +84,4 @@ private fun sameBytes(a: InputStream, b: InputStream): Boolean {
         for (i in 0 until n) if (one[i] != two[i]) return false
         if (n < one.size) return true
     }
-}
-
-/** The file, beside a staged copy, that says which of the user's files it is a copy of. */
-private const val SOURCE_FILE = ".loki-source"
-
-/** Keeps, on disk, that [staged] is a copy of [source]; false when that couldn't be written. */
-internal fun rememberSource(staged: File, source: String): Boolean = runCatching { File(staged.parentFile, SOURCE_FILE).writeText(source) }.isSuccess
-
-/** The user's file [path] is a staged copy of, if that is known. */
-internal fun sourceOf(path: String): String? =
-    runCatching { File(File(path).parentFile, SOURCE_FILE).takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
-
-/** Is [path] a staged copy, under one of [roots], rather than a file that is the user's or the app's own? */
-internal fun isStaged(path: String, roots: List<File>): Boolean {
-    val file = File(path).absoluteFile.normalize()
-    return roots.any { file.startsWith(it.absoluteFile.normalize()) }
-}
-
-/** May a staged copy be called [name], or would that be the link's own file? */
-internal fun stagedName(name: String): String = if (name == SOURCE_FILE || name == UNPUBLISHED_FILE) "_$name" else name
-
-/** The mark beside a staged copy that holds something the user's file may not. */
-private const val UNPUBLISHED_FILE = ".loki-unpublished"
-
-private fun mark(path: String) = File(File(path).parentFile, UNPUBLISHED_FILE)
-
-/** Does the staged copy at [path] hold what never got to the user's file? */
-internal fun isUnpublished(path: String): Boolean = mark(path).isFile
-
-/** The staged copy at [path] is the user's file again, as when it has just been copied from it. */
-internal fun clearUnpublished(path: String) { mark(path).delete() }
-
-/** [safeCopy] of a staged copy, marked from before the copy starts until it has worked, so a later run knows. */
-internal fun publishStaged(staged: File, target: CopyTarget, backups: File): CopyFailure? {
-    runCatching { mark(staged.path).writeText(staged.name) }
-    return safeCopy(staged, target, backups).also { if (it == null) clearUnpublished(staged.path) }
 }

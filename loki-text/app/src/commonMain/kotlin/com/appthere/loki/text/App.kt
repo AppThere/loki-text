@@ -353,10 +353,19 @@ private fun sameClipboardText(a: String, b: String) =
 expect fun publishFile(path: String): String?
 
 /**
+ * Called before the engine writes the document to [path]: marks it as not yet in the person's file, so a later run knows
+ * if this one ends first. Answers how to take that back, or null when it can't be marked, and then nothing is written.
+ */
+expect fun preparePublish(path: String): (() -> Unit)?
+
+/** The person gave up the changes in the document at [path]: opening it again fetches their file. */
+expect fun discardUnpublished(path: String)
+
+/**
  * Does the file at [path] hold what never got to the person's file: a staged copy left by a save that failed, or was cut
  * off, which a later run has opened again?
  */
-expect fun neverPublished(path: String): Boolean
+expect fun hasUnpublishedChanges(path: String): Boolean
 
 /** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
 expect fun printJobPath(): String
@@ -866,17 +875,21 @@ private fun AppContent(
     }
 
     var saveFailure by remember { mutableStateOf<String?>(null) }
+    // Set when the last save worked but left the document unsaved (it changed on the way).
+    var savedBehind by remember { mutableStateOf(false) }
 
     // Runs a command that writes a file, through to the person's own. Null when the engine refused it (the status says
     // why). A copy that failed is shown in a dialog. [requests] false: the caller answers the engine's questions itself.
     suspend fun writeFile(command: String, params: JsonObject, requests: Boolean = true): SaveOutcome? {
         val outcome = try {
-            saveToUsersFile(engine, engineLock, command, params, ::publishFile)
+            saveToUsersFile(engine, engineLock, command, params, ::preparePublish, ::publishFile)
         } catch (e: EngineException) {
             status = e.message ?: "error"
             return null
         }
         status = ""
+        savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate
+        if (savedBehind) status = tr("Saved, but the document has changes that are not in the file yet.")
         if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
         if (outcome is SaveOutcome.CopyFailed) {
             saveFailure = if (savesDocument(command)) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
@@ -992,10 +1005,8 @@ private fun AppContent(
             perform { execute(id, params) }
             stylesRevision++
         } else if (initialPath != null) {
-            perform {
-                execute("file.open", buildJsonObject { put("path", initialPath) })
-                if (neverPublished(initialPath)) call("loki.holdUnsaved")
-            }
+            perform { openFile(initialPath) }
+            if (hasUnpublishedChanges(initialPath)) saveFailure = neverReachedTheFile()
             stylesRevision++
         }
         viewRestored = true
@@ -1122,7 +1133,12 @@ private fun AppContent(
         formatState = snap.format
         unsaved = snap.dirty
         docPath = snap.path
-        if (restored) viewKeeper.saw(KeptView.of(snap.view, localPanes), snap.path)
+        if (restored) {
+            viewKeeper.saw(KeptView.of(snap.view, localPanes), snap.path)
+            // Which document the window has, for a system that may end the app and bring the window back. From a picture
+            // taken after the first one opened: before it, "none" would replace the one to come.
+            windowHost?.setDocument(snap.path)
+        }
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
         if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
@@ -1190,18 +1206,15 @@ private fun AppContent(
     }
     DisposableEffect(Unit) { onDispose { speech?.stop() } }
 
-    // Save, or Save As for a document that has no file yet. True once the person's file holds the document; false when
-    // they cancelled or it failed.
+    // Save, or Save As for a document that has no file yet. True only once the person's file holds all of the document,
+    // so what comes next (closing, opening another) may go ahead.
     suspend fun saveDocument(): Boolean {
+        fun done(o: SaveOutcome?) = o is SaveOutcome.Saved && o.upToDate
         // Save asks for a place itself, so the engine's request for one is not also acted on.
-        return when (writeFile("file.save", JsonObject(emptyMap()), requests = false)) {
-            is SaveOutcome.Saved -> true
-            is SaveOutcome.NotSaved -> {
-                val target = withContext(Dispatchers.Default) { pickFile(save = true) } ?: return false
-                writeFile("file.saveAs", buildJsonObject { put("path", target) }) is SaveOutcome.Saved
-            }
-            is SaveOutcome.CopyFailed, null -> false
-        }
+        val first = writeFile("file.save", JsonObject(emptyMap()), requests = false)
+        if (first !is SaveOutcome.NotSaved) return done(first)
+        val target = withContext(Dispatchers.Default) { pickFile(save = true) } ?: return false
+        return done(writeFile("file.saveAs", buildJsonObject { put("path", target) }))
     }
 
     // Runs [action] now, or after the user has chosen what to do with unsaved changes.
@@ -1248,10 +1261,8 @@ private fun AppContent(
     }
 
     suspend fun openHere(path: String) {
-        perform {
-            execute("file.open", buildJsonObject { put("path", path) })
-            if (neverPublished(path)) call("loki.holdUnsaved")
-        }
+        perform { openFile(path) }
+        if (status.isEmpty() && hasUnpublishedChanges(path)) saveFailure = neverReachedTheFile()
         stylesRevision++
     }
 
@@ -1670,7 +1681,8 @@ private fun AppContent(
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
-                    scope.launch { if (saveDocument()) action() }
+                    // Saved, but changed meanwhile: asked again, with what is unsaved now.
+                    scope.launch { if (saveDocument()) action() else if (savedBehind) pendingAction = action }
                 }) { Text(tr("Save")) }
             },
             dismissButton = {
@@ -1680,6 +1692,7 @@ private fun AppContent(
                         // The changes are given up, so their recovery copy goes too.
                         scope.launch {
                             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
+                            docPath?.let { withContext(Dispatchers.Default) { discardUnpublished(it) } }
                             action()
                         }
                     }) { Text(tr("Don't save")) }
