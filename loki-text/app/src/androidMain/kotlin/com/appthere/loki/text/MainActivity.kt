@@ -212,6 +212,12 @@ private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
  * brings another document's task to the front; full screen hides the system bars. Placing windows is the system's.
  */
 private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
+    // Light icons over the dark theme, dark ones over the light, on the status bar and the navigation bar alike.
+    override fun setDark(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
     private val tasks get() = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
 
     @Suppress("DEPRECATION")
@@ -255,8 +261,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activity = this
-        // Edge to edge with a pale top bar: dark status-bar icons so the clock stays readable.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
+        // Edge to edge, the system bars' icons by the system's theme until the app says which theme it draws
+        // (AndroidWindowHost.setDark), which can change without the activity being recreated.
+        enableEdgeToEdge()
         // A document opened from another window arrives as a path in app storage.
         val initial = intent?.getStringExtra(EXTRA_PATH)
         setContent {

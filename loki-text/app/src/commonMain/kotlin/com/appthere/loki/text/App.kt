@@ -94,6 +94,9 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
@@ -889,6 +892,8 @@ private fun AppContent(
     // Full Screen, Focus and Full Screen view fill the screen; the platform does that to the window.
     val fullScreenWanted = wantsFullScreen(viewState)
     LaunchedEffect(fullScreenWanted) { windowHost?.setFullScreen(fullScreenWanted) }
+    // The app's theme, which the File menu can set apart from the system's.
+    LaunchedEffect(darkTheme, windowHost) { windowHost?.setDark(darkTheme) }
     LaunchedEffect(selection.obj?.kind, selection.obj?.page) { if (selection.obj?.kind != "image") cropMode = false }
     LaunchedEffect(docPath, unsaved, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
     var recipients by remember { mutableStateOf<RecipientTable?>(null) }
@@ -1682,6 +1687,11 @@ private fun AppContent(
     Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { scope.launch { runCommand(it) } }; return@onKeyEvent true }
+        // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
+        if (e.type == KeyEventType.KeyDown && (e.key == Key.F1 && e.isCtrlPressed || menuBridge != null && e.key == Key.R && e.isMetaPressed && e.isAltPressed)) {
+            RibbonCollapse.set(!RibbonCollapse.collapsed)
+            return@onKeyEvent true
+        }
         shortcutCommand(e, keyMap)?.let { runKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
@@ -1707,13 +1717,17 @@ private fun AppContent(
                 Row(Modifier.titleBarControl(hits)) { fileMenu() }
                 titleBar.windowButtons?.let { buttons -> Row(Modifier.titleBarControl(hits)) { buttons() } }
             }
-        } else if (chrome && sizeClass == SizeClass.Expanded) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
+        // Collapsed, the ribbon's tab bar holds these, and the row of their own goes too.
+        } else if (chrome && sizeClass == SizeClass.Expanded && !RibbonCollapse.collapsed) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
         if (chrome || peekRibbon) Ribbon(
             tabs = shownRibbon,
             styles = styles,
             state = commandState,
             sizeClass = sizeClass,
             leading = if (titleBar != null) ({}) else quickAccess,
+            // The ribbon Focus offers for a moment is there to be used, whole.
+            collapsed = chrome && RibbonCollapse.collapsed,
+            onCollapse = if (chrome) RibbonCollapse::set else null,
             onApplyStyle = { id -> scope.launch { runCommand("styles.apply", buildJsonObject { put("style", id) }) } },
             onRun = { id -> scope.launch { runAny(id) } },
             format = formatState,
