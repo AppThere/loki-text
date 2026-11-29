@@ -159,7 +159,8 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
     `{assigned, removed}` its params doc describes; the dialog reads both.
 * **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (`StartScreen.kt`: New, Open, templates, recent documents, unsaved
   documents), File › New from Template (`TemplateGallery.kt`: five built-in templates with first-page
-  pictures, personal templates from `file.listTemplates`, Browse), File › Print (`PrintDialog.kt`: page
+  pictures, personal templates from `file.listTemplates`, theirs drawn when the gallery shows them and again
+  when a file changes, up to 100 of them, Browse), File › Print (`PrintDialog.kt`: page
   preview, range, odd/even, pages to a sheet, paper, copies, what it comes to; the options go to
   `file.printPdf`), File › Info and Properties (`InfoDialog.kt`: the facts, and the properties to edit),
   and recovery of unsaved documents (`Recovery.kt`).
@@ -167,7 +168,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   the app ticks it every two seconds (`loki.recoveryTick`); a copy of unsaved work is kept at most once
   in ten seconds, after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
   and Restore opens it as an unsaved document. Don't save discards the copy. Tried on a device: type, wait,
-  kill the app, relaunch, restore. Not in the gallery: pictures for personal templates. The print preview
+  kill the app, relaunch, restore. The print preview
   shows the pages the window has drawn, so a far page may show only its number. On Android a recent
   document keeps the system's permission to read (and write) where it was picked
   (`takePersistableUriPermission`), and opening it from the list copies it afresh; a provider that
@@ -241,8 +242,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
 2. **Backstage and customization.** File › Options pages are not tried on a device yet; the folders are text boxes, not pickers.
    The Customize Ribbon dialog has not been tried in a running app, a dragged row does not scroll
    the list, and commands are added with Add, not dragged in. The macOS menu bar still shows
-   a built-in key for a command whose keys were all taken away. Personal templates have no first-page pictures; the print preview
-   may show a far page as only its number.
+   a built-in key for a command whose keys were all taken away.
+   The print preview may show a far page as only its number.
 3. **Item 7 remainders.**
    * Keytips: keytips inside menus (split buttons, galleries) and on the File menu, a badge for the
      Search keytip, and keytips on the smaller (phone and tablet) ribbons.
