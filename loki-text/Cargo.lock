@@ -1974,6 +1974,7 @@ dependencies = [
  "wordcraft-layout",
  "wordcraft-mcp",
  "wordcraft-render",
+ "wordcraft-zotero",
 ]
 
 [[package]]
@@ -3586,6 +3587,18 @@ dependencies = [
  "wordcraft-fonts",
  "wordcraft-geom",
  "wordcraft-layout",
+]
+
+[[package]]
+name = "wordcraft-zotero"
+version = "0.18.1"
+dependencies = [
+ "log",
+ "serde_json",
+ "thiserror",
+ "wordcraft-doc",
+ "wordcraft-engine",
+ "wordcraft-formats",
 ]
 
 [[package]]

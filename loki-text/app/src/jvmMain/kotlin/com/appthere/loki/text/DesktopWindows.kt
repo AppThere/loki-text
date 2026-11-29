@@ -51,6 +51,8 @@ internal class DesktopWindows(
 
         override fun others(): List<OpenWindow> = states.keys.filter { it != id }.sorted().map { OpenWindow(it, titles[it] ?: "Untitled") }
 
+        override fun toFront() = focus(id)
+
         override fun focus(id: Int) {
             awt[id]?.let { w -> w.toFront(); w.requestFocus() }
             states[id]?.isMinimized = false

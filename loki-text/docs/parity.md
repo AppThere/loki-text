@@ -226,9 +226,18 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, counted strings
+  the small ribbons' group, More and Styles buttons have keytips too. Not done: counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
+* **Zotero** (the Citations tab; [`../../docs/zotero.md`](../../docs/zotero.md)): the desktop (JVM) app talks to a
+  running Zotero through `crates/zotero` behind `loki-ffi` (`ffi/src/zotero.rs`, `Zotero.kt`), with the egui app's
+  `ui.zotero.*` ids, including `status` and `answer`. `loki-ffi` adds the six actions to `engine.commands`. A command
+  runs on a thread of its own; the app answers Zotero's calls with `loki.zoteroPoll` while it runs, shows Zotero's
+  questions as a dialog, and says how it ended: in the status bar, or in a dialog when it failed. On Android and iOS
+  the commands say, in that dialog, that there is no Zotero on the device. Errors from `crates/zotero` still name
+  WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
+  (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
+  against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
 * **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): a dialog shows the version and how
   this platform is updated. The desktop has no updater, so it says the app doesn't check, and to build the newer source
   from the project page. The mobile apps are to be distributed through Google Play and the App Store, which update
@@ -257,8 +266,6 @@ Roughly largest first. Do not assume any of these are solved without checking.
    a built-in key for a command whose keys were all taken away.
    The print preview may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
-     `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
      packaged for an updater.
    * Translation: counted strings (plurals, "5 words") and most of the app's own dialog text still
