@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -44,7 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -61,8 +64,8 @@ internal sealed interface TemplateChoice {
     /** A built-in template, by the id `file.new` takes. */
     data class Builtin(val id: String, override val label: String) : TemplateChoice
 
-    /** A template file: a personal one from the templates folder, or one the user browsed to. */
-    data class File(val path: String, override val label: String, val category: String = "") : TemplateChoice
+    /** A template file: a personal one from the templates folder, or one the user browsed to. [modified] is when it last changed, as the engine's listing says it (blank when it doesn't). */
+    data class File(val path: String, override val label: String, val category: String = "", val modified: String = "") : TemplateChoice
 }
 
 /** The built-in templates in the gallery's order (the same list, labels and ids as the desktop front end's). */
@@ -107,7 +110,7 @@ internal fun parsePersonalTemplates(result: JsonElement?): List<TemplateChoice.F
         val o = e as? JsonObject ?: return@mapNotNull null
         fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() }
         val path = str("path") ?: return@mapNotNull null
-        TemplateChoice.File(path, str("title") ?: str("label") ?: path.substringAfterLast('/'), str("category").orEmpty())
+        TemplateChoice.File(path, str("title") ?: str("label") ?: path.substringAfterLast('/'), str("category").orEmpty(), str("modified").orEmpty())
     }
 
 /** The templates whose label or category contains [query], ignoring case; all of them for a blank query. */
@@ -132,7 +135,7 @@ internal object TemplateThumbnails {
                     if (t.id in pictures) continue
                     runCatching {
                         engine.execute("file.new", buildJsonObject { put("template", t.id) })
-                        engine.renderPage(0, 0.4f)?.let { pictures[t.id] = rgbaToImageBitmap(it.width, it.height, it.rgba) }
+                        engine.renderPage(0, THUMBNAIL_SCALE)?.let { pictures[t.id] = rgbaToImageBitmap(it.width, it.height, it.rgba) }
                     }.onFailure { println("template ${t.id} not drawn: ${it.message}") }
                 }
             } finally {
@@ -144,8 +147,67 @@ internal object TemplateThumbnails {
 }
 
 /**
- * The templates to start a document from: the built-in ones with a picture of their first page, the user's
- * personal templates (by category), and a way to browse to any other template file. Used on the start
+ * First-page pictures of the personal templates, drawn as the built-in ones are. Each is kept until its file
+ * changes or it leaves the list.
+ */
+internal object PersonalTemplatePictures {
+    /** The most templates drawn, to bound the time and memory a large folder takes; the rest keep a blank sheet. */
+    private const val MAX_PICTURES = 100
+
+    private class Picture(val modified: String, val image: ImageBitmap)
+
+    private val drawn = HashMap<String, Picture>()
+    private val lock = Mutex()
+
+    /**
+     * The picture of each of [templates] that could be drawn, by path; a template that can't be read is simply
+     * missing, and tried again next time. [onPictures] is told what there is so far, as each one is drawn.
+     */
+    suspend fun load(templates: List<TemplateChoice.File>, onPictures: (Map<String, ImageBitmap>) -> Unit = {}): Map<String, ImageBitmap> =
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                val wanted = templates.take(MAX_PICTURES)
+                val modifiedByPath = wanted.associate { it.path to it.modified }
+                // A file with no time of change can't be known to be the same, so it is drawn again.
+                drawn.entries.retainAll { (path, picture) -> picture.modified.isNotEmpty() && modifiedByPath[path] == picture.modified }
+                fun pictures() = drawn.mapValues { it.value.image }
+                onPictures(pictures())
+                val missing = wanted.filter { it.path !in drawn }
+                if (missing.isNotEmpty()) {
+                    runCatching { Engine() }.onFailure { println("template pictures not drawn: ${it.message}") }.getOrNull()?.use { engine ->
+                        installDocumentFonts(engine, Mutex(), force = true)
+                        for (t in missing) {
+                            ensureActive()
+                            runCatching {
+                                val (id, params) = t.command()
+                                engine.execute(id, params)
+                                try {
+                                    engine.renderPage(0, THUMBNAIL_SCALE)?.let {
+                                        drawn[t.path] = Picture(t.modified, rgbaToImageBitmap(it.width, it.height, it.rgba))
+                                    }
+                                } finally {
+                                    // The session holds one template at a time.
+                                    engine.execute("file.closeDocument", buildJsonObject { put("force", true) })
+                                }
+                            }.onFailure { println("template ${t.path} not drawn: ${it.message}") }
+                            onPictures(pictures())
+                        }
+                    }
+                }
+                pictures()
+            }
+        }
+}
+
+/** Pixels per point of a template's picture. */
+private const val THUMBNAIL_SCALE = 0.4f
+
+/** The test tag of the picture on the card of the personal template at [path]. */
+internal fun templatePictureTag(path: String): String = "template-picture:$path"
+
+/**
+ * The templates to start a document from: the built-in ones and the user's personal templates (by
+ * category), each with a picture of its first page, and a way to browse to any other template file. Used on the start
  * screen (inline) and from File › New from Template (in a dialog).
  */
 @Composable
@@ -170,6 +232,13 @@ internal fun TemplateGallery(
     }
     val builtin = filterTemplates(BUILTIN_TEMPLATES, query).take(limit)
     val mine = filterTemplates(personal, query)
+    // The start screen shows only a few built-ins, and no personal templates.
+    val showPersonal = limit >= BUILTIN_TEMPLATES.size
+    var personalThumbs by remember { mutableStateOf<Map<String, ImageBitmap>>(emptyMap()) }
+    // Drawn from the whole list, so that searching doesn't let pictures go.
+    LaunchedEffect(personal, showPersonal) {
+        if (showPersonal && personal.isNotEmpty()) PersonalTemplatePictures.load(personal) { personalThumbs = it }
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (t in builtin) TemplateCard(t.label, thumbs[t.id]) { onChoose(t) }
@@ -181,28 +250,28 @@ internal fun TemplateGallery(
             OutlinedButton(onClick = onBrowse) { Text("Browse for a template…") }
             if (onMore != null) TextButton(onClick = onMore) { Text("More templates") }
         }
-        if (mine.isNotEmpty() && limit >= BUILTIN_TEMPLATES.size) {
+        if (mine.isNotEmpty() && showPersonal) {
             Text("Personal", style = MaterialTheme.typography.titleSmall)
             for ((category, group) in mine.groupBy { it.category }) {
                 if (category.isNotEmpty()) Text(category, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    for (t in group) TemplateCard(t.label, null) { onChoose(t) }
+                    for (t in group) TemplateCard(t.label, personalThumbs[t.path], Modifier.testTag(templatePictureTag(t.path))) { onChoose(t) }
                 }
             }
         }
     }
 }
 
-/** One template: its first page (or a blank sheet while it is drawn, or for a file template), and its name. */
+/** One template: its first page (or a blank sheet while it is drawn, or when it can't be), and its name. */
 @Composable
-private fun TemplateCard(label: String, picture: ImageBitmap?, onClick: () -> Unit) {
+private fun TemplateCard(label: String, picture: ImageBitmap?, pictureModifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         Modifier.width(120.dp).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(4.dp)
             .semantics { contentDescription = "New document from the $label template" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(17f / 22f).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-            if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth())
+            if (picture != null) Image(picture, contentDescription = null, contentScale = ContentScale.Fit, modifier = pictureModifier.fillMaxWidth())
         }
         Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
