@@ -189,9 +189,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon is still the generated form, not a drag-and-drop dialog. Menus and
-  tooltips still show the built-in shortcut, and a change made in one desktop window reaches the
-  others only at the next launch.
+  assignments). Customize Ribbon is still the generated form, not a drag-and-drop dialog. Menus,
+  tooltips and the Quick Access Toolbar show the person's keys after a key change (the macOS menu bar
+  falls back to its built-in key for a command whose keys were all taken away), and a change made in
+  one desktop window reaches the others only at the next launch.
 * **Direct manipulation** (item 6). The ruler drags the indent markers, the margins' edges (its middle
   band) and the tab stops; a click in the text area sets a left tab and a tab dragged off it goes
   (`Ruler.kt`; the paragraph's tabs come from `loki-ffi`'s layout state). Picture Format › Crop puts
@@ -210,9 +211,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   command labels, tabs, groups, the File menu, the kit's dialog words and the page counter; File ›
   Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
-  controls' letters, taken from their names in drawing order; Esc goes back a step). The desktop's
-  legacy Alt sequences, the Search box's Q, keytips inside menus and on the File menu, and the
-  smaller ribbons used on phones are not done. Not done: Zotero, update checks, counted strings
+  controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
+  sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
+  next letter; Q runs Search, with no badge since the app has no Search box in the ribbon). Keytips
+  inside menus and on the File menu, and on the smaller ribbons used on phones, are not done. Not done: Zotero, update checks, counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
@@ -232,13 +234,13 @@ Roughly largest first. Do not assume any of these are solved without checking.
    `FORM_DEFAULTS`; the rest start blank, mostly because nothing reports their current value. A few parameter types stay JSON on purpose (listed above). The Tabs, Borders and
    Shading and Zoom dialogs and the new map and grid fields have not been tried in a running app.
 2. **Backstage and customization.** File › Options pages are not tried on a device yet; the folders are text boxes, not pickers.
-   Customize Ribbon is the generic form, not a drag-and-drop dialog. Menus and tooltips show the
-   built-in shortcut after a key change, and a customization made in one desktop window reaches the
+   Customize Ribbon is the generic form, not a drag-and-drop dialog. The macOS menu bar still shows
+   a built-in key for a command whose keys were all taken away, and a customization made in one desktop window reaches the
    others only at the next launch. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Keytips: the desktop's hidden legacy Alt sequences, the Search box's Q, keytips inside menus and
-     on the File menu, and keytips on the smaller (phone and tablet) ribbons.
+   * Keytips: keytips inside menus (split buttons, galleries) and on the File menu, a badge for the
+     Search keytip, and keytips on the smaller (phone and tablet) ribbons.
    * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are

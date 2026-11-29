@@ -1,0 +1,41 @@
+name: Loki Text
+
+# The Kotlin tests of Loki Text (loki-text/), which `cargo xtask ci` doesn't run: `:kit` and `:app` on the JVM, the
+# app's against the real engine, which Gradle builds first (loki-ffi, release). In a file of its own so that syncing
+# ci.yml from upstream never touches it. No paths filter: a change to any engine crate can break these tests.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a PR branch cancels its older run; every push to main runs to the end.
+concurrency:
+  group: loki-text-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  kotlin:
+    # The suite's shared gate, as in ci.yml, running Gradle in place of `cargo xtask ci`.
+    uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
+    with:
+      # Its own dependency-cache entry: the `gate` one is ci.yml's.
+      cache-name: loki-text
+      # Gradle needs the Android SDK to configure :app and :kit, and freeing disk space deletes it.
+      free-disk-space: false
+      # The tests pass without craft-fonts, so it isn't checked out.
+      craft-fonts-ref: ""
+      targets: ""
+      tools: ""
+      # xvfb: without a display the window-dragging tests return early, and pass having checked nothing.
+      packages: pkg-config libfontconfig1-dev libfontconfig1 libgl1 xvfb xauth
+      command: |
+        export JAVA_HOME="$JAVA_HOME_21_X64"
+        cd loki-text
+        xvfb-run --auto-servernum ./gradlew :kit:jvmTest :app:jvmTest --console=plain
+        # Gradle builds the engine with cargo: a lockfile it had to change is not the one in the repository.
+        git diff --exit-code -- Cargo.lock
+      timeout-minutes: 45

@@ -125,6 +125,16 @@ class CanvasView {
 
     fun panBy(d: Offset) { if (d.x.isFinite() && d.y.isFinite()) pan += d }
 
+    /**
+     * Put the view where the app says, for a page it draws at a fixed scale (slides in a column): [zoom]
+     * screen pixels per document unit, [pan] the screen position of the origin, [viewport] the area it
+     * is drawn in. It lets [TransformBox] and the other helpers work without an [ArtCanvas].
+     */
+    fun place(zoom: Float, pan: Offset, viewport: Size) {
+        if (!zoom.isFinite() || zoom <= 0f || !pan.x.isFinite() || !pan.y.isFinite()) return
+        this.zoom = zoom; this.pan = pan; this.viewport = viewport
+    }
+
     /** Fit [page] (document units) in the viewport with a margin, centred. */
     fun fit(page: Rect, margin: Float = 24f) {
         if (viewport.width <= 0f || viewport.height <= 0f || page.width <= 0f || page.height <= 0f) return

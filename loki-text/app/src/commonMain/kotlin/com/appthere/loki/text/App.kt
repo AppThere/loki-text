@@ -510,7 +510,9 @@ private fun AppContent(
     var cropMode by remember { mutableStateOf(false) }
     // Every engine command, for the all-commands list and the command form; and what is open of each.
     var catalog by remember { mutableStateOf<List<CommandInfo>>(emptyList()) }
-    val catalogById = remember(catalog) { catalog.associateBy { it.id } }
+    // What menus, tooltips and lists show for a shortcut is the person's keys, not the built-in ones (`catalog` keeps those).
+    val shownCatalog = remember(catalog, keyCustom) { applyKeyText(catalog, keyCustom) }
+    val catalogById = remember(shownCatalog) { shownCatalog.associateBy { it.id } }
     var showCommands by remember { mutableStateOf<String?>(null) }
     var commandForm by remember { mutableStateOf<CommandInfo?>(null) }
     // The command a set of starting values was read for, and the values: a form waits for its own.
@@ -934,7 +936,11 @@ private fun AppContent(
         readCustomization(save = false)
     }
     LaunchedEffect(customRevision) { if (customRevision > 0) readCustomization(save = true) }
-    val shownRibbon = remember(ribbon, ribbonLayout, catalogById) { ribbonLayout?.let { applyRibbonLayout(ribbon, it, catalogById) } ?: ribbon }
+    val shownRibbon = remember(ribbon, ribbonLayout, catalogById, keyCustom) {
+        val keyed = applyRibbonKeyText(ribbon, keyCustom)
+        ribbonLayout?.let { applyRibbonLayout(keyed, it, catalogById) } ?: keyed
+    }
+    val fileKeys = remember(keyCustom) { shownShortcuts(FILE_MENU.filterNotNull().filter { it.shortcut.isNotEmpty() }.associate { it.id to it.shortcut }, keyCustom) }
     val keyMap = remember(shortcuts, keyCustom) { applyKeyOverrides(shortcuts, keyCustom) }
 
     // The Equation tab's structures and symbols don't change while the app runs.
@@ -1339,7 +1345,7 @@ private fun AppContent(
             menuBridge.runner = { id -> scope.launch { runFileMenu(id) } }
         }
     }
-    val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice") { id -> scope.launch { runFileMenu(id) } } })
+    val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> scope.launch { runFileMenu(id) } } })
     val quickCommands: @Composable () -> Unit = {
         // The Quick Access Toolbar's commands as the person arranged them (the engine's list); Undo and Redo until it is read.
         val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS
@@ -1384,7 +1390,7 @@ private fun AppContent(
     if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
     showCommands?.let { section ->
         AllCommandsDialog(
-            catalog, LOKI_PROFILE, section.ifEmpty { null }, commandState.disabled, commandState.on,
+            shownCatalog, LOKI_PROFILE, section.ifEmpty { null }, commandState.disabled, commandState.on,
             icon = { id -> if (hasRibbonIcon(id)) RibbonIcon(id) },
             // Home's groups in the ribbon's order; the other tabs keep the engine's.
             groupRank = { tab, group -> if (tab == "Home") HOME_GROUP_ORDER.indexOf(group).let { if (it < 0) HOME_GROUP_ORDER.size else it } else 0 },
@@ -1539,6 +1545,12 @@ private fun AppContent(
     val chrome = !screen.immersive
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
     val keytips = remember { KeytipState() }
+    SideEffect {
+        keytips.onCommand = { id -> scope.launch { runAny(id) } }
+        keytips.onSearch = { scope.launch { runAny("tools.search") } }
+        // A Mac has its own menu bar: the old Alt menu sequences are for the other systems.
+        keytips.legacy = if (menuBridge != null) emptyMap() else LEGACY_KEYTIPS
+    }
     // A click on the page ends keytips, as any key they don't use does.
     LaunchedEffect(selection) { keytips.off() }
     // While keytips show, the keyboard comes to the window itself rather than the page: a page taking text hands printable

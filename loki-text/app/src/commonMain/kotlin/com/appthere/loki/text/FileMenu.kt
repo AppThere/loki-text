@@ -62,7 +62,7 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
 
 /** The menu button in the top panel; [onRun] gets the chosen entry's id. */
 @Composable
-internal fun FileMenuButton(checked: String? = null, onRun: (String) -> Unit) {
+internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> = emptyMap(), onRun: (String) -> Unit) {
     val sizeChecked = "app.uiSize.${UiSize.name}"
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
@@ -73,8 +73,8 @@ internal fun FileMenuButton(checked: String? = null, onRun: (String) -> Unit) {
                 DropdownMenuItem(
                     text = { Text((if (item.id == checked || item.id == sizeChecked) "✓ " else "") + tr(item.label)) },
                     leadingIcon = { if (hasRibbonIcon(item.id)) RibbonIcon(item.id) },
-                    trailingIcon = if (item.shortcut.isEmpty()) null else {
-                        { Text(displayShortcut(item.shortcut), style = MaterialTheme.typography.labelSmall) }
+                    trailingIcon = (keys[item.id] ?: item.shortcut).takeIf { it.isNotEmpty() }?.let { keyText ->
+                        { Text(displayShortcut(keyText), style = MaterialTheme.typography.labelSmall) }
                     },
                     onClick = { open = false; onRun(item.id) },
                 )
