@@ -3,7 +3,10 @@ package com.appthere.loki.text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.appthere.loki.text.engine.Engine
 import com.appthere.loki.text.res.Res
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
@@ -19,6 +22,12 @@ expect fun systemLanguage(): String
 object I18n {
     /** English → translation for the language in use; empty for English. */
     var table by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** The language's counted strings, and which of their forms each count takes. */
+    internal var plurals by mutableStateOf<Map<String, List<String>>>(emptyMap())
+        private set
+    internal var pluralRule by mutableStateOf<PluralRule?>(null)
         private set
 
     /** The language in use (a catalog's code), "en" for English. */
@@ -38,11 +47,14 @@ object I18n {
         val have = available()
         val code = pickLanguage(if (choice == "auto") systemLanguage() else choice, have)
         if (code == null) {
-            table = emptyMap(); current = "en"; version++; return
+            table = emptyMap(); plurals = emptyMap(); pluralRule = null; current = "en"; version++; return
         }
         val text = listOf("common.tsv", "wordcraft.tsv").mapNotNull { runCatching { Res.readBytes("files/i18n/$code/$it").decodeToString() }.getOrNull() }
         // The app's own rows over the shared ones.
         table = text.fold(emptyMap()) { acc, t -> acc + parseCatalog(t) }
+        plurals = text.fold(emptyMap()) { acc, t -> acc + parsePlurals(t) }
+        // Asked of an engine of its own: the language is loaded outside any document's window.
+        pluralRule = withContext(Dispatchers.Default) { runCatching { Engine().use { it.pluralRule(code) } }.getOrNull() }
         current = code
         version++
     }
@@ -56,28 +68,31 @@ object I18n {
 fun tr(en: String, context: String = ""): String = I18n.table[if (context.isEmpty()) en else contextKey(context, en)] ?: en
 
 /** [en] in the interface language with its `{name}` placeholders filled from [values]. */
-fun trf(en: String, vararg values: Pair<String, Any>): String =
-    values.fold(tr(en)) { acc, (k, v) -> acc.replace("{$k}", v.toString()) }
+fun trf(en: String, vararg values: Pair<String, Any>): String = fill(tr(en), values)
+
+/** [text] with each `{name}` placeholder replaced by its value. */
+internal fun fill(text: String, values: Array<out Pair<String, Any>>): String =
+    values.fold(text) { acc, (k, v) -> acc.replace("{$k}", v.toString()) }
 
 internal fun contextKey(context: String, en: String) = "$context\u0000$en"
 
+/** One row of a catalog, its escapes read. */
+internal data class CatalogRow(val context: String, val english: String, val translation: String)
+
 /**
- * A craft-i18n catalog: lines of context, English and translation, separated by tabs (`\n`, `\t` and `\\` escaped), with
- * `#` comments and blank lines skipped. A row with a context is kept under that context; plural rows are left out (the
- * app has no counted strings yet).
+ * A craft-i18n catalog's rows: lines of context, English and translation, separated by tabs (`\n`, `\t` and `\\`
+ * escaped), with `#` comments, blank lines and rows with an empty column skipped.
  */
-internal fun parseCatalog(text: String): Map<String, String> {
-    val out = HashMap<String, String>()
-    for (line in text.lineSequence()) {
-        if (line.isBlank() || line.startsWith("#")) continue
-        val cols = line.split('\t')
-        if (cols.size < 3) continue
-        val (ctx, en, tr) = Triple(cols[0], unescape(cols[1]), unescape(cols[2]))
-        if (en.isEmpty() || tr.isEmpty() || ctx == "@plural") continue
-        out[if (ctx.isEmpty()) en else contextKey(ctx, en)] = tr
-    }
-    return out
-}
+internal fun catalogRows(text: String): List<CatalogRow> = text.lineSequence().mapNotNull { line ->
+    if (line.isBlank() || line.startsWith("#")) return@mapNotNull null
+    val cols = line.split('\t')
+    if (cols.size < 3) return@mapNotNull null
+    CatalogRow(cols[0], unescape(cols[1]), unescape(cols[2])).takeIf { it.english.isNotEmpty() && it.translation.isNotEmpty() }
+}.toList()
+
+/** The catalog's plain and context rows, for [tr]; the counted ones are [parsePlurals]'. */
+internal fun parseCatalog(text: String): Map<String, String> =
+    catalogRows(text).filter { it.context != "@plural" }.associate { (if (it.context.isEmpty()) it.english else contextKey(it.context, it.english)) to it.translation }
 
 private fun unescape(s: String): String {
     if ('\\' !in s) return s

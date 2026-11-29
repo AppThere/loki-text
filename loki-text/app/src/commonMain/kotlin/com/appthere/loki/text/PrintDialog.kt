@@ -120,7 +120,7 @@ internal fun PrintDialog(
                 }
                 val summary = printed?.takeIf { it.isNotEmpty() }?.let { p ->
                     val sheets = o.sheets(p.size)
-                    "${p.size} ${if (p.size == 1) "page" else "pages"} on $sheets ${if (sheets == 1) "sheet" else "sheets"}" + if (o.copies > 1) " (${o.copies} copies)" else ""
+                    printSummary(p.size, sheets, o.copies)
                 }
                 (problem ?: summary)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
             }
@@ -128,4 +128,10 @@ internal fun PrintDialog(
         confirmButton = { TextButton(onClick = { onPrint(o) }, enabled = problem == null) { Text("Print") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** What a print comes to: "3 pages on 2 sheets", with the copies when there is more than one. */
+internal fun printSummary(pages: Int, sheets: Int, copies: Int): String {
+    val on = trf("{pages} on {sheets}", "pages" to trn(pages, "{n} page", "{n} pages"), "sheets" to trn(sheets, "{n} sheet", "{n} sheets"))
+    return if (copies > 1) "$on ${trn(copies, "({n} copy)", "({n} copies)")}" else on
 }

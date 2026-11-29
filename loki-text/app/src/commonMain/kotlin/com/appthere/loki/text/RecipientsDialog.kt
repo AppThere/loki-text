@@ -71,7 +71,7 @@ internal fun RecipientsDialog(start: RecipientTable, error: String?, onSave: (Re
     var t by remember(start) { mutableStateOf(start) }
     var newField by remember { mutableStateOf("") }
     SheetDialog(
-        "Edit recipient list", "${t.rows.size} ${if (t.rows.size == 1) "record" else "records"}", onDismiss, maxWidth = 900,
+        tr("Edit recipient list"), trn(t.rows.size, "{n} record", "{n} records"), onDismiss, maxWidth = 900,
         buttons = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
             TextButton(onClick = { onSave(t) }) { Text("Save") }

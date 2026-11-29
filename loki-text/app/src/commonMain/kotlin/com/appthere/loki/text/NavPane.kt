@@ -202,7 +202,7 @@ internal fun NavPane(
                 }
                 NavTab.Results -> {
                     Text(
-                        when { query.isEmpty() -> "Type to search"; results.count == 1 -> "1 result"; else -> "${results.count} results" },
+                        if (query.isEmpty()) tr("Type to search") else trn(results.count, "{n} result", "{n} results"),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
                     )
                     LazyColumn {

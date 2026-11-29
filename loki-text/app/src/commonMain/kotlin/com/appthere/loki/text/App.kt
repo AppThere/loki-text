@@ -2157,9 +2157,9 @@ private fun StatusBar(
                 // Web Layout has no pages to count.
                 if (!flat && page != null && counts != null) add(if (compact) "$page/${counts.pages}" else trf("Page {page} of {pages}", "page" to page, "pages" to counts.pages))
                 if (counts != null) {
-                    val w = if (counts.words == 1) "1 word" else "${counts.words} words"
-                    add(if (selected) "$w selected" else w)
-                    if (sizeClass == SizeClass.Expanded) add("${counts.characters} characters")
+                    val w = trn(counts.words, "{n} word", "{n} words")
+                    add(if (selected) trf("{words} selected", "words" to w) else w)
+                    if (sizeClass == SizeClass.Expanded) add(trn(counts.characters, "{n} character", "{n} characters"))
                 }
             }.joinToString("   ·   ")
             Text(text, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

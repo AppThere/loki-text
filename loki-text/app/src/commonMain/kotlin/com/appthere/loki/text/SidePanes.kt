@@ -87,7 +87,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             val index = o.int("index") ?: return@mapNotNull null
             val at = buildJsonObject { put("index", index) }
             val objectsIn = o.int("objects") ?: 0
-            val detail = listOfNotNull("${o.int("chars") ?: 0} characters", if (objectsIn > 0) "$objectsIn objects" else null).joinToString(" · ")
+            val detail = listOfNotNull(trn(o.int("chars") ?: 0, "{n} character", "{n} characters"), if (objectsIn > 0) trn(objectsIn, "{n} object", "{n} objects") else null).joinToString(" · ")
             PaneRow(
                 o.text("preview").ifBlank { "(no text)" }, detail,
                 tap = PaneAction("Paste", listOf(PaneStep("edit.pasteClipboardItem", at))),

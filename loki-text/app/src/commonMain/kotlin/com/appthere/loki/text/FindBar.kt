@@ -88,9 +88,9 @@ internal fun goParams(s: FindState): JsonObject? {
 internal fun matchText(result: JsonElement?): String {
     val o = result as? JsonObject ?: return ""
     val count = (o["count"] as? JsonPrimitive)?.intOrNull ?: return ""
-    if (count == 0) return "No matches"
+    if (count == 0) return tr("No matches")
     val index = (o["index"] as? JsonPrimitive)?.intOrNull
-    return if (index != null) "${index + 1} of $count" else if (count == 1) "1 match" else "$count matches"
+    return if (index != null) trf("{index} of {count}", "index" to index + 1, "count" to count) else trn(count, "{n} match", "{n} matches")
 }
 
 /**
@@ -125,7 +125,7 @@ internal fun FindBar(
     fun step(forward: Boolean) = scope.launch {
         if (state.query.isEmpty()) return@launch
         message = run(if (forward) "edit.findNext" else "edit.findPrevious", findParams(state))
-            .fold({ matchText(it) }, { if (it.message?.contains("no matches") == true) "No matches" else it.message ?: "Search failed" })
+            .fold({ matchText(it) }, { if (it.message?.contains("no matches") == true) tr("No matches") else it.message ?: tr("Search failed") })
     }
 
     fun go() = scope.launch {
@@ -179,13 +179,13 @@ internal fun FindBar(
                         TextButton(enabled = state.query.isNotEmpty(), onClick = {
                             scope.launch {
                                 message = run("edit.replace", findParams(state, true))
-                                    .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> "${(r as? JsonPrimitive)?.intOrNull ?: 0} left" } ?: "" }, { it.message ?: "Replace failed" })
+                                    .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> trn((r as? JsonPrimitive)?.intOrNull ?: 0, "{n} left", "{n} left") } ?: "" }, { it.message ?: "Replace failed" })
                             }
                         }) { Text("Replace") }
                         TextButton(enabled = state.query.isNotEmpty(), onClick = {
                             scope.launch {
                                 message = run("edit.replaceAll", findParams(state, true)).fold(
-                                    { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; if (n == 1) "1 replacement" else "$n replacements" },
+                                    { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; trn(n, "{n} replacement", "{n} replacements") },
                                     { it.message ?: "Replace failed" },
                                 )
                             }
