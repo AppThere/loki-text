@@ -801,6 +801,7 @@ private fun AppContent(
     var switchWindows by remember { mutableStateOf<List<OpenWindow>?>(null) }
     var pickSideBySide by remember { mutableStateOf<List<OpenWindow>?>(null) }
     var keyboard by remember { mutableStateOf<KeyCustom?>(null) }
+    var ribbonDialog by remember { mutableStateOf<RibbonLayout?>(null) }
     // Full Screen, Focus and Full Screen view fill the screen; the platform does that to the window.
     val fullScreenWanted = wantsFullScreen(viewState)
     LaunchedEffect(fullScreenWanted) { windowHost?.setFullScreen(fullScreenWanted) }
@@ -1216,6 +1217,20 @@ private fun AppContent(
         keyboardCall(JsonObject(emptyMap())).onSuccess { keyboard = it }.onFailure { status = it.message.orEmpty() }
     }
 
+    // Customize Ribbon: each change is sent on its own, and the answer holds the layout as it is now.
+    suspend fun ribbonCall(params: JsonObject): Result<JsonElement> {
+        var r: JsonElement? = null
+        perform(requests = false) { r = execute("tools.customizeRibbon", params) }
+        if (status.isNotEmpty()) return Result.failure(IllegalStateException(status.also { status = "" }))
+        if (params.isNotEmpty()) customRevision++
+        return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException("The ribbon layout could not be read"))
+    }
+    suspend fun openRibbonDialog() {
+        ribbonCall(JsonObject(emptyMap()))
+            .onSuccess { r -> ribbonDialog = parseRibbonLayout(r) }
+            .onFailure { status = it.message.orEmpty() }
+    }
+
     // View › Window: the engine has one document per session and leaves windows to the front end.
     fun startSideBySide(other: Int) {
         val why = windowHost?.sideBySide(other, true)
@@ -1254,6 +1269,7 @@ private fun AppContent(
             id in WINDOW_COMMANDS -> runWindowCommand(id)
             id == "mailings.editRecipients" -> openRecipients()
             id == "tools.customizeKeyboard" -> openKeyboard()
+            id == "tools.customizeRibbon" -> openRibbonDialog()
             id == "file.info" || id == "file.properties" -> infoDialog = true
             id == "file.options" -> optionsPane = OptionsPane.General
             id == "shape.link" -> { linkMode = true; status = "Tap the empty text box the text should continue in" }
@@ -1316,6 +1332,7 @@ private fun AppContent(
             // Installed fonts are part of the font list already; reading it again picks up any added since.
             "loadSystemFonts" -> { fontsRevision++; status = "The fonts installed on this device are in the font list" }
             "customizeKeyboard" -> openKeyboard()
+            "customizeRibbon" -> openRibbonDialog()
             "exportPdf" -> exportTo("file.exportPdf")
             "exportPng" -> exportTo("file.exportPng")
             "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = "This device shows one document at a time"
@@ -1375,6 +1392,7 @@ private fun AppContent(
     if (infoDialog) InfoDialog(docInfo, infoError, ::saveProperties) { infoDialog = false; docInfo = null }
     recipients?.let { RecipientsDialog(it, recipientsError, ::saveRecipients) { recipients = null } }
     keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
+    ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
     switchWindows?.let { list ->
         WindowListDialog("Switch windows", windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
     }
