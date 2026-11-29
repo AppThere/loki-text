@@ -220,10 +220,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
   next letter; Q runs Search, badged on the Search all commands button). F opens the File menu, with the
   desktop Backstage's letters for the entries it has. A menu opened by a keytip (split buttons,
-  galleries, group panels, the File menu) shows letters of its own: Esc closes it and goes back, Alt
-  leaves keytips. A menu opened with the pointer shows none. The smaller ribbons used on phones and
-  tablets give keytips to their group, More and Styles buttons too. The font name and size lists, the
-  context menu and the status bar's zoom menu have none. Not done: Zotero, update checks, counted strings
+  galleries, group panels, the font name and size lists, the File menu) shows letters of its own: Esc
+  closes it and goes back, Alt leaves keytips. A menu opened any other way (the pointer, the context
+  menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
+  asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
+  Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
+  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, update checks, counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
@@ -248,9 +250,6 @@ Roughly largest first. Do not assume any of these are solved without checking.
    a built-in key for a command whose keys were all taken away. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Keytips: none yet in the font name and size lists, the context menu or the status bar's zoom
-     menu, nor on the full ribbon's Styles gallery, its group corner buttons or a group that is one
-     text button. The small ribbons' Styles menu gives them only to the styles scrolled into view.
    * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are

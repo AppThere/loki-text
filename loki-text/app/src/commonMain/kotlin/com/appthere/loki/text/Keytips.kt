@@ -1,5 +1,9 @@
 package com.appthere.loki.text
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
@@ -126,8 +130,11 @@ class KeytipControl(val label: String, val fixed: String? = null, val preferred:
     var enabled = true
 }
 
-/** What ties a menu's keytips to the menu: how to close it, and how to go back to the keytips that opened it. */
-private class KeytipMenu(val close: () -> Unit, val resume: () -> Unit, val parent: KeytipState)
+/**
+ * What ties a menu's keytips to the menu: how to close it, and how to go back to the keytips that opened it
+ * ([parent]; none for a menu opened with the pointer).
+ */
+private class KeytipMenu(val close: () -> Unit, val resume: () -> Unit = {}, val parent: KeytipState? = null)
 
 /**
  * The keytips of one window, or of one open menu in it: the phase, what has been typed of a two-letter keytip, the
@@ -136,6 +143,22 @@ private class KeytipMenu(val close: () -> Unit, val resume: () -> Unit, val pare
  */
 class KeytipState private constructor(private val menu: KeytipMenu?) {
     constructor() : this(null)
+
+    companion object {
+        /** The keytips of a menu no keytip opened (a pointer, a long press): off until Alt asks for them. */
+        fun forPointerMenu(close: () -> Unit) = KeytipState(KeytipMenu(close))
+    }
+
+    /** Scrolls the menu's long list a page forward (1) or back (-1), where it has one: only what shows has letters. */
+    var onPage: ((Int) -> Unit)? = null
+
+    /** Page Down or Page Up in a menu; false where there is nothing to scroll. */
+    internal fun page(direction: Int): Boolean {
+        val scroll = onPage ?: return false
+        typed = ""
+        scroll(direction)
+        return true
+    }
 
     var phase by mutableStateOf(KeytipPhase.Off)
         private set
@@ -197,7 +220,7 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     /** Ends keytips altogether (as Alt does in a menu), closing this menu and those it was opened from. */
     fun leave() {
         off()
-        menu?.let { it.close(); it.parent.leave() }
+        menu?.let { it.close(); it.parent?.leave() }
     }
 
     private fun press(c: KeytipControl) {
@@ -220,6 +243,7 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
             if (alt) { altArmed = true; return false }
             altArmed = false
             if (e.key == Key.F10 && !e.isAltPressed && !e.isCtrlPressed && !e.isShiftPressed) { toggle(); return true }
+            if (e.key == Key.PageDown && page(1) || e.key == Key.PageUp && page(-1)) return true
             if (phase == KeytipPhase.Off) return false
             if (e.key == Key.Escape) { back(); return true }
             val ch = e.utf16CodePoint.toChar().uppercaseChar()
@@ -235,11 +259,12 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
         return false
     }
 
-    private fun toggle() {
+    /** Alt on its own, or F10. */
+    internal fun toggle() {
         when {
-            menu != null -> leave()
-            phase == KeytipPhase.Off -> showTabs()
-            else -> off()
+            phase != KeytipPhase.Off -> if (menu != null) leave() else off()
+            menu != null -> { phase = KeytipPhase.Controls; typed = "" }
+            else -> showTabs()
         }
     }
 
@@ -307,27 +332,42 @@ fun KeytipTarget(
 }
 
 /**
- * A [DropdownMenu] that keytips go on into. Opened by a keytip, it shows letters for what is in it and takes the keys
- * itself (a menu is a popup, which the window's key handler never hears). Opened with the pointer it shows none, and
- * its rows stay out of the window's keytips.
+ * A [DropdownMenu] with keytips of its own, taking the keys itself (a menu is a popup, which the window's key handler
+ * never hears). Opened by a keytip, it shows letters for what is in it at once; opened with the pointer, when Alt or
+ * F10 asks.
  */
 @Composable
 fun KeytipDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) {
         val parent = LocalKeytips.current
         val dismiss by rememberUpdatedState(onDismissRequest)
-        val keytips = remember { parent?.takeMenu { dismiss() } }
-        if (keytips == null) {
-            CompositionLocalProvider(LocalKeytips provides null) { content() }
-        } else {
-            val focus = remember { FocusRequester() }
-            // Again after a menu opened from this one closes.
-            val on = keytips.phase != KeytipPhase.Off
-            LaunchedEffect(on) { if (on) runCatching { focus.requestFocus() } }
-            Column(Modifier.focusRequester(focus).onPreviewKeyEvent { keytips.onKey(it) }.focusable()) {
-                CompositionLocalProvider(LocalKeytips provides keytips) { content() }
-            }
+        val keytips = remember { parent?.takeMenu { dismiss() } ?: KeytipState.forPointerMenu { dismiss() } }
+        val focus = remember { FocusRequester() }
+        // Taken as the menu opens, and again after a menu opened from this one closes.
+        val on = keytips.phase != KeytipPhase.Off
+        LaunchedEffect(on) { runCatching { focus.requestFocus() } }
+        Column(Modifier.focusRequester(focus).onPreviewKeyEvent { keytips.onKey(it) }.focusable()) {
+            CompositionLocalProvider(LocalKeytips provides keytips) { content() }
         }
+    }
+}
+
+/**
+ * Lets Page Up and Page Down scroll a menu's long [list], [height] pixels tall, so that every row can be brought into
+ * view and given a letter; says so while the letters show. Goes above the list.
+ */
+@Composable
+fun KeytipPaging(list: ScrollableState, height: () -> Int) {
+    val keytips = LocalKeytips.current ?: return
+    val scope = rememberCoroutineScope()
+    val tall by rememberUpdatedState(height)
+    DisposableEffect(keytips, list) {
+        // A little under a page, so a row cut off at the edge isn't skipped.
+        keytips.onPage = { direction -> scope.launch { list.scrollBy(direction * tall() * 0.9f) } }
+        onDispose { keytips.onPage = null }
+    }
+    if (keytips.phase != KeytipPhase.Off) {
+        Text(tr("Page Up and Page Down scroll the list"), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
     }
 }
 

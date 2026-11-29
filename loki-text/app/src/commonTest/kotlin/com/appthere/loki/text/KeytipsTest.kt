@@ -171,6 +171,26 @@ class KeytipsTest {
         assertEquals(KeytipPhase.Controls, k.phase)
     }
 
+    @Test fun pageKeysScrollAMenusLongListAndKeepItsKeytips() {
+        val (_, menu) = menuOpened()
+        val scrolled = ArrayList<Int>()
+        assertTrue(!menu.page(1), "nothing to scroll")
+        menu.onPage = { scrolled += it }
+        assertTrue(menu.page(1)); assertTrue(menu.page(-1))
+        assertEquals(listOf(1, -1), scrolled)
+        assertEquals(KeytipPhase.Controls, menu.phase)
+    }
+
+    @Test fun altShowsTheLettersOfAMenuOpenedWithThePointerAndThenClosesIt() {
+        var closed = 0
+        val menu = KeytipState.forPointerMenu { closed++ }
+        assertEquals(KeytipPhase.Off, menu.phase)
+        menu.toggle()
+        assertEquals(KeytipPhase.Controls, menu.phase)
+        menu.toggle()
+        assertEquals(1, closed)
+    }
+
     @Test fun aMenuOpenedWithThePointerGetsNoKeytips() {
         val k = tabsShowing()
         assertEquals(null, k.takeMenu {})

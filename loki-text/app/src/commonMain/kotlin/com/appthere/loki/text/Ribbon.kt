@@ -627,16 +627,25 @@ fun Ribbon(
                                     val at = styles.indexOfFirst { it.id == current }
                                     if (at >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == at }) grid.animateScrollToItem(at)
                                 }
-                                LazyVerticalGrid(columns = GridCells.Fixed(4), state = grid, modifier = Modifier.width(80.dp * 4).height(GROUP_CONTENT_HEIGHT)) {
-                                    items(styles) { st -> StyleChip(st, st.id == current) { onApplyStyle(st.id) } }
+                                // By keytip the gallery opens as a menu, which has letters and scrolls by keys.
+                                var gallery by remember { mutableStateOf(false) }
+                                Box {
+                                    KeytipTarget(tr("Styles"), { gallery = true }, opensMenu = true) {
+                                        LazyVerticalGrid(columns = GridCells.Fixed(4), state = grid, modifier = Modifier.width(80.dp * 4).height(GROUP_CONTENT_HEIGHT)) {
+                                            items(styles) { st -> StyleChip(st, st.id == current) { onApplyStyle(st.id) } }
+                                        }
+                                    }
+                                    StylesMenu(gallery, styles, current, { gallery = false }, onApplyStyle)
                                 }
                                 CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
                             }
                         } else if (featured.isEmpty() && g.items.size == 1) {
                             // A menu of one is pointless: the group is just that command's button.
                             val only = g.items.single()
-                            TextButton(onClick = { onRun(only.id) }, enabled = only.id !in state.disabled, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                                Text(only.menuLabel, style = MaterialTheme.typography.labelLarge)
+                            KeytipTarget(only.menuLabel, { onRun(only.id) }, enabled = only.id !in state.disabled) {
+                                TextButton(onClick = { onRun(only.id) }, enabled = only.id !in state.disabled, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                    Text(only.menuLabel, style = MaterialTheme.typography.labelLarge)
+                                }
                             }
                         } else if (featured.isEmpty()) {
                             // Nothing here has an icon yet: one button opens the group's commands by name.
@@ -685,12 +694,16 @@ fun Ribbon(
                         // The corner control opens the group's own dialog or pane.
                         if (launcher != null) {
                             val why = state.disabled[launcher]
-                            Icon(
-                                Lucide.ArrowDownRight,
-                                contentDescription = "${g.name} options",
-                                tint = MaterialTheme.colorScheme.outline.copy(alpha = if (why == null) 1f else 0.4f),
-                                modifier = Modifier.align(Alignment.CenterEnd).size(GROUP_NAME_HEIGHT).clickable(enabled = why == null) { onRun(launcher) },
-                            )
+                            Box(Modifier.align(Alignment.CenterEnd)) {
+                                KeytipTarget(trf("{name} options", "name" to tr(g.name)), { onRun(launcher) }, enabled = why == null) {
+                                    Icon(
+                                        Lucide.ArrowDownRight,
+                                        contentDescription = "${g.name} options",
+                                        tint = MaterialTheme.colorScheme.outline.copy(alpha = if (why == null) 1f else 0.4f),
+                                        modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(enabled = why == null) { onRun(launcher) },
+                                    )
+                                }
+                            }
                         }
                     }
                 })
@@ -717,12 +730,20 @@ private fun StylesButton(styles: List<StylePreview>, current: String?, onApplySt
         KeytipTarget(tr("Styles"), { open = true }, opensMenu = true) {
             TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
         }
-        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.width(80.dp * 3 + 8.dp).height(240.dp)) {
-                items(styles) { st ->
-                    val apply = { open = false; onApplyStyle(st.id) }
-                    KeytipTarget(st.name, apply) { StyleChip(st, st.id == current, apply) }
-                }
+        StylesMenu(open, styles, current, { open = false }, onApplyStyle)
+    }
+}
+
+/** Every style in a grid that drops down, each with a keytip while it is in view; picking one closes it. */
+@Composable
+private fun StylesMenu(open: Boolean, styles: List<StylePreview>, current: String?, onDismiss: () -> Unit, onApplyStyle: (String) -> Unit) {
+    KeytipDropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        val grid = rememberLazyGridState()
+        KeytipPaging(grid) { grid.layoutInfo.viewportSize.height }
+        LazyVerticalGrid(GridCells.Fixed(3), Modifier.width(80.dp * 3 + 8.dp).height(240.dp), state = grid) {
+            items(styles) { st ->
+                val apply = { onDismiss(); onApplyStyle(st.id) }
+                KeytipTarget(st.name, apply) { StyleChip(st, st.id == current, apply) }
             }
         }
     }
