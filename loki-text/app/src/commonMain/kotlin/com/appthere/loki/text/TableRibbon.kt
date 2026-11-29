@@ -208,7 +208,7 @@ fun TableLayoutGroup(group: String, items: List<RibbonItem>, env: RibbonEnv) {
     @Composable fun menu(iconId: String, label: String, ids: List<String>) {
         val entries = ids.mapNotNull { byId[it] }
         if (entries.isEmpty()) return
-        CommandMenu(entries, state, run) { open -> RibbonButton(iconId, label, ButtonSize.Big, disabledReason = if (entries.all { it.id in state.disabled }) state.disabled[entries.first().id] else null) { open() } }
+        CommandMenu(entries, state, run, keytip = null) { open -> RibbonButton(iconId, label, ButtonSize.Big, disabledReason = if (entries.all { it.id in state.disabled }) state.disabled[entries.first().id] else null, opensMenu = true) { open() } }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when (group) {
@@ -358,30 +358,34 @@ private fun TableBordersButton(env: RibbonEnv) {
     var color by remember { mutableStateOf<Swatch?>(null) }
     val label = env.label("table.borders", "Borders")
     Box {
-        RibbonButton("table.borders", label, ButtonSize.Big, disabledReason = env.reason("table.borders")) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        RibbonButton("table.borders", label, ButtonSize.Big, disabledReason = env.reason("table.borders"), opensMenu = true) { open = true }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val head = MaterialTheme.typography.labelSmall
             val dim = MaterialTheme.colorScheme.outline
             Text("Line width", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 3) {
                 for (w in BORDER_WIDTHS) {
-                    FilterChip(
-                        selected = width == w, onClick = { width = w },
-                        label = { Text("${spacingText(w)} pt", style = MaterialTheme.typography.labelMedium) },
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
+                    KeytipTarget("${spacingText(w)} pt", { width = w }) {
+                        FilterChip(
+                            selected = width == w, onClick = { width = w },
+                            label = { Text("${spacingText(w)} pt", style = MaterialTheme.typography.labelMedium) },
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
                 }
             }
             Text("Line color", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
                 for (sw in FONT_COLORS) {
                     val picked = color?.param == sw.param
-                    Box(
-                        Modifier.padding(2.dp).size(26.dp)
-                            .background(sw.color, RoundedCornerShape(4.dp))
-                            .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                            .clickable { color = sw },
-                    )
+                    KeytipTarget(sw.name, { color = sw }) {
+                        Box(
+                            Modifier.padding(2.dp).size(26.dp)
+                                .background(sw.color, RoundedCornerShape(4.dp))
+                                .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                                .clickable { color = sw },
+                        )
+                    }
                 }
             }
             Text("Apply to", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))

@@ -1395,7 +1395,10 @@ private fun AppContent(
             }
         }
         // Every command by name, at every window size: the way to what the ribbon has no room for.
-        IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+        Box {
+            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+            SearchKeytipBadge()
+        }
     }
     val quickAccess: @Composable () -> Unit = { fileMenu(); quickCommands() }
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.

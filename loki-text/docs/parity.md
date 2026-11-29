@@ -218,8 +218,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
-  next letter; Q runs Search, with no badge since the app has no Search box in the ribbon). Keytips
-  inside menus and on the File menu, and on the smaller ribbons used on phones, are not done. Not done: Zotero, update checks, counted strings
+  next letter; Q runs Search, badged on the Search all commands button). F opens the File menu, with the
+  desktop Backstage's letters for the entries it has. A menu opened by a keytip (split buttons,
+  galleries, group panels, the File menu) shows letters of its own: Esc closes it and goes back, Alt
+  leaves keytips. A menu opened with the pointer shows none. The smaller ribbons used on phones and
+  tablets give keytips to their group, More and Styles buttons too. The font name and size lists, the
+  context menu and the status bar's zoom menu have none. Not done: Zotero, update checks, counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
@@ -244,8 +248,9 @@ Roughly largest first. Do not assume any of these are solved without checking.
    a built-in key for a command whose keys were all taken away. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Keytips: keytips inside menus (split buttons, galleries) and on the File menu, a badge for the
-     Search keytip, and keytips on the smaller (phone and tablet) ribbons.
+   * Keytips: none yet in the font name and size lists, the context menu or the status bar's zoom
+     menu, nor on the full ribbon's Styles gallery, its group corner buttons or a group that is one
+     text button. The small ribbons' Styles menu gives them only to the styles scrolled into view.
    * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are
@@ -262,7 +267,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
    * Desktop (JVM): the app has not been tried as a whole; tiling, side by side and synchronous
      scrolling are covered only by `DesktopWindowsTest`.
    * Not tried on a device: the Format Shape pane, interface size, most mouse and pen gestures, and
-     the Quick Access Toolbar's keytip numbers.
+     the Quick Access Toolbar's keytip numbers, and keytips in menus and on the smaller ribbons (menus are
+     tested only by `KeytipMenuTest` on the JVM).
 
 ## Checking it
 

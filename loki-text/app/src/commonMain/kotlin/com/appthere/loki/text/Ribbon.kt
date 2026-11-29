@@ -516,37 +516,39 @@ private fun MoreButton(onClick: () -> Unit) {
     }
 }
 
-/** A button that opens a menu of commands. */
+/** A button that opens a menu of commands; [keytip] is the button's name for keytips, null if [button] has its own. */
 @Composable
-internal fun CommandMenu(items: List<RibbonItem>, state: CommandState, onRun: (String) -> Unit, button: @Composable (onClick: () -> Unit) -> Unit) {
+internal fun CommandMenu(items: List<RibbonItem>, state: CommandState, onRun: (String) -> Unit, keytip: String? = "More", button: @Composable (onClick: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        button { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 240.dp)) {
+        if (keytip == null) button { open = true } else KeytipTarget(tr(keytip), { open = true }, opensMenu = true) { button { open = true } }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 240.dp)) {
             // Own rows rather than DropdownMenuItem, which caps an item at 280 dp and cuts long names.
             for (item in items) {
                 val off = item.id in state.disabled
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = !off) { open = false; onRun(item.id) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        (if (item.id in state.on) "✓ " else "") + item.menuLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (off) MaterialTheme.colorScheme.outline else Color.Unspecified,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (item.shortcut.isNotEmpty()) {
+                KeytipTarget(item.menuLabel, { open = false; onRun(item.id) }, enabled = !off, badge = Alignment.CenterEnd) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = !off) { open = false; onRun(item.id) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            displayShortcut(item.shortcut),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            (if (item.id in state.on) "✓ " else "") + item.menuLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (off) MaterialTheme.colorScheme.outline else Color.Unspecified,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(start = 24.dp),
+                            modifier = Modifier.weight(1f),
                         )
+                        if (item.shortcut.isNotEmpty()) {
+                            Text(
+                                displayShortcut(item.shortcut),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(start = 24.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -628,7 +630,7 @@ fun Ribbon(
                                 LazyVerticalGrid(columns = GridCells.Fixed(4), state = grid, modifier = Modifier.width(80.dp * 4).height(GROUP_CONTENT_HEIGHT)) {
                                     items(styles) { st -> StyleChip(st, st.id == current) { onApplyStyle(st.id) } }
                                 }
-                                CommandMenu(g.items, state, onRun) { openMenu -> MoreButton(openMenu) }
+                                CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
                             }
                         } else if (featured.isEmpty() && g.items.size == 1) {
                             // A menu of one is pointless: the group is just that command's button.
@@ -638,7 +640,7 @@ fun Ribbon(
                             }
                         } else if (featured.isEmpty()) {
                             // Nothing here has an icon yet: one button opens the group's commands by name.
-                            CommandMenu(g.items, state, onRun) { openMenu -> MoreButton(openMenu) }
+                            CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
                         } else if (featured.size <= 3 && rest.isEmpty()) {
                             // A few commands: large buttons, each with its name under the icon.
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -672,7 +674,7 @@ fun Ribbon(
                         // A group the app draws shows its chosen controls; this lists every command of the group by name.
                         if (hasCustomGroup(tab.name, g.name) && g.items.isNotEmpty()) {
                             Box(Modifier.align(Alignment.CenterStart)) {
-                                CommandMenu(g.items, state, onRun) { openMenu ->
+                                CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu ->
                                     Icon(
                                         Lucide.Ellipsis, contentDescription = "All ${g.name.ifEmpty { tab.name }} commands", tint = MaterialTheme.colorScheme.outline,
                                         modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(onClick = openMenu),
@@ -711,10 +713,16 @@ private fun StylesButton(styles: List<StylePreview>, current: String?, onApplySt
     // Names the style at the caret, as the full gallery's marked chip does.
     val label = styles.firstOrNull { it.id == current }?.name ?: "Styles"
     Box {
-        TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        // Named "Styles" for keytips whatever style it shows, so its letter stays put.
+        KeytipTarget(tr("Styles"), { open = true }, opensMenu = true) {
+            TextButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             LazyVerticalGrid(GridCells.Fixed(3), Modifier.width(80.dp * 3 + 8.dp).height(240.dp)) {
-                items(styles) { st -> StyleChip(st, st.id == current) { open = false; onApplyStyle(st.id) } }
+                items(styles) { st ->
+                    val apply = { open = false; onApplyStyle(st.id) }
+                    KeytipTarget(st.name, apply) { StyleChip(st, st.id == current, apply) }
+                }
             }
         }
     }
@@ -729,11 +737,13 @@ private fun StylesButton(styles: List<StylePreview>, current: String?, onApplySt
 private fun GroupPanelButton(tab: String, group: RibbonGroup, env: RibbonEnv) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
-            Text(tr(group.name.ifEmpty { tab }), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-            Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
+        KeytipTarget(tr(group.name.ifEmpty { tab }), { open = true }, opensMenu = true) {
+            TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
+                Text(tr(group.name.ifEmpty { tab }), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).height(GROUP_CONTENT_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
                 if (hasCustomGroup(tab, group.name)) CustomGroup(tab, group.name, env, group.items)
                 if (hasGroupExtras(tab, group.name)) GroupExtras(tab, group.name, env)
@@ -787,7 +797,7 @@ private fun SimpleRibbon(
                 for (item in featured) StatefulIconButton(item, state, onRun)
                 if (panel) GroupPanelButton(shown.name, g, env)
                 // What has no icon is a menu under the group's name, so the row holds the whole tab.
-                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun) { openMenu ->
+                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun, keytip = if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More") { openMenu ->
                     TextButton(onClick = openMenu, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
                         Text(if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
