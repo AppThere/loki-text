@@ -84,4 +84,19 @@ class KeptViewAppTest {
         onNodeWithContentDescription("Close Styles pane").performClick()
         waitUntil("the closed pane to be forgotten", 10_000) { AppSettings.value.view == kept.copy(panes = emptySet()) }
     }
+
+    // The ruler is drawn over pages only, so it tells which layout the window shows.
+    private fun ComposeUiTest.showsPages() = onAllNodesWithContentDescription("Ruler:", substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun aWindowTooNarrowForTheWholePageShowsItAsWebLayoutUntilItIsWideEnough() = runComposeUiTest {
+        var width by mutableStateOf(1400.dp)
+        setContent { Box(Modifier.size(width, 800.dp)) { App() } }
+        waitUntil("pages in a wide window", 40_000) { showsPages() }
+        // A tablet held upright: wider than a phone, still narrower than the page.
+        width = 800.dp
+        waitUntil("Web Layout", 10_000) { !showsPages() }
+        width = 1400.dp
+        waitUntil("the pages back", 10_000) { showsPages() }
+        assertEquals(null, AppSettings.value.view, "none of it was chosen")
+    }
 }

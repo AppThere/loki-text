@@ -181,7 +181,6 @@ private val EXPORTS = EXPORT_EXTENSIONS.keys
 private val PANE_READS = setOf("nav.headings", "nav.search", "review.comments", "styles.list", "edit.clipboardItems", "review.changes", "file.accessibility", "styles.inspect", "arrange.selectionPane")
 
 /** Narrower than this, a page (8.5 in) doesn't fit with its margins, and the text reflows instead. */
-private val NARROW_WINDOW = 640.dp
 
 /** Widest line of reflowed text, in points: about 90 characters at body size. */
 private const val MAX_WEB_WIDTH_PT = 640f
@@ -237,6 +236,14 @@ private const val PREVIEW_SCALE = 0.75f
 
 /** Pixels per point the pages are rendered at; the displayed factor can be smaller. */
 private const val PAGE_SCALE = 1.5f
+
+/**
+ * Does a page [pageWidthPt] wide show whole in a page area [areaDp] wide? Its width at the person's zoom, but never
+ * more than at 100%: zooming in to look closely doesn't make a screen too narrow. A fit shrinks or grows the page to
+ * the area, so it always shows.
+ */
+internal fun pageFits(pageWidthPt: Float, zoom: Float, fit: String, areaDp: Float): Boolean =
+    fit.isNotEmpty() || pageWidthPt * PAGE_SCALE * zoom.coerceAtMost(1f) <= areaDp
 
 /**
  * Pixels per point to render at. A point is [PAGE_SCALE] *density-independent* pixels at 100%
@@ -532,6 +539,8 @@ private fun AppContent(
     // The view mode, zoom, ruler, panes and the like: put back into this window's fresh engine at start-up, and kept as
     // the person changes them. Nothing is kept, and the window changes no view itself, until the engine has them back.
     var viewRestored by remember { mutableStateOf(false) }
+    // Set while the window shows Web Layout of its own accord, the page being wider than it.
+    var autoWeb by remember { mutableStateOf(false) }
     val viewKeeper = remember { ViewKeeper { change -> AppSettings.update { it.copy(view = change(it.view ?: KeptView())) } } }
     // The panes the app remembers itself change without the engine, so without a new picture of its view.
     LaunchedEffect(localPanes) { if (viewRestored) viewKeeper.panesChanged(KeptView.of(viewState, localPanes)) }
@@ -1808,26 +1817,32 @@ private fun AppContent(
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.setViewport(widthPt, heightPt) } } }
             revision++
         }
-        // A window narrower than a page (a phone) reads Print Layout as Web Layout; widening it restores the pages. A view the
-        // person chose instead (Draft, Outline, Read Mode) stays.
-        var autoWeb by remember { mutableStateOf(false) }
-        val narrow = viewport < NARROW_WINDOW
-        LaunchedEffect(narrow, viewRestored) {
+        // A page area too narrow for the whole page reads Print Layout as Web Layout; once it is wide enough the pages come
+        // back. A view the person chose instead (Draft, Outline, Read Mode) stays. Looked at again when the area's width or
+        // the document changes: not when the zoom does, nor as the caret moves between sections of other widths.
+        LaunchedEffect(viewport, viewRestored, docPath) {
             if (!primary || !viewRestored) return@LaunchedEffect
+            // A window's edge being dragged changes the width every frame.
+            delay(150)
             // Asked of the engine: the picture of the view may not show the kept one yet.
-            val shown = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseViewState(engine.execute("view.state")) }.getOrNull() } }
-                ?: return@LaunchedEffect
-            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
-            if (narrow && inMode("print")) {
-                autoWeb = true
-                viewKeeper.windowSets("web")
-                runCommand("view.webLayout")
-            } else if (!narrow && autoWeb) {
-                autoWeb = false
-                if (inMode("web")) {
-                    viewKeeper.windowSets("print")
-                    runCommand("view.printLayout")
+            val (shown, paper) = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching { parseViewState(engine.execute("view.state")) to parseRulerInfo(engine.execute("layout.section"))?.pageW }.getOrNull()
                 }
+            } ?: return@LaunchedEffect
+            if (paper == null) return@LaunchedEffect
+            val fits = pageFits(paper, shown.zoom, shown.fit, viewport.value)
+            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
+            val switch = when {
+                !fits && inMode("print") -> "web" to "view.webLayout"
+                fits && autoWeb && inMode("web") -> "print" to "view.printLayout"
+                else -> null
+            }
+            if (!fits && switch != null) autoWeb = true else if (fits) autoWeb = false
+            if (switch != null) {
+                viewKeeper.windowSets(switch.first)
+                // In a scope of its own: another change of width mustn't cut the switch off half done.
+                scope.launch { runCommand(switch.second) }
             }
         }
         // Where each page sits in the scrolled content (top, pixels per point), to find the caret on screen.
