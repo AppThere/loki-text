@@ -96,6 +96,41 @@ internal fun applyKeyOverrides(base: Map<Chord, String>, custom: KeyCustom): Map
 }
 
 /**
+ * The shortcut text each command shows now: [builtIn] (command id to the engine's `Mod+O / Mod+F12`) with the
+ * person's key changes on top. A changed command shows exactly the keys it has now (none when they took them all
+ * away); one they didn't change loses a key that was given to another command, as the engine does.
+ */
+internal fun shownShortcuts(builtIn: Map<String, String>, custom: KeyCustom): Map<String, String> {
+    if (custom.commands.isEmpty()) return builtIn
+    val changed = custom.commands.associate { it.first to it.second }
+    val given = changed.values.flatten().mapNotNull(::parseChord).toSet()
+    fun kept(text: String) = text.split(" / ").map { it.trim() }.filter { it.isNotEmpty() && parseChord(it) !in given }.joinToString(" / ")
+    val out = LinkedHashMap<String, String>()
+    for ((id, text) in builtIn) out[id] = changed[id]?.joinToString(" / ") ?: kept(text)
+    for ((id, keys) in changed) if (id !in out) out[id] = keys.joinToString(" / ")
+    return out
+}
+
+/** [catalog] with each command's shortcut as the person's key changes have it now, for menus and tooltips. */
+internal fun applyKeyText(catalog: List<CommandInfo>, custom: KeyCustom): List<CommandInfo> {
+    if (custom.commands.isEmpty()) return catalog
+    val shown = shownShortcuts(catalog.associate { it.id to it.shortcut }, custom)
+    return catalog.map { c ->
+        val s = shown[c.id] ?: c.shortcut
+        if (s == c.shortcut) c else CommandInfo(c.id, c.label, c.location, c.params, s, c.mutates, c.needsInput)
+    }
+}
+
+/** [tabs] with each item's shortcut as the person's key changes have it now. */
+internal fun applyRibbonKeyText(tabs: List<RibbonTab>, custom: KeyCustom): List<RibbonTab> {
+    if (custom.commands.isEmpty()) return tabs
+    val shown = shownShortcuts(tabs.flatMap { t -> t.groups.flatMap { g -> g.items } }.associate { it.id to it.shortcut }, custom)
+    return tabs.map { t ->
+        RibbonTab(t.name, t.groups.map { g -> RibbonGroup(g.name, g.items.map { RibbonItem(it.id, it.label, shown[it.id] ?: it.shortcut, it.needsInput) }) })
+    }
+}
+
+/**
  * The `tools.customizeKeyboard` calls that make a fresh engine's keys what [custom] says, given each command's
  * built-in keys ([defaults], as `engine.commands` lists them). Keys are taken away first, so a key moving from one
  * command to another is free when it is given.

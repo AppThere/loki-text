@@ -189,9 +189,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon is still the generated form, not a drag-and-drop dialog. Menus and
-  tooltips still show the built-in shortcut, and a change made in one desktop window reaches the
-  others only at the next launch.
+  assignments). Customize Ribbon is still the generated form, not a drag-and-drop dialog. Menus,
+  tooltips and the Quick Access Toolbar show the person's keys after a key change (the macOS menu bar
+  falls back to its built-in key for a command whose keys were all taken away), and a change made in
+  one desktop window reaches the others only at the next launch.
 * **Direct manipulation** (item 6). The ruler drags the indent markers, the margins' edges (its middle
   band) and the tab stops; a click in the text area sets a left tab and a tab dragged off it goes
   (`Ruler.kt`; the paragraph's tabs come from `loki-ffi`'s layout state). Picture Format › Crop puts
@@ -232,8 +233,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
    `FORM_DEFAULTS`; the rest start blank, mostly because nothing reports their current value. A few parameter types stay JSON on purpose (listed above). The Tabs, Borders and
    Shading and Zoom dialogs and the new map and grid fields have not been tried in a running app.
 2. **Backstage and customization.** File › Options pages are not tried on a device yet; the folders are text boxes, not pickers.
-   Customize Ribbon is the generic form, not a drag-and-drop dialog. Menus and tooltips show the
-   built-in shortcut after a key change, and a customization made in one desktop window reaches the
+   Customize Ribbon is the generic form, not a drag-and-drop dialog. The macOS menu bar still shows
+   a built-in key for a command whose keys were all taken away, and a customization made in one desktop window reaches the
    others only at the next launch. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
