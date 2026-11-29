@@ -818,9 +818,9 @@ private fun SimpleRibbon(
                 for (item in featured) StatefulIconButton(item, state, onRun)
                 if (panel) GroupPanelButton(shown.name, g, env)
                 // What has no icon is a menu under the group's name, so the row holds the whole tab.
-                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun, keytip = if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More") { openMenu ->
+                else if (rest.isNotEmpty()) CommandMenu(rest, state, onRun, keytip = if (featured.isEmpty()) g.name.ifEmpty { shown.name } else tr("More")) { openMenu ->
                     TextButton(onClick = openMenu, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
-                        Text(if (featured.isEmpty()) g.name.ifEmpty { shown.name } else "More", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text(if (featured.isEmpty()) g.name.ifEmpty { shown.name } else tr("More"), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 }

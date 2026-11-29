@@ -220,7 +220,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
   straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
   a variable, a list or a helper of the app's own. Still English: many labels and menu choices of the ribbon's own controls, colour names,
-  the About box's license and third-party names, and what the engine and the kit's result dialogs report.
+  the About box's license and third-party names, the iOS print messages, the kit's form validation messages, and what
+  the engine and the kit's result dialogs report. The pinned catalogs have no `@plural` rows for the app's counts in
+  the two files it loads, so counts show in English until craft-i18n adds them.
   File › Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt

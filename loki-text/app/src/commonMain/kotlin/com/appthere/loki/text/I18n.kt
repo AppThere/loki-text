@@ -51,10 +51,14 @@ object I18n {
         }
         val text = listOf("common.tsv", "wordcraft.tsv").mapNotNull { runCatching { Res.readBytes("files/i18n/$code/$it").decodeToString() }.getOrNull() }
         // The app's own rows over the shared ones.
+        // Everything is read first, then the language changes at once: no count is worded by another language's rule.
+        // Asked of an engine of its own: the language is loaded outside any document's window.
+        val rule = withContext(Dispatchers.Default) {
+            runCatching { Engine().use { it.pluralRule(code) } }.onFailure { println("plural rules for $code not read: ${it.message}") }.getOrNull()
+        }
         table = text.fold(emptyMap()) { acc, t -> acc + parseCatalog(t) }
         plurals = text.fold(emptyMap()) { acc, t -> acc + parsePlurals(t) }
-        // Asked of an engine of its own: the language is loaded outside any document's window.
-        pluralRule = withContext(Dispatchers.Default) { runCatching { Engine().use { it.pluralRule(code) } }.getOrNull() }
+        pluralRule = rule
         current = code
         version++
     }

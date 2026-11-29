@@ -116,7 +116,9 @@ internal fun parsePersonalTemplates(result: JsonElement?): List<TemplateChoice.F
 /** The templates whose label or category contains [query], ignoring case; all of them for a blank query. */
 internal fun <T : TemplateChoice> filterTemplates(all: List<T>, query: String): List<T> {
     val q = query.trim().lowercase()
-    return if (q.isEmpty()) all else all.filter { it.label.lowercase().contains(q) || ((it as? TemplateChoice.File)?.category?.lowercase()?.contains(q) == true) }
+    // A built-in template is found by the name it is shown under, too.
+    fun TemplateChoice.names() = if (this is TemplateChoice.Builtin) listOf(label, tr(label)) else listOf(label)
+    return if (q.isEmpty()) all else all.filter { t -> t.names().any { it.lowercase().contains(q) } || ((t as? TemplateChoice.File)?.category?.lowercase()?.contains(q) == true) }
 }
 
 /** First-page pictures of the built-in templates, drawn once per run in a session of their own so no open document is touched. */

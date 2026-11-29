@@ -211,7 +211,7 @@ private var lastWarning: String? = null
 
 /** Logs [what] failed with [e] (once per distinct message) and returns [fallback], so a broken engine call is visible, not silent. */
 private fun <T> warnOnce(what: String, e: Throwable, fallback: T): T {
-    val msg = trf("{what} failed: {why}", "what" to what, "why" to (e.message ?: e::class.simpleName.orEmpty()))
+    val msg = "$what failed: ${e.message ?: e::class.simpleName}"
     if (msg != lastWarning) {
         lastWarning = msg
         println(msg)
@@ -863,7 +863,7 @@ private fun AppContent(
     val fullScreenWanted = wantsFullScreen(viewState)
     LaunchedEffect(fullScreenWanted) { windowHost?.setFullScreen(fullScreenWanted) }
     LaunchedEffect(selection.obj?.kind, selection.obj?.page) { if (selection.obj?.kind != "image") cropMode = false }
-    LaunchedEffect(docPath, unsaved) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
+    LaunchedEffect(docPath, unsaved, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
     var recipients by remember { mutableStateOf<RecipientTable?>(null) }
     var recipientsError by remember { mutableStateOf<String?>(null) }
     // The current values a command's form starts with: read with the command's reader (see FORM_DEFAULTS), never by running the command.

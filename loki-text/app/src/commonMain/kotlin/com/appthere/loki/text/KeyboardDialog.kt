@@ -117,7 +117,7 @@ internal fun KeyboardDialog(
                 )
             }
             chosen?.let { c ->
-                Text(trf("Command: {name}", "name" to c.label) + if (c.shortcut.isNotEmpty()) "  (now ${c.shortcut.split(" / ").joinToString(", ") { keyLabel(it) }})" else "", style = MaterialTheme.typography.bodyMedium)
+                Text(trf("Command: {name}", "name" to c.label) + if (c.shortcut.isNotEmpty()) "  " + trf("(now {keys})", "keys" to c.shortcut.split(" / ").joinToString(", ") { keyLabel(it) }) else "", style = MaterialTheme.typography.bodyMedium)
             }
             // Press the key here; or type it as the engine writes one (Mod+Shift+K).
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

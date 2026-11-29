@@ -93,7 +93,7 @@ fun AllCommandsDialog(
                     }
                     out
                 }
-                if (rows.isEmpty()) Text("No command matches.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(16.dp))
+                if (rows.isEmpty()) Text(kt("No command matches."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(16.dp))
                 LazyColumn(Modifier.weight(1f)) {
                     items(rows) { r ->
                         val c = r.command

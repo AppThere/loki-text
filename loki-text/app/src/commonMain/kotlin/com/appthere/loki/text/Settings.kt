@@ -134,7 +134,7 @@ internal fun ageLabel(openedAt: Long, now: Long): String {
     return when {
         days < 1 -> tr("Today")
         days == 1 -> tr("Yesterday")
-        // The shared catalog's own rows, so these are translated wherever it has them.
+        // craft-i18n words these for its other apps in the same English, so a catalog row copied for this one fits.
         days < 30 -> trn(days, "{n} day ago", "{n} days ago")
         days < 365 -> trn(days / 30, "{n} month ago", "{n} months ago")
         else -> trn(days / 365, "{n} year ago", "{n} years ago")

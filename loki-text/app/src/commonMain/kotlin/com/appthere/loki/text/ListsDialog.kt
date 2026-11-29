@@ -259,7 +259,7 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
                 }
                 Text(tr("Number format"), style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(l.text, { t -> update { it.copy(text = t) } }, label = { Text(tr("Number text (%1 = level 1's number)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Choice(tr("Style"), l.format, NUMBER_STYLES.map { (k, s) -> k to tr(s) }, { k ->
+                Choice(tr("Style", "numberStyle"), l.format, NUMBER_STYLES.map { (k, s) -> k to tr(s) }, { k ->
                     update {
                         // A new style puts this level's number in the text if it had none (a bullet its character).
                         val text = if (k == "bullet") "•" else if (it.format == "bullet" || !it.text.contains('%')) "%${level + 1}." else it.text

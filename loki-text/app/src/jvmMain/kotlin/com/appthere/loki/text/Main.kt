@@ -61,7 +61,7 @@ actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBit
     Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
 
 actual fun pickFile(save: Boolean, suggestedName: String): String? {
-    val dialog = FileDialog(null as Frame?, if (save) "Save As" else "Open", if (save) FileDialog.SAVE else FileDialog.LOAD)
+    val dialog = FileDialog(null as Frame?, if (save) tr("Save As") else tr("Open"), if (save) FileDialog.SAVE else FileDialog.LOAD)
     if (save && suggestedName.isNotBlank()) dialog.file = suggestedName
     dialog.isVisible = true
     val name = dialog.file ?: return null
@@ -86,7 +86,7 @@ actual fun printPdf(path: String, jobName: String): String? {
         }
         null
     } catch (e: Exception) {
-        "Could not print: ${e.message ?: e::class.simpleName}"
+        trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))
     }
 }
 

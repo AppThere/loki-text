@@ -69,7 +69,7 @@ private fun changeVerb(kind: String) = when (kind) {
     "delete" -> tr("Deleted")
     "format" -> tr("Formatted")
     "move" -> tr("Moved")
-    else -> fieldLabel(kind.ifEmpty { "change" })
+    else -> tr(fieldLabel(kind.ifEmpty { "change" }))
 }
 
 /** [kind]'s pane from the answer of its [paneSource]; a malformed answer is an empty pane. */
@@ -77,7 +77,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
     PaneKind.Styles -> PaneContent(
         objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
             val id = o.text("id").ifEmpty { return@mapNotNull null }
-            PaneRow(o.text("name").ifEmpty { id }, fieldLabel(o.text("kind")), tap = PaneAction(tr("Apply"), listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
+            PaneRow(o.text("name").ifEmpty { id }, tr(fieldLabel(o.text("kind"))), tap = PaneAction(tr("Apply"), listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
         },
         tr("This document has no styles."),
         listOf(PaneAction(tr("New Style…"), ui = "styles.create"), PaneAction(tr("Manage Styles…"), ui = "styles.manage")),
@@ -104,7 +104,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             // Accept and Reject act on the change the selection is in, so each goes there first.
             val go = PaneStep("select.range", buildJsonObject { put("anchor", start); put("focus", end) })
             PaneRow(
-                "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { "(formatting)" }}",
+                "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { tr("(formatting)") }}",
                 listOf(o.text("author"), o.text("date").take(10)).filter { it.isNotEmpty() }.joinToString(" · "),
                 tap = PaneAction(tr("Go to"), listOf(go)),
                 actions = listOf(PaneAction(tr("Accept"), listOf(go, PaneStep("review.accept"))), PaneAction(tr("Reject"), listOf(go, PaneStep("review.reject")))),
@@ -115,7 +115,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
     )
     PaneKind.Accessibility -> PaneContent(
         objects((result as? JsonObject)?.get("issues")).take(MAX_PANE_ROWS).map { o ->
-            PaneRow(o.text("issue").ifEmpty { tr("Issue") }, listOf(fieldLabel(o.text("kind")), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
+            PaneRow(o.text("issue").ifEmpty { tr("Issue", "accessibility") }, listOf(tr(fieldLabel(o.text("kind"))), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
         },
         tr("No accessibility issues found."),
     )
@@ -137,7 +137,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             val index = o.int("index") ?: return@mapNotNull null
             val hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true
             PaneRow(
-                o.text("name").ifEmpty { trf("Object {n}", "n" to index + 1) }, fieldLabel(o.text("kind")) + if (hidden) " · " + tr("hidden") else "",
+                o.text("name").ifEmpty { trf("Object {n}", "n" to index + 1) }, tr(fieldLabel(o.text("kind"))) + if (hidden) " · " + tr("hidden") else "",
                 tap = PaneAction(tr("Select"), listOf(PaneStep("select.objects", buildJsonObject { put("index", index) }))),
             )
         },
@@ -216,7 +216,8 @@ private fun DataPane(
         if (source != null) run(source, JsonObject(emptyMap())).onSuccess { fetched = parsePane(kind, it) }
     }
     // Follows the document: a short wait so a burst of typing reloads once.
-    LaunchedEffect(kind, revision) { delay(150); reload() }
+    // And the language: the rows hold words translated when they were read.
+    LaunchedEffect(kind, revision, I18n.version) { delay(150); reload() }
     val content = if (kind == PaneKind.AltText) altTextPane(state.picture, state.disabled["object.altText"]) else fetched
     fun perform(a: PaneAction) {
         a.ui?.let { onUi(it); return }
