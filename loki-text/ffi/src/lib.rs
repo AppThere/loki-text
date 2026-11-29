@@ -159,7 +159,10 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         let (link, sess) = (&mut session.zotero, &mut session.inner.session);
         return match catch_unwind(AssertUnwindSafe(|| zotero::poll(link, sess))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
-            Err(_) => err("internal error (panic caught) answering Zotero"),
+            Err(_) => {
+                session.zotero.abort();
+                err("internal error (panic caught) answering Zotero")
+            }
         };
     }
     if method == "loki.layoutId" {

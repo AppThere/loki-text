@@ -233,8 +233,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   running Zotero through `crates/zotero` behind `loki-ffi` (`ffi/src/zotero.rs`, `Zotero.kt`), with the egui app's
   `ui.zotero.*` ids, including `status` and `answer`. `loki-ffi` adds the six actions to `engine.commands`. A command
   runs on a thread of its own; the app answers Zotero's calls with `loki.zoteroPoll` while it runs, shows Zotero's
-  questions as a dialog, and says in the status bar how it ended. On Android and iOS the commands say there is no
-  Zotero on the device. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
+  questions as a dialog, and says how it ended: in the status bar, or in a dialog when it failed. On Android and iOS
+  the commands say, in that dialog, that there is no Zotero on the device. Errors from `crates/zotero` still name
+  WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
   (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
   against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on

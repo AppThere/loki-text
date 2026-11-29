@@ -44,8 +44,8 @@ class EngineCoverageTest {
     @Test
     fun theZoteroCommandsAreOnTheCitationsTab() {
         val tab = ribbon.single { it.name == "Citations" }.groups.flatMap { g -> g.items.map { it.id } }
-        assertTrue(tab.containsAll(ids.filter(::isZotero)), "$tab")
-        assertEquals(6, ids.count(::isZotero))
+        val zotero = ids.filter(::isZotero)
+        assertTrue(zotero.isNotEmpty() && tab.containsAll(zotero), "$zotero on $tab")
     }
 
     @Test

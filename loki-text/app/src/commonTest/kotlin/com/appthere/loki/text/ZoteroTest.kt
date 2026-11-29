@@ -28,9 +28,13 @@ class ZoteroTest {
     @Test fun howACommandEndedIsSaidAndAFailureIsNeverDone() {
         fun said(ended: String) = poll("""{"busy":null,"changed":false,"question":null,"ended":$ended}""").ended!!
         val done = said("""{"command":"refresh","completed":true,"calls":3,"errors":[]}""")
-        assertNotEquals(done, said("""{"command":"refresh","completed":false,"calls":3,"errors":[]}"""))
-        assertTrue("no field with id 9" in said("""{"command":"refresh","completed":true,"calls":3,"errors":["no field with id 9"]}"""))
-        assertTrue("isn't running" in said("""{"command":"refresh","error":"Zotero isn't running (start Zotero and try again)"}"""))
+        val cancelled = said("""{"command":"refresh","completed":false,"calls":3,"errors":[]}""")
+        assertTrue(!done.failed && !cancelled.failed)
+        assertNotEquals(done.message, cancelled.message)
+        val refused = said("""{"command":"refresh","completed":true,"calls":3,"errors":["no field with id 9"]}""")
+        assertTrue(refused.failed && "no field with id 9" in refused.message)
+        val closed = said("""{"command":"refresh","error":"Zotero isn't running (start Zotero and try again)"}""")
+        assertTrue(closed.failed && "isn't running" in closed.message)
     }
 
     @Test fun aReplyThatCannotBeReadEndsTheWait() {

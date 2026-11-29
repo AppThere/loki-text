@@ -142,3 +142,23 @@ fn the_command_list_has_zotero_on_the_citations_tab() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+#[test]
+fn the_end_of_a_command_asks_for_a_redraw_for_the_caret_it_moves() {
+    let (port, server) = fake_zotero(vec![
+        json!(["Application_getActiveDocument", [3]]),
+        json!(["Document_insertField", [1, "ReferenceMark", 0]]),
+        // Holds the command here, so that completing it comes in a poll with no edit of its own.
+        json!(["Document_displayAlert", [1, "Finish?", 1, 0]]),
+        json!(["Document_complete", [1]]),
+    ]);
+    let s = loki_session_new();
+    execute(s, "ui.zotero.addEditCitation", json!({"port": port}));
+    poll_until(s, |p| !p["question"].is_null());
+    execute(s, "ui.zotero.answer", json!({"button": 1}));
+    let (_, changed) = poll_until(s, |p| p["busy"].is_null());
+    assert!(changed);
+    server.join().unwrap();
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}

@@ -40,7 +40,6 @@ pub(crate) fn command_list() -> impl Iterator<Item = Value> {
 /// Why Zotero's commands can't run on `os` (as `std::env::consts::OS` names it), if they can't: Zotero's
 /// desktop app is what does the work, and there is none for phones and tablets.
 pub(crate) fn unavailable(os: &str) -> Option<&'static str> {
-    // Short: a phone's status line shows one line.
     matches!(os, "android" | "ios").then_some("No Zotero on this device. Cite with Loki Text on a computer.")
 }
 
@@ -76,6 +75,14 @@ pub(crate) struct ZoteroLink {
     running: Option<Running>,
     /// How the last command ended.
     last: Option<Value>,
+}
+
+impl ZoteroLink {
+    /// Gives up the command in flight: its thread's next call is refused, and another command can start.
+    pub(crate) fn abort(&mut self) {
+        self.running = None;
+        self.bridge = Bridge::default();
+    }
 }
 
 /// Collects what the bridge asks of the window.
@@ -192,7 +199,8 @@ pub(crate) fn poll(link: &mut ZoteroLink, session: &mut Session) -> Value {
             } else {
                 let rev = session.rev();
                 let result = link.bridge.handle(session, &mut host, &call);
-                changed |= session.rev() != rev || call.method == "Field_select";
+                // These two move the selection without editing.
+                changed |= session.rev() != rev || matches!(call.method.as_str(), "Field_select" | "Document_complete");
                 let _ = reply.send(result);
             }
             if started.elapsed() < POLL_BUDGET {
