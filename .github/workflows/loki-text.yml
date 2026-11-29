@@ -1,8 +1,9 @@
 name: Loki Text
 
-# The Kotlin tests of Loki Text (loki-text/), which `cargo xtask ci` doesn't run: `:kit` and `:app` on the JVM, the
-# app's against the real engine, which Gradle builds first (loki-ffi, release). In a file of its own so that syncing
-# ci.yml from upstream never touches it. No paths filter: a change to any engine crate can break these tests.
+# The tests of Loki Text (loki-text/), which `cargo xtask ci` doesn't run, as it is a Cargo workspace of its own: the
+# Rust bridge's (loki-ffi), and `:kit` and `:app` on the JVM, the app's against the real engine, which Gradle builds
+# first (loki-ffi, release). In a file of its own so that syncing ci.yml from upstream never touches it. No paths
+# filter: a change to any engine crate can break these tests.
 on:
   push:
     branches: [main]
@@ -18,8 +19,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  kotlin:
-    # The suite's shared gate, as in ci.yml, running Gradle in place of `cargo xtask ci`.
+  tests:
+    # The suite's shared gate, as in ci.yml, running Loki Text's tests in place of `cargo xtask ci`.
     uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
     with:
       # Its own dependency-cache entry: the `gate` one is ci.yml's.
@@ -35,6 +36,8 @@ jobs:
       command: |
         export JAVA_HOME="$JAVA_HOME_21_X64"
         cd loki-text
+        # A debug build, with its overflow checks and debug assertions: the bridge must turn any failure into an error.
+        cargo test -p loki-ffi --locked
         xvfb-run --auto-servernum ./gradlew :kit:jvmTest :app:jvmTest --console=plain
         # Gradle builds the engine with cargo: a lockfile it had to change is not the one in the repository.
         git diff --exit-code -- Cargo.lock
