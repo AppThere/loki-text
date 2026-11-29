@@ -436,10 +436,9 @@ private fun AppContent(
     // Which commands can't run now and which toggles are on; refreshed with every render.
     var commandState by remember { mutableStateOf(CommandState.EMPTY) }
     var ribbon by remember { mutableStateOf<List<RibbonTab>>(emptyList()) }
-    // The person's ribbon layout and key changes, and a count that moves when they change them (see readCustomization).
+    // The person's ribbon layout and key changes (see readCustomization).
     var ribbonLayout by remember { mutableStateOf<RibbonLayout?>(null) }
     var keyCustom by remember { mutableStateOf(KeyCustom(emptyList())) }
-    var customRevision by remember { mutableStateOf(0) }
     // Read Aloud: the engine keeps the place and the state; the platform's voice speaks the sentence, and when it has
     // finished the next one is asked for (or reading stops after the last).
     val speech = remember { platformSpeech() }
@@ -648,11 +647,66 @@ private fun AppContent(
         ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
     }
 
+    // The person's ribbon layout and key changes (Customize Ribbon, Customize Keyboard, the Quick Access Toolbar), as the
+    // engine holds them. They are read after start-up and after each change, kept in the settings file, and put back
+    // into a fresh engine at start-up, since the engine itself forgets them. Another open window takes up a saved change
+    // the same way, at once.
+    val thisWindow = remember { Any() }
+    // The layout a fresh engine starts with, so an unchanged one isn't saved (and doesn't pin today's tabs).
+    var defaultLayout by remember { mutableStateOf<RibbonLayout?>(null) }
+    suspend fun readCustomization(save: Boolean) {
+        val (layout, readKeys) = engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                val l = runCatching { parseRibbonLayout(engine.execute("tools.customizeRibbon")) }.getOrNull()
+                val k = runCatching { parseKeyCustom(engine.execute("tools.customizeKeyboard")) }.getOrNull()
+                // Both also ask a front end to open their dialog; reading them is not asking for that.
+                runCatching { engine.uiRequests() }
+                l to k
+            }
+        }
+        // A failed read is not "nothing customized": keep what is shown, and save and announce nothing.
+        val keys = readKeys ?: return
+        if (layout == null) return
+        ribbonLayout = layout
+        keyCustom = keys
+        if (save) {
+            val before = AppSettings.value
+            AppSettings.update { s ->
+                s.copy(
+                    ribbon = layout.takeIf { it != defaultLayout }?.toJson(),
+                    keys = keys.takeIf { it.commands.isNotEmpty() }?.toJson(),
+                )
+            }
+            if (AppSettings.value != before) CustomizationChanges.announce(thisWindow)
+        }
+    }
+    suspend fun takeUpCustomization() {
+        val saved = AppSettings.value
+        engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                engine.applyCustomization(saved, builtInKeys(catalog))
+                runCatching { engine.uiRequests() }
+            }
+        }
+        // Not saved here: what was just put back is what the file says.
+        readCustomization(save = false)
+    }
+    // Runs [change] and, when [command] customizes, saves what it did. It starts from the latest saved customization, so
+    // saving doesn't drop another window's change.
+    suspend fun customizing(command: String, change: suspend () -> Unit) {
+        if (command !in CUSTOMIZE_COMMANDS) return change()
+        CustomizationChanges.lock.withLock {
+            val other = CustomizationChanges.last
+            if (other != null && other.by !== thisWindow && defaultLayout != null) takeUpCustomization()
+            change()
+            readCustomization(save = true)
+        }
+    }
+
     // Runs a command, bridging the system clipboard: Copy and Cut hand the engine's text to it,
     // and Paste passes its text in (the engine pastes its own richer copy when the text matches).
     var lastCopied by remember { mutableStateOf<String?>(null) }
-    suspend fun runCommand(command: String, params: JsonObject = JsonObject(emptyMap())) {
-        if (command in CUSTOMIZE_COMMANDS) customRevision++
+    suspend fun runCommandNow(command: String, params: JsonObject) {
         if (isReadAloud(command)) readAloudRevision++
         if (command == "format.fontDialog") {
             // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
@@ -675,7 +729,7 @@ private fun AppContent(
             return
         }
         if ((command == "edit.findNext" || command == "edit.findPrevious") && bare) {
-            findBar?.let { b -> runCommand(command, findParams(b)) }
+            findBar?.let { b -> runCommandNow(command, findParams(b)) }
             return
         }
         if (command == "list.define" && params["levels"] == null) {
@@ -684,7 +738,7 @@ private fun AppContent(
             return
         }
         if (params.isEmpty() && command in setOf("para.defineBullet", "para.defineNumber", "para.setNumberingValue")) { listDialog = command; return }
-        if (command == "review.comments") { runCommand("view.commentsPane"); return }
+        if (command == "review.comments") { runCommandNow("view.commentsPane", JsonObject(emptyMap())); return }
         // Panes the engine only lists the contents of: this app keeps them open or closed.
         if (bare) LOCAL_PANES[command]?.let { pane -> localPanes = if (pane in localPanes) localPanes - pane else localPanes + pane; return }
         if (command == "tools.search" && bare) { showCommands = ""; return }
@@ -766,6 +820,8 @@ private fun AppContent(
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
     }
 
+    suspend fun runCommand(command: String, params: JsonObject = JsonObject(emptyMap())) = customizing(command) { runCommandNow(command, params) }
+
     // Sets the zoom where it lives, in the engine; the next render reads it back and draws at it.
     suspend fun setZoom(z: Float) {
         runCommand("view.zoom", buildJsonObject { put("value", (z * 100).roundToInt().coerceIn(10, 500)) })
@@ -776,11 +832,12 @@ private fun AppContent(
     // worth reading is shown; a file the command wrote is handed to the place the person picked.
     suspend fun executeFromUi(c: CommandInfo, params: JsonObject, showResult: Boolean = true): String? {
         var result: JsonElement? = null
-        if (c.id in CUSTOMIZE_COMMANDS) customRevision++
         if (isReadAloud(c.id)) readAloudRevision++
-        perform {
-            result = execute(c.id, params)
-            if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
+        customizing(c.id) {
+            perform {
+                result = execute(c.id, params)
+                if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
+            }
         }
         if (status.isNotEmpty()) return status.also { status = "" }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
@@ -890,30 +947,6 @@ private fun AppContent(
         shortcuts = commands?.let { runCatching { parseShortcuts(it) }.getOrNull() }.orEmpty()
     }
 
-    // The person's ribbon layout and key changes (Customize Ribbon, Customize Keyboard, the Quick Access Toolbar), as the
-    // engine holds them. They are read after start-up and after each change, kept in the settings file, and put back
-    // into a fresh engine at start-up, since the engine itself forgets them.
-    // The layout a fresh engine starts with, so an unchanged one isn't saved (and doesn't pin today's tabs).
-    var defaultLayout by remember { mutableStateOf<RibbonLayout?>(null) }
-    suspend fun readCustomization(save: Boolean) {
-        val (layout, keys) = engineLock.withLock {
-            withContext(Dispatchers.Default) {
-                val l = runCatching { parseRibbonLayout(engine.execute("tools.customizeRibbon")) }.getOrNull()
-                val k = runCatching { parseKeyCustom(engine.execute("tools.customizeKeyboard")) }.getOrDefault(KeyCustom(emptyList()))
-                // Both also ask a front end to open their dialog; reading them is not asking for that.
-                runCatching { engine.uiRequests() }
-                l to k
-            }
-        }
-        ribbonLayout = layout
-        keyCustom = keys
-        if (save) AppSettings.update { s ->
-            s.copy(
-                ribbon = layout?.takeIf { it != defaultLayout }?.toJson(),
-                keys = keys.takeIf { it.commands.isNotEmpty() }?.toJson(),
-            )
-        }
-    }
     LaunchedEffect(catalog.isNotEmpty()) {
         if (catalog.isEmpty()) return@LaunchedEffect
         defaultLayout = engineLock.withLock {
@@ -921,22 +954,13 @@ private fun AppContent(
                 runCatching { parseRibbonLayout(engine.execute("tools.customizeRibbon")) }.getOrNull().also { runCatching { engine.uiRequests() } }
             }
         }
-        val saved = AppSettings.value
-        engineLock.withLock {
-            withContext(Dispatchers.Default) {
-                saved.ribbon?.let { layout -> runCatching { engine.execute("tools.customizeRibbon", buildJsonObject { put("layout", layout) }) } }
-                saved.keys?.let { keys ->
-                    for (op in keyReplay(parseKeyCustom(JsonObject(mapOf("custom" to keys))), builtInKeys(catalog))) {
-                        runCatching { engine.execute("tools.customizeKeyboard", op) }
-                    }
-                }
-                runCatching { engine.uiRequests() }
-            }
-        }
-        // Not saved here: what was just put back is what the file says.
-        readCustomization(save = false)
+        CustomizationChanges.lock.withLock { takeUpCustomization() }
     }
-    LaunchedEffect(customRevision) { if (customRevision > 0) readCustomization(save = true) }
+    // A change another window saved. Not before this window has its own start-up done, which reads the latest anyway.
+    val change = CustomizationChanges.last
+    LaunchedEffect(change) {
+        if (change != null && change.by !== thisWindow && defaultLayout != null) CustomizationChanges.lock.withLock { takeUpCustomization() }
+    }
     val shownRibbon = remember(ribbon, ribbonLayout, catalogById, keyCustom) {
         val keyed = applyRibbonKeyText(ribbon, keyCustom)
         ribbonLayout?.let { applyRibbonLayout(keyed, it, catalogById) } ?: keyed
@@ -1208,9 +1232,8 @@ private fun AppContent(
     // dropped, since this is that dialog), then changed a step at a time.
     suspend fun keyboardCall(params: JsonObject): Result<KeyCustom> {
         var r: JsonElement? = null
-        perform(requests = false) { r = execute("tools.customizeKeyboard", params) }
+        customizing("tools.customizeKeyboard") { perform(requests = false) { r = execute("tools.customizeKeyboard", params) } }
         if (status.isNotEmpty()) return Result.failure(IllegalStateException(status.also { status = "" }))
-        if (params.isNotEmpty()) customRevision++
         return Result.success(parseKeyCustom(r))
     }
     suspend fun openKeyboard() {
@@ -1220,9 +1243,8 @@ private fun AppContent(
     // Customize Ribbon: each change is sent on its own, and the answer holds the layout as it is now.
     suspend fun ribbonCall(params: JsonObject): Result<JsonElement> {
         var r: JsonElement? = null
-        perform(requests = false) { r = execute("tools.customizeRibbon", params) }
+        customizing("tools.customizeRibbon") { perform(requests = false) { r = execute("tools.customizeRibbon", params) } }
         if (status.isNotEmpty()) return Result.failure(IllegalStateException(status.also { status = "" }))
-        if (params.isNotEmpty()) customRevision++
         return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException("The ribbon layout could not be read"))
     }
     suspend fun openRibbonDialog() {

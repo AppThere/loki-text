@@ -195,7 +195,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   Move down. Menus,
   tooltips and the Quick Access Toolbar show the person's keys after a key change (the macOS menu bar
   falls back to its built-in key for a command whose keys were all taken away), and a change made in
-  one desktop window reaches the others only at the next launch.
+  one desktop window reaches the other open windows at once (each takes up the saved settings into
+  its own engine, undoing what they no longer mention; not tried on a running desktop). A
+  customization dialog already open in another window shows it after its next change.
 * **Direct manipulation** (item 6). The ruler drags the indent markers, the margins' edges (its middle
   band) and the tab stops; a click in the text area sets a left tab and a tab dragged off it goes
   (`Ruler.kt`; the paragraph's tabs come from `loki-ffi`'s layout state). Picture Format › Crop puts
@@ -239,8 +241,7 @@ Roughly largest first. Do not assume any of these are solved without checking.
 2. **Backstage and customization.** File › Options pages are not tried on a device yet; the folders are text boxes, not pickers.
    The Customize Ribbon dialog has not been tried in a running app, a dragged row does not scroll
    the list, and commands are added with Add, not dragged in. The macOS menu bar still shows
-   a built-in key for a command whose keys were all taken away, and a customization made in one desktop window reaches the
-   others only at the next launch. Personal templates have no first-page pictures; the print preview
+   a built-in key for a command whose keys were all taken away. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
    * Keytips: keytips inside menus (split buttons, galleries) and on the File menu, a badge for the
