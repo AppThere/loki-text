@@ -237,53 +237,49 @@ private fun BordersButton(env: RibbonEnv) {
     var color by remember { mutableStateOf<Swatch?>(null) }
     val label = env.label("para.borders", "Borders")
     Box {
-        RibbonButton("para.borders", label, ButtonSize.Icon, disabledReason = env.reason("para.borders")) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        RibbonButton("para.borders", label, ButtonSize.Icon, disabledReason = env.reason("para.borders"), opensMenu = true) { open = true }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val head = MaterialTheme.typography.labelSmall
             val dim = MaterialTheme.colorScheme.outline
             Text("Line style", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 3) {
                 for ((name, key) in BORDER_STYLES) {
-                    FilterChip(
-                        selected = style == key, onClick = { style = key },
-                        label = { Text(name, style = MaterialTheme.typography.labelMedium) },
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
+                    KeytipTarget(name, { style = key }) {
+                        FilterChip(
+                            selected = style == key, onClick = { style = key },
+                            label = { Text(name, style = MaterialTheme.typography.labelMedium) },
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
                 }
             }
             Text("Line color", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
                 for (sw in FONT_COLORS) {
                     val picked = color?.param == sw.param
-                    Box(
-                        Modifier.padding(2.dp).size(26.dp)
-                            .background(sw.color, RoundedCornerShape(4.dp))
-                            .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                            .clickable { color = sw },
-                    )
+                    KeytipTarget(sw.name, { color = sw }) {
+                        Box(
+                            Modifier.padding(2.dp).size(26.dp)
+                                .background(sw.color, RoundedCornerShape(4.dp))
+                                .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                                .clickable { color = sw },
+                        )
+                    }
                 }
             }
-            Text(
-                tr("Borders and Shading…"),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().clickable { open = false; env.onRun("para.borders") }.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+            MenuTextRow(tr("Borders and Shading…")) { open = false; env.onRun("para.borders") }
             Text("Apply to", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             for ((name, kind) in BORDER_KINDS) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        open = false
-                        env.onRunWith("para.borders", buildJsonObject {
-                            put("kind", kind)
-                            if (kind != "none") {
-                                put("style", style)
-                                color?.let { put("color", it.param) }
-                            }
-                        })
-                    }.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                MenuTextRow(name) {
+                    open = false
+                    env.onRunWith("para.borders", buildJsonObject {
+                        put("kind", kind)
+                        if (kind != "none") {
+                            put("style", style)
+                            color?.let { put("color", it.param) }
+                        }
+                    })
+                }
             }
         }
     }

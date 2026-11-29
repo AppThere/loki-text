@@ -2,9 +2,9 @@ package com.appthere.loki.text
 
 import com.appthere.loki.kit.*
 
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -115,19 +115,24 @@ fun ContextMenu(data: ContextMenuData, state: CommandState, onRun: (String, Json
     var dialog by remember { mutableStateOf<InsertDialog?>(null) }
     dialog?.let { d -> InsertDialogView(d, { p -> dialog = null; onDismiss(); onRun(d.command, p) }, { dialog = null; onDismiss() }) }
     // While a dialog is up the menu itself is closed.
-    DropdownMenu(expanded = dialog == null, onDismissRequest = onDismiss) {
+    KeytipDropdownMenu(expanded = dialog == null, onDismissRequest = onDismiss) {
         for (e in contextMenuEntries(data, state)) when (e) {
             is MenuEntry.Header -> Text(e.text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             is MenuEntry.Note -> Text(e.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             MenuEntry.Divider -> HorizontalDivider()
-            is MenuEntry.Item -> DropdownMenuItem(
-                text = { Text(e.label, fontWeight = if (e.strong) FontWeight.Bold else FontWeight.Normal) },
-                enabled = e.enabled,
-                onClick = {
+            is MenuEntry.Item -> {
+                val choose = {
                     val d = e.dialog
                     if (d != null) dialog = d else { onDismiss(); e.steps.forEach { (id, p) -> onRun(id, p) } }
-                },
-            )
+                }
+                KeytipTarget(e.label, choose, enabled = e.enabled, badge = Alignment.CenterEnd) {
+                    DropdownMenuItem(
+                        text = { Text(e.label, fontWeight = if (e.strong) FontWeight.Bold else FontWeight.Normal) },
+                        enabled = e.enabled,
+                        onClick = choose,
+                    )
+                }
+            }
         }
     }
 }

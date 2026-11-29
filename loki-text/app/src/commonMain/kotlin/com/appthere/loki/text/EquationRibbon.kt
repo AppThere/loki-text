@@ -127,18 +127,19 @@ private fun SymbolPicker(sets: List<SymbolSet>, env: RibbonEnv) {
     var selected by remember { mutableStateOf(0) }
     val set = sets.getOrNull(selected.coerceIn(0, (sets.size - 1).coerceAtLeast(0)))
     Box {
-        RibbonButton("equation.insertSymbol", env.label("equation.insertSymbol", "Symbols"), ButtonSize.Big, disabledReason = env.reason("equation.insertSymbol") ?: if (set == null) "No symbols" else null) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        RibbonButton("equation.insertSymbol", env.label("equation.insertSymbol", "Symbols"), ButtonSize.Big, disabledReason = env.reason("equation.insertSymbol") ?: if (set == null) "No symbols" else null, opensMenu = true) { open = true }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             FlowRow(Modifier.widthIn(max = 320.dp).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                sets.forEachIndexed { i, s -> FilterChip(i == selected, { selected = i }, label = { Text(s.name, style = MaterialTheme.typography.labelSmall) }) }
+                sets.forEachIndexed { i, s ->
+                    KeytipTarget(s.name, { selected = i }) { FilterChip(i == selected, { selected = i }, label = { Text(s.name, style = MaterialTheme.typography.labelSmall) }) }
+                }
             }
             FlowRow(Modifier.widthIn(max = 320.dp).fillMaxWidth().padding(8.dp)) {
                 for (c in set?.chars.orEmpty()) {
-                    Text(
-                        c,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.clickable { open = false; env.onRunWith("equation.insertSymbol", buildJsonObject { put("char", c) }) }.padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
+                    val insert = { open = false; env.onRunWith("equation.insertSymbol", buildJsonObject { put("char", c) }) }
+                    KeytipTarget(c, insert) {
+                        Text(c, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clickable(onClick = insert).padding(horizontal = 8.dp, vertical = 6.dp))
+                    }
                 }
             }
         }

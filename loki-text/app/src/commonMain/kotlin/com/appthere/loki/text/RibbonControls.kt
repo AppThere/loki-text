@@ -2,6 +2,11 @@ package com.appthere.loki.text
 
 import com.appthere.loki.kit.*
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,11 +90,13 @@ fun RibbonButton(
     shortcut: String = "",
     disabledReason: String? = null,
     checked: Boolean = false,
+    /** Whether pressing it opens a menu, which keytips then go on into. */
+    opensMenu: Boolean = false,
     onClick: () -> Unit,
 ) {
     val tip = if (shortcut.isEmpty()) label else "$label  (${displayShortcut(shortcut)})"
     val bg = if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-    val keytip = rememberKeytip(label, disabledReason == null, onClick)
+    val keytip = rememberKeytip(label, disabledReason == null, onClick, opensMenu = opensMenu)
     Box {
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -147,34 +154,41 @@ internal fun FieldFrame(width: Dp, content: @Composable () -> Unit) {
 fun DropdownField(text: String, width: Dp, options: List<String>, placeholder: String, previews: Map<String, FontFamily> = emptyMap(), onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FieldFrame(width) {
-            Row(Modifier.clickable { open = true }.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text.ifEmpty { placeholder },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (text.isEmpty()) MaterialTheme.colorScheme.outline else Color.Unspecified,
-                    fontFamily = previews[text],
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                RibbonIcon("ui.dropdown", 16.dp)
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            // A list of hundreds of families: lazy, and a fixed height so the menu doesn't grow past the window.
-            // A fixed size: a menu measures its content's intrinsic width, which a lazy list can't answer.
-            LazyColumn(Modifier.width(width.coerceAtLeast(200.dp)).height(320.dp)) {
-                items(options) { name ->
+        KeytipTarget(tr(placeholder), { open = true }, opensMenu = true) {
+            FieldFrame(width) {
+                Row(Modifier.clickable { open = true }.padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        name,
+                        text.ifEmpty { placeholder },
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (name == text) FontWeight.Bold else FontWeight.Normal,
-                        fontFamily = previews[name],
+                        color = if (text.isEmpty()) MaterialTheme.colorScheme.outline else Color.Unspecified,
+                        fontFamily = previews[text],
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().clickable { open = false; onPick(name) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
                     )
+                    RibbonIcon("ui.dropdown", 16.dp)
+                }
+            }
+        }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val list = rememberLazyListState()
+            KeytipPaging(list) { list.layoutInfo.viewportSize.height }
+            // A list of hundreds of families: lazy, and a fixed height so the menu doesn't grow past the window.
+            // A fixed size: a menu measures its content's intrinsic width, which a lazy list can't answer.
+            LazyColumn(Modifier.width(width.coerceAtLeast(200.dp)).height(320.dp), state = list) {
+                items(options) { name ->
+                    val pick = { open = false; onPick(name) }
+                    KeytipTarget(name, pick, badge = Alignment.CenterEnd) {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (name == text) FontWeight.Bold else FontWeight.Normal,
+                            fontFamily = previews[name],
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = pick).padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -192,30 +206,35 @@ fun SizeField(size: Float?, onPick: (Float) -> Unit) {
     // Starts over when the selection's size changes.
     var typed by remember(shown) { mutableStateOf(shown) }
     Box {
-        FieldFrame(60.dp) {
-            Row(Modifier.padding(start = 6.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    value = typed,
-                    onValueChange = { v -> typed = v.filter { it.isDigit() || it == '.' }.take(6) },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { parseFontSize(typed)?.let(onPick) ?: run { typed = shown } }),
-                    modifier = Modifier.weight(1f),
-                )
-                Box(Modifier.size(24.dp).clickable { open = true }, contentAlignment = Alignment.Center) { RibbonIcon("ui.dropdown", 16.dp) }
+        KeytipTarget(tr("Font Size"), { open = true }, opensMenu = true) {
+            FieldFrame(60.dp) {
+                Row(Modifier.padding(start = 6.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        value = typed,
+                        onValueChange = { v -> typed = v.filter { it.isDigit() || it == '.' }.take(6) },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { parseFontSize(typed)?.let(onPick) ?: run { typed = shown } }),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(Modifier.size(24.dp).testTag("sizes").clickable { open = true }, contentAlignment = Alignment.Center) { RibbonIcon("ui.dropdown", 16.dp) }
+                }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Column(Modifier.width(80.dp)) {
                 for (s in FONT_SIZES) {
-                    Text(
-                        s.toString(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (size == s.toFloat()) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.fillMaxWidth().clickable { open = false; onPick(s.toFloat()) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                    val pick = { open = false; onPick(s.toFloat()) }
+                    KeytipTarget(s.toString(), pick, badge = Alignment.CenterEnd) {
+                        Text(
+                            s.toString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (size == s.toFloat()) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier.fillMaxWidth().clickable(onClick = pick).padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
@@ -236,18 +255,34 @@ fun IconMenuButton(
     var open by remember { mutableStateOf(false) }
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RibbonButton(iconId, label, size, disabledReason = disabledReason) { open = true }
+            RibbonButton(iconId, label, size, disabledReason = disabledReason, opensMenu = true) { open = true }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-            choices.forEachIndexed { i, c ->
-                Text(
-                    (if (c == checked) "✓ " else "    ") + c,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().clickable { open = false; onPick(i) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
+            choices.forEachIndexed { i, c -> MenuTextRow((if (c == checked) "✓ " else "    ") + c, c) { open = false; onPick(i) } }
         }
+    }
+}
+
+/** The narrow arrow beside a split button, which opens its menu. */
+@Composable
+private fun SplitArrow(label: String, disabledReason: String?, onOpen: () -> Unit) {
+    val name = trf("{name} options", "name" to label)
+    KeytipTarget(name, onOpen, enabled = disabledReason == null, opensMenu = true) {
+        Box(
+            Modifier.height(CONTROL_HEIGHT + 4.dp).width(14.dp).clickable(enabled = disabledReason == null, role = Role.Button, onClick = onOpen).semantics { contentDescription = name },
+            contentAlignment = Alignment.Center,
+        ) {
+            RibbonIcon("ui.dropdown", 12.dp)
+        }
+    }
+}
+
+/** A line of text in a menu that does something when pressed, reached by keytip under its [name]. */
+@Composable
+internal fun MenuTextRow(text: String, name: String = text, onClick: () -> Unit) {
+    KeytipTarget(name, onClick, badge = Alignment.CenterEnd) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -285,32 +320,20 @@ fun ColorSplitButton(
                 RibbonButton(iconId, label, ButtonSize.Icon, disabledReason = disabledReason) { onApply(last.param) }
                 Box(Modifier.padding(bottom = 4.dp).width(16.dp).height(3.dp).background(last.color))
             }
-            Box(Modifier.height(CONTROL_HEIGHT + 4.dp).width(14.dp).clickable(enabled = disabledReason == null) { open = true }, contentAlignment = Alignment.Center) {
-                RibbonIcon("ui.dropdown", 12.dp)
-            }
+            SplitArrow(label, disabledReason) { open = true }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.widthIn(max = 36.dp * 4 + 16.dp).padding(horizontal = 8.dp), maxItemsInEachRow = 4) {
                 for (sw in palette) {
-                    Box(
-                        Modifier.padding(2.dp).size(32.dp).background(sw.color, RoundedCornerShape(4.dp))
-                            .clickable(onClickLabel = sw.name) { last = sw; open = false; onApply(sw.param) },
-                    )
+                    val pick = { last = sw; open = false; onApply(sw.param) }
+                    KeytipTarget(sw.name, pick) {
+                        Box(Modifier.padding(2.dp).size(32.dp).background(sw.color, RoundedCornerShape(4.dp)).clickable(onClickLabel = sw.name, onClick = pick))
+                    }
                 }
             }
-            Text(
-                noneLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().clickable { open = false; onApply(null) }.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            if (custom) {
-                Text(
-                    "More Colors…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().clickable { open = false; picking = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
+            MenuTextRow(noneLabel) { open = false; onApply(null) }
+            if (custom) MenuTextRow("More Colors…") { open = false; picking = true }
         }
     }
 }
@@ -333,20 +356,14 @@ fun SplitMenuButton(
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RibbonButton(iconId, label, ButtonSize.Icon, disabledReason = disabledReason, checked = checked, onClick = onClick)
-            Box(Modifier.height(CONTROL_HEIGHT + 4.dp).width(14.dp).clickable(enabled = disabledReason == null) { open = true }, contentAlignment = Alignment.Center) {
-                RibbonIcon("ui.dropdown", 12.dp)
-            }
+            SplitArrow(label, disabledReason) { open = true }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (c in choices) {
                 if (c.command.isEmpty()) {
                     Text(c.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 } else {
-                    Text(
-                        (if (c.checked) "✓ " else "    ") + c.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth().clickable { open = false; onPick(c) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
+                    MenuTextRow((if (c.checked) "✓ " else "    ") + c.label, c.label) { open = false; onPick(c) }
                 }
             }
         }

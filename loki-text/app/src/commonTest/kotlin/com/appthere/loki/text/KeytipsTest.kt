@@ -85,7 +85,7 @@ class KeytipsTest {
 
     @Test fun legacySequencesNeverStartWithATabLetterOrSearch() {
         val starts = LEGACY_KEYTIPS.keys.map { it.first().toString() }.toSet()
-        val tabLetters = TAB_KEYTIPS.values.map { it.first().toString() }.toSet() + SEARCH_KEYTIP
+        val tabLetters = TAB_KEYTIPS.values.map { it.first().toString() }.toSet() + SEARCH_KEYTIP + FILE_KEYTIP
         assertTrue(starts.intersect(tabLetters).isEmpty(), "shared: ${starts.intersect(tabLetters)}")
         // And none is the start of another, so a complete one runs at once.
         for (a in LEGACY_KEYTIPS.keys) for (b in LEGACY_KEYTIPS.keys) if (a != b) assertTrue(!b.startsWith(a), "$a starts $b")
@@ -106,5 +106,97 @@ class KeytipsTest {
         k.type('Q')
         assertEquals(1, searched)
         assertEquals(KeytipPhase.Off, k.phase)
+    }
+
+    @Test fun preferredLettersAreKeptAndNoOtherControlTakesThem() {
+        val codes = assignKeytips(listOf("Share", "Save", "Save As"), listOf(null, "S", "A"))
+        assertEquals("S", codes[1]); assertEquals("A", codes[2])
+        assertEquals("H", codes[0])
+    }
+
+    /** H, then M: a control on the Home tab that opens a menu. */
+    private fun menuOpened(closed: () -> Unit = {}): Pair<KeytipState, KeytipState> {
+        val k = tabsShowing()
+        var layer: KeytipState? = null
+        k.controls += KeytipControl("More", opensMenu = true) { layer = k.takeMenu(closed) }
+        k.type('H'); k.type('M')
+        return k to checkNotNull(layer)
+    }
+
+    @Test fun aMenuOpenedByKeytipShowsItsOwnLetters() {
+        val (k, menu) = menuOpened()
+        assertEquals(KeytipPhase.Off, k.phase)
+        var ran = false
+        val row = KeytipControl("Paste") { ran = true }
+        menu.controls += row
+        assertEquals("P", menu.codeOf(row))
+        menu.type('P')
+        assertTrue(ran)
+    }
+
+    @Test fun aMenuThatStaysOpenKeepsItsKeytips() {
+        val (_, menu) = menuOpened()
+        var picked = 0
+        menu.controls += KeytipControl("Dotted") { picked++ }
+        menu.controls += KeytipControl("Cut") { error("greyed out") }.also { it.enabled = false }
+        // A choice that leaves the menu open, a greyed-out row, and a letter nothing has.
+        for (ch in "DCQD") menu.type(ch)
+        assertEquals(2, picked)
+        assertEquals(KeytipPhase.Controls, menu.phase)
+        assertEquals("", menu.typed)
+    }
+
+    @Test fun leavingKeytipsInAMenuClosesTheMenusItCameFrom() {
+        val closed = ArrayList<String>()
+        val (_, outer) = menuOpened { closed += "outer" }
+        var inner: KeytipState? = null
+        outer.controls += KeytipControl("Colors", opensMenu = true) { inner = outer.takeMenu { closed += "inner" } }
+        outer.type('C')
+        checkNotNull(inner).leave()
+        assertEquals(listOf("inner", "outer"), closed)
+    }
+
+    @Test fun aLongMenuGivesEveryRowAKeytip() {
+        val codes = assignKeytips(List(130) { "∑" })
+        assertTrue(codes.none { it.isEmpty() })
+        assertEquals(codes.size, codes.toSet().size)
+        for (a in codes) for (b in codes) if (a != b) assertTrue(!b.startsWith(a), "$a starts $b")
+    }
+
+    @Test fun backingOutOfAMenuClosesItAndReturnsToWhereItWasOpened() {
+        var closed = 0
+        val (k, menu) = menuOpened { closed++ }
+        menu.back()
+        assertEquals(1, closed)
+        assertEquals(KeytipPhase.Controls, k.phase)
+    }
+
+    @Test fun pageKeysScrollAMenusLongListAndKeepItsKeytips() {
+        val (_, menu) = menuOpened()
+        val scrolled = ArrayList<Int>()
+        assertTrue(!menu.page(1), "nothing to scroll")
+        menu.onPage = { scrolled += it }
+        assertTrue(menu.page(1)); assertTrue(menu.page(-1))
+        assertEquals(listOf(1, -1), scrolled)
+        assertEquals(KeytipPhase.Controls, menu.phase)
+    }
+
+    @Test fun altShowsTheLettersOfAMenuOpenedWithThePointerAndThenClosesIt() {
+        var closed = 0
+        val menu = KeytipState.forPointerMenu { closed++ }
+        assertEquals(KeytipPhase.Off, menu.phase)
+        menu.toggle()
+        assertEquals(KeytipPhase.Controls, menu.phase)
+        menu.toggle()
+        assertEquals(1, closed)
+    }
+
+    @Test fun aMenuOpenedWithThePointerGetsNoKeytips() {
+        val k = tabsShowing()
+        assertEquals(null, k.takeMenu {})
+        // Nor does one opened after a keytip that opens none.
+        k.controls += KeytipControl("Bold") {}
+        k.type('H'); k.type('B')
+        assertEquals(null, k.takeMenu {})
     }
 }

@@ -1395,7 +1395,10 @@ private fun AppContent(
             }
         }
         // Every command by name, at every window size: the way to what the ribbon has no room for.
-        IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+        Box {
+            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+            SearchKeytipBadge()
+        }
     }
     val quickAccess: @Composable () -> Unit = { fileMenu(); quickCommands() }
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
@@ -2125,6 +2128,12 @@ private fun AppContent(
  * The bar along the bottom: where the caret is, how long the document is, zoom, and the view.
  * Narrow windows drop the parts they have no room for: the character count first, then zoom.
  */
+/** The phone status bar's zoom menu: each choice and the command it runs. */
+private val ZOOM_CHOICES = listOf(
+    "Zoom in" to "view.zoomIn", "Zoom out" to "view.zoomOut", "100%" to "view.zoom100",
+    "Page width" to "view.pageWidth", "One page" to "view.onePage",
+)
+
 @Composable
 private fun StatusBar(
     status: String,
@@ -2163,12 +2172,11 @@ private fun StatusBar(
                     Text("${(zoom * 100).roundToInt()}%", style = small)
                 }
                 MaterialTheme(colorScheme = LocalBaseColors.current) {
-                    DropdownMenu(expanded = zoomMenu, onDismissRequest = { zoomMenu = false }) {
-                        DropdownMenuItem(text = { Text("Zoom in") }, onClick = { zoomMenu = false; onView("view.zoomIn") })
-                        DropdownMenuItem(text = { Text("Zoom out") }, onClick = { zoomMenu = false; onView("view.zoomOut") })
-                        DropdownMenuItem(text = { Text("100%") }, onClick = { zoomMenu = false; onView("view.zoom100") })
-                        DropdownMenuItem(text = { Text("Page width") }, onClick = { zoomMenu = false; onView("view.pageWidth") })
-                        DropdownMenuItem(text = { Text("One page") }, onClick = { zoomMenu = false; onView("view.onePage") })
+                    KeytipDropdownMenu(expanded = zoomMenu, onDismissRequest = { zoomMenu = false }) {
+                        for ((label, command) in ZOOM_CHOICES) {
+                            val choose = { zoomMenu = false; onView(command) }
+                            KeytipTarget(label, choose, badge = Alignment.CenterEnd) { DropdownMenuItem(text = { Text(label) }, onClick = choose) }
+                        }
                     }
                 }
             }

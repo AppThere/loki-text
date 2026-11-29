@@ -200,35 +200,35 @@ private fun PictureBorderButton(env: RibbonEnv) {
     var width by remember { mutableStateOf(4) }
     var color by remember { mutableStateOf(FONT_COLORS.first()) }
     Box {
-        RibbonButton("picture.border", env.label("picture.border", "Picture Border"), ButtonSize.Big, disabledReason = env.reason("picture.border")) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        RibbonButton("picture.border", env.label("picture.border", "Picture Border"), ButtonSize.Big, disabledReason = env.reason("picture.border"), opensMenu = true) { open = true }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val head = MaterialTheme.typography.labelSmall
             val dim = MaterialTheme.colorScheme.outline
             Text("Width (pixels)", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 5) {
                 for (w in PICTURE_BORDER_WIDTHS) {
-                    FilterChip(selected = width == w, onClick = { width = w }, label = { Text("$w", style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.padding(horizontal = 2.dp))
+                    KeytipTarget("$w", { width = w }) {
+                        FilterChip(selected = width == w, onClick = { width = w }, label = { Text("$w", style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.padding(horizontal = 2.dp))
+                    }
                 }
             }
             Text("Color", style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
                 for (sw in FONT_COLORS) {
-                    Box(
-                        Modifier.padding(2.dp).size(26.dp)
-                            .background(sw.color, RoundedCornerShape(4.dp))
-                            .border(if (color.param == sw.param) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                            .clickable { color = sw },
-                    )
+                    KeytipTarget(sw.name, { color = sw }) {
+                        Box(
+                            Modifier.padding(2.dp).size(26.dp)
+                                .background(sw.color, RoundedCornerShape(4.dp))
+                                .border(if (color.param == sw.param) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                                .clickable { color = sw },
+                        )
+                    }
                 }
             }
-            Text(
-                "Apply Border",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.fillMaxWidth().clickable {
-                    open = false
-                    env.onRunWith("picture.border", buildJsonObject { put("width", width); put("color", color.param) })
-                }.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+            MenuTextRow("Apply Border") {
+                open = false
+                env.onRunWith("picture.border", buildJsonObject { put("width", width); put("color", color.param) })
+            }
             Text("Reset Picture removes a border.", style = MaterialTheme.typography.bodySmall, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
     }

@@ -3,7 +3,6 @@ package com.appthere.loki.text
 import com.appthere.loki.kit.*
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -15,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
@@ -65,19 +65,24 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
 internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> = emptyMap(), onRun: (String) -> Unit) {
     val sizeChecked = "app.uiSize.${UiSize.name}"
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
-        Icon(Lucide.Menu, contentDescription = "Menu", modifier = Modifier.size(18.dp))
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (item in FILE_MENU) {
-                if (item == null) { HorizontalDivider(); continue }
-                DropdownMenuItem(
-                    text = { Text((if (item.id == checked || item.id == sizeChecked) "✓ " else "") + tr(item.label)) },
-                    leadingIcon = { if (hasRibbonIcon(item.id)) RibbonIcon(item.id) },
-                    trailingIcon = (keys[item.id] ?: item.shortcut).takeIf { it.isNotEmpty() }?.let { keyText ->
-                        { Text(displayShortcut(keyText), style = MaterialTheme.typography.labelSmall) }
-                    },
-                    onClick = { open = false; onRun(item.id) },
-                )
+    KeytipTarget(tr("File"), { open = true }, fixed = FILE_KEYTIP, opensMenu = true) {
+        IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
+            Icon(Lucide.Menu, contentDescription = "Menu", modifier = Modifier.size(18.dp))
+            KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                for (item in FILE_MENU) {
+                    if (item == null) { HorizontalDivider(); continue }
+                    val choose = { open = false; onRun(item.id) }
+                    KeytipTarget(tr(item.label), choose, preferred = FILE_MENU_KEYTIPS[item.id], badge = Alignment.CenterEnd) {
+                        DropdownMenuItem(
+                            text = { Text((if (item.id == checked || item.id == sizeChecked) "✓ " else "") + tr(item.label)) },
+                            leadingIcon = { if (hasRibbonIcon(item.id)) RibbonIcon(item.id) },
+                            trailingIcon = (keys[item.id] ?: item.shortcut).takeIf { it.isNotEmpty() }?.let { keyText ->
+                                { Text(displayShortcut(keyText), style = MaterialTheme.typography.labelSmall) }
+                            },
+                            onClick = choose,
+                        )
+                    }
+                }
             }
         }
     }
