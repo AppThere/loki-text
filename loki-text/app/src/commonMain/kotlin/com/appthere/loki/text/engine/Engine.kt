@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
 /** A rendered page: straight-alpha RGBA8, `width * height * 4` bytes. */
@@ -25,8 +26,16 @@ expect class NativeEngine() : AutoCloseable {
     /** Raw `loki_render_page`; null when the page does not exist. */
 
     fun renderPage(page: Int, scale: Float): PageBitmap?
+    /** Raw `loki_render_slice`: rows `top until top + rows` of that page, clipped to its end; null when there are none. */
+    fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap?
     override fun close()
 }
+
+/**
+ * A page's size in points, the colour its paper is drawn, as `RRGGBB`, and whether the app's screen paper tint goes
+ * over it.
+ */
+class PageSize(val width: Float, val height: Float, val paper: String? = null, val takesScreenTint: Boolean = true)
 
 /** A box in points from a page's top-left. */
 class PageRect(val page: Int, val x: Float, val y: Float, val w: Float, val h: Float)
@@ -131,4 +140,19 @@ class Engine(private val native: NativeEngine = NativeEngine()) : EngineClient(N
     }
 
     fun renderPage(page: Int, scale: Float): PageBitmap? = native.renderPage(page, scale)
+
+    /** Every page's size, without drawing any (`loki.pages`). A reflowing view is one page as long as the document. */
+    fun pageSizes(): List<PageSize> = (call("loki.pages") as? JsonArray).orEmpty().mapNotNull { page ->
+        val o = page as? JsonObject ?: return@mapNotNull null
+        fun side(k: String) = o[k]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() && it >= 0f }
+        PageSize(
+            side("w") ?: return@mapNotNull null, side("h") ?: return@mapNotNull null, o["paper"]?.jsonPrimitive?.contentOrNull,
+            o["screenTint"]?.jsonPrimitive?.booleanOrNull ?: true,
+        )
+    }
+
+    /** A number for the layout as it is now (`loki.layoutId`): the same one means strips drawn now join those drawn before. */
+    fun layoutId(): Long = call("loki.layoutId").jsonPrimitive.long
+
+    fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? = native.renderStrip(page, scale, top, rows)
 }

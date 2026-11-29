@@ -289,8 +289,31 @@ pub fn render_region(doc: &Document, page: &Page, w: u32, h: u32, view: Affine, 
     render_region_capped(doc, page, w, h, view, opts, wordcraft_geom::MAX_RASTER_PIXELS)
 }
 
+/// What [`render_region`] draws over a page's paper: [`page_layers`] for `opts.display`.
+pub type PageLayers = [(f32, Vec<Draw>); 2];
+
+/// [`render_region`] with the page's layers already built: drawing one page region by region builds them once. They
+/// must be those of this `doc`, `page` and `opts.display`.
+pub fn render_region_layers(doc: &Document, page: &Page, layers: &PageLayers, w: u32, h: u32, view: Affine, opts: &RenderOptions) -> Rendered {
+    render_layers_capped(doc, page, layers, (w, h), view, opts, wordcraft_geom::MAX_RASTER_PIXELS)
+}
+
 /// [`render_region`] with an explicit pixel cap (a small one in tests).
 fn render_region_capped(doc: &Document, page: &Page, w: u32, h: u32, view: Affine, opts: &RenderOptions, max_pixels: u64) -> Rendered {
+    render_layers_capped(doc, page, &page_layers(doc, page, &opts.display), (w, h), view, opts, max_pixels)
+}
+
+/// [`render_region_capped`] with the page's layers built, into `size` pixels.
+fn render_layers_capped(
+    doc: &Document,
+    page: &Page,
+    layers: &PageLayers,
+    size: (u32, u32),
+    view: Affine,
+    opts: &RenderOptions,
+    max_pixels: u64,
+) -> Rendered {
+    let (w, h) = size;
     let (w, h) = (w.clamp(1, MAX_SIDE), h.clamp(1, MAX_SIDE));
     let (cw, ch) = wordcraft_geom::fit_pixels(w, h, max_pixels);
     // Over the cap the whole picture is drawn smaller, not cropped.
@@ -308,12 +331,12 @@ fn render_region_capped(doc: &Document, page: &Page, w: u32, h: u32, view: Affin
         draw_watermark(&mut ctx, view, page, wm, opts);
     }
     // A dimmed layer is drawn whole, then faded once, so its overlaps don't darken.
-    for (alpha, items) in page_layers(doc, page, &opts.display) {
-        let faded = alpha < 1.0 && !items.is_empty();
+    for (alpha, items) in layers {
+        let faded = *alpha < 1.0 && !items.is_empty();
         if faded {
-            ctx.push_opacity_layer(alpha);
+            ctx.push_opacity_layer(*alpha);
         }
-        for it in &items {
+        for it in items {
             draw(&mut ctx, doc, it, view, &visible, opts);
         }
         if faded {
@@ -782,10 +805,14 @@ fn draw_glyphs(ctx: &mut RenderContext, fr: &Frame, it: &Draw) {
     // The outline strokes in device pixels, for the hinted outlines.
     let stroke_px = outline_stroke * k * px_per_pt;
     let mut hinted_stroke = false;
+    // How far a letter may reach from its pen position, so large ones aren't skipped where only part of them shows:
+    // across to the right and down by its size (descenders), up by twice that (tall ascenders and accents).
+    let reach = f64::from(*size).max(0.0);
+    let (across, below, above) = ((reach * sx).max(100.0), reach, (reach * 2.0).max(200.0));
     for (gid, x, y) in glyphs {
         let (gx, gy) = (*x as f64, *y as f64);
         // Written so a NaN position is skipped too.
-        let near = gx >= visible.x0 - 100.0 && gx <= visible.x1 && gy >= visible.y0 && gy <= visible.y1 + 200.0;
+        let near = gx >= visible.x0 - across && gx <= visible.x1 && gy >= visible.y0 - below && gy <= visible.y1 + above;
         if !near {
             continue;
         }

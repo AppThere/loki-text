@@ -134,12 +134,11 @@ fun parseViewState(e: JsonElement?): ViewState {
     )
 }
 
-/** The tint a paper colour (`view.paperColor`, `view.readPageColor`) lays over the page, as `RRGGBB`; null for none. */
+/** The tint a screen paper colour (`view.paperColor`) lays over the page, as `RRGGBB`; null for none. */
 fun paperTint(name: String?): String? = when (name) {
     "green" -> "CCE8CF"
     "cream" -> "FBF0D9"
     "gray" -> "E0E0E0"
-    "sepia" -> "F4ECD8"
     else -> null
 }
 

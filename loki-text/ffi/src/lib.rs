@@ -15,8 +15,10 @@
 use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
+use std::sync::{Arc, Weak};
 
 use serde_json::{Value, json};
+use wordcraft_layout::DocLayout;
 use wordcraft_mcp::{Backend, Headless};
 
 mod dialogs;
@@ -29,6 +31,21 @@ pub struct LokiSession {
     /// Where the undo history stood when a drag's preview began (`loki.preview`): the next preview and
     /// `loki.endPreview` take back every step since, and nothing before it.
     preview: Option<u64>,
+    /// The layout `loki.layoutId` last saw, and the number it gave it. Held weakly: its address isn't reused while this
+    /// remembers it, and the layout itself can be let go.
+    layout_seen: (Weak<DocLayout>, u64),
+    /// What the last strip drew over its page's paper, for the next one (see [`SliceLayers`]).
+    slice_layers: Option<SliceLayers>,
+}
+
+/// A page's layers, kept from strip to strip: building them takes the whole page, which in a reflowing view is the
+/// whole document. They belong to one layout, page and set of display options (dimming changes without a new layout).
+struct SliceLayers {
+    /// Held weakly, like `layout_seen`: its address isn't reused while this remembers it.
+    layout: Weak<DocLayout>,
+    page: u32,
+    display: String,
+    layers: wordcraft_render::PageLayers,
 }
 
 /// Takes back the preview in the document, if there is one: the steps recorded since it began, and no others.
@@ -65,7 +82,10 @@ unsafe fn str_arg<'a>(p: *const c_char) -> Option<&'a str> {
 /// Create a session holding a blank document. Free with [`loki_session_free`]. Null on failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn loki_session_new() -> *mut LokiSession {
-    catch_unwind(|| Box::into_raw(Box::new(LokiSession { inner: Headless::default(), preview: None }))).unwrap_or(ptr::null_mut())
+    catch_unwind(|| {
+        Box::into_raw(Box::new(LokiSession { inner: Headless::default(), preview: None, layout_seen: (Weak::new(), 0), slice_layers: None }))
+    })
+    .unwrap_or(ptr::null_mut())
 }
 
 /// Free a session. Null is ignored. The pointer must not be used afterwards.
@@ -112,6 +132,38 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading the selection"),
+        };
+    }
+    if method == "loki.layoutId" {
+        // Strips of one picture of the pages are drawn at different times: the app draws more only while this holds.
+        let (sess, seen) = (&mut session.inner.session, &mut session.layout_seen);
+        return match catch_unwind(AssertUnwindSafe(|| {
+            let now = sess.layout();
+            if !ptr::eq(seen.0.as_ptr(), Arc::as_ptr(&now)) {
+                *seen = (Arc::downgrade(&now), seen.1.wrapping_add(1));
+            }
+            seen.1
+        })) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) laying out the pages"),
+        };
+    }
+    if method == "loki.pages" {
+        // Each page's size in points, so the app can make room for all of them and draw only the ones in view; the
+        // colour its paper is drawn, for the places of pages not drawn yet; and whether the app's screen paper tint goes
+        // over it: not over Read Mode's own sepia or inverse, nor dark pages.
+        let sess = &mut session.inner.session;
+        return match catch_unwind(AssertUnwindSafe(|| {
+            let layout = sess.layout();
+            let opts = render_options(sess);
+            let c = opts.paper_of(&sess.doc);
+            let v = &sess.view;
+            let tint = !opts.dark && !(v.read_mode && v.read_page_color != wordcraft_engine::cmd::view::ReadPageColor::None);
+            let paper = format!("{:02X}{:02X}{:02X}", c.0, c.1, c.2);
+            layout.pages.iter().map(|p| json!({"w": p.w, "h": p.h, "paper": paper, "screenTint": tint})).collect::<Vec<_>>()
+        })) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) laying out the pages"),
         };
     }
     if method == "loki.hit" || method == "loki.tableSpot" {
@@ -382,10 +434,72 @@ pub unsafe extern "C" fn loki_render_page(s: *mut LokiSession, page: u32, scale:
     Box::into_raw(px.into_boxed_slice()).cast::<u8>()
 }
 
-/// Free a buffer from [`loki_render_page`]; `len` is `width * height * 4`. Null is ignored.
+/// Render rows `top..top + rows` of page `page` at `scale` pixels per point, as [`loki_render_page`] draws it. The
+/// strip ends where the page does, so `*height` can be less than `rows`. A page of any height can be drawn this way:
+/// Web Layout is one page as tall as the document. Null when the strip would be empty, and on any failure.
 ///
 /// # Safety
-/// `p`/`len` are exactly what [`loki_render_page`] returned, and not yet freed.
+/// As for [`loki_render_page`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn loki_render_slice(
+    s: *mut LokiSession,
+    page: u32,
+    scale: f32,
+    top: u32,
+    rows: u32,
+    width: *mut u32,
+    height: *mut u32,
+    pages: *mut u32,
+) -> *mut u8 {
+    // SAFETY: caller's contract.
+    let Some(session) = (unsafe { s.as_mut() }) else { return ptr::null_mut() };
+    let scale = if scale.is_finite() { scale.clamp(0.1, 6.0) } else { 1.0 };
+    let out = catch_unwind(AssertUnwindSafe(|| {
+        let (sess, cache) = (&mut session.inner.session, &mut session.slice_layers);
+        let l = sess.layout();
+        let pg = l.pages.get(usize::try_from(page).ok()?)?;
+        // The page's size in pixels, rounded as `loki_render_page` does, with no limit on its height.
+        let w = ((pg.w * scale).ceil() as u32).clamp(1, wordcraft_render::MAX_SIDE);
+        let full = (pg.h * scale).ceil() as u32;
+        let h = rows.min(full.saturating_sub(top)).min(wordcraft_render::MAX_SIDE);
+        if h == 0 || u64::from(w) * u64::from(h) > MAX_PIXELS {
+            return None;
+        }
+        let view = kurbo::Affine::translate((0.0, -f64::from(top))) * kurbo::Affine::scale(f64::from(scale));
+        let opts = render_options(sess);
+        let display = format!("{:?}", opts.display);
+        if cache.as_ref().is_some_and(|c| !ptr::eq(c.layout.as_ptr(), Arc::as_ptr(&l)) || c.page != page || c.display != display) {
+            *cache = None;
+        }
+        let kept = cache.get_or_insert_with(|| SliceLayers {
+            layout: Arc::downgrade(&l),
+            page,
+            display,
+            layers: wordcraft_layout::display::page_layers(&sess.doc, pg, &opts.display),
+        });
+        let img = wordcraft_render::render_region_layers(&sess.doc, pg, &kept.layers, w, h, view, &opts);
+        Some((img.to_straight(), img.width, img.height, u32::try_from(l.pages.len()).unwrap_or(u32::MAX)))
+    }));
+    let Ok(Some((px, w, h, n))) = out else { return ptr::null_mut() };
+    // SAFETY: each out-pointer is null or writable (caller's contract).
+    unsafe {
+        if let Some(r) = width.as_mut() {
+            *r = w;
+        }
+        if let Some(r) = height.as_mut() {
+            *r = h;
+        }
+        if let Some(r) = pages.as_mut() {
+            *r = n;
+        }
+    }
+    Box::into_raw(px.into_boxed_slice()).cast::<u8>()
+}
+
+/// Free a buffer from [`loki_render_page`] or [`loki_render_slice`]; `len` is `width * height * 4`. Null is ignored.
+///
+/// # Safety
+/// `p`/`len` are exactly what one of those returned, and not yet freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn loki_buffer_free(p: *mut u8, len: usize) {
     if !p.is_null() {

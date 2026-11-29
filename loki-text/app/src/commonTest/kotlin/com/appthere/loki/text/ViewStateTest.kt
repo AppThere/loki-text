@@ -86,7 +86,8 @@ class ViewStateTest {
     @Test
     fun paperColoursAreTints() {
         assertNotNull(paperTint("cream"))
-        assertNotNull(paperTint("sepia"))
+        // Sepia is Read Mode's, which the engine draws itself: the app has no tint of that name.
+        assertNull(paperTint("sepia"))
         assertNull(paperTint("document"))
         assertNull(paperTint(null))
     }

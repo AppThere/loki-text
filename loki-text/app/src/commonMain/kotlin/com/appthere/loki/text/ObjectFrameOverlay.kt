@@ -176,7 +176,7 @@ data class GuideLines(val x: Float?, val y: Float?)
 private val GUIDE_COLOR = Color(0xFFD6336C)
 private val CROP_COLOR = Color(0xFF111111)
 
-private val FRAME_COLOR = Color(0xFF1E6FE0)
+private val FRAME_COLOR = Color(0xFF5863E0)
 
 /**
  * A handle's drag, measured from where the pointer went down (so the touch slop counts: the edge lands where the finger
@@ -241,7 +241,7 @@ fun BoxScope.ObjectFrameOverlay(
     val gap = ROTATE_GAP_DP * density.density / pxPerPt
 
     // The outline, drawn over the page without taking touches.
-    Canvas(Modifier.matchParentSize()) {
+    Canvas(OVER_PAGE) {
         val k = pxPerPt
         rotate(shown.rotation, pivot = Offset(shown.cx * k, shown.cy * k)) {
             drawRect(FRAME_COLOR, Offset(shown.x * k, shown.y * k), Size(shown.w * k, shown.h * k), style = Stroke(2f))
@@ -250,8 +250,11 @@ fun BoxScope.ObjectFrameOverlay(
         for (h in FrameHandle.values()) drawCircle(FRAME_COLOR, knob, handlePoint(shown, h) * k)
         drawCircle(FRAME_COLOR, knob * 1.3f, rotateHandlePoint(shown, gap) * k)
         snapped?.let { s ->
-            s.x?.let { x -> drawLine(GUIDE_COLOR, Offset(x * k, 0f), Offset(x * k, size.height), 1.5f) }
-            s.y?.let { y -> drawLine(GUIDE_COLOR, Offset(0f, y * k), Offset(size.width, y * k), 1.5f) }
+            // The guides run the page's length and width: their last lines are its far edges.
+            val right = latestGuides?.xs?.lastOrNull() ?: (shown.x + shown.w)
+            val bottom = latestGuides?.ys?.lastOrNull() ?: (shown.y + shown.h)
+            s.x?.let { x -> drawLine(GUIDE_COLOR, Offset(x * k, 0f), Offset(x * k, bottom * k), 1.5f) }
+            s.y?.let { y -> drawLine(GUIDE_COLOR, Offset(0f, y * k), Offset(right * k, y * k), 1.5f) }
         }
     }
 
@@ -345,6 +348,12 @@ fun BoxScope.ObjectFrameOverlay(
     }
 }
 
+/**
+ * For a canvas that draws over the page from its top-left corner: it takes no room itself, and what it draws isn't clipped.
+ * Not `matchParentSize`, which puts the page's height in `Constraints`, and a reflowing view's page can be too tall for that.
+ */
+private val OVER_PAGE = Modifier.size(0.dp)
+
 /** How near (dp) a press must be to a connector's end to grab it. */
 private val END_TOUCH = 40.dp
 
@@ -362,7 +371,7 @@ private fun BoxScope.ConnectorEnds(page: Int, ends: List<Pair<Float, Float>>, px
     // The end being dragged (0 start, 1 end) and where it is now, in page points.
     var dragging by remember(ends) { mutableStateOf<Pair<Int, Offset>?>(null) }
     fun place(i: Int): Offset = dragging?.takeIf { it.first == i }?.second ?: ends[i].let { Offset(it.first, it.second) }
-    Canvas(Modifier.matchParentSize()) {
+    Canvas(OVER_PAGE) {
         drawLine(FRAME_COLOR, place(0) * pxPerPt, place(1) * pxPerPt, strokeWidth = 2f)
         for (i in 0..1) drawCircle(FRAME_COLOR, knob * 1.3f, place(i) * pxPerPt)
     }
@@ -406,7 +415,7 @@ private fun BoxScope.CropHandles(frame: ObjectFrame, crop: List<Float>, pxPerPt:
     var preview by remember(frame) { mutableStateOf<FrameRect?>(null) }
     val real = frame.rect()
     val shown = preview ?: real
-    Canvas(Modifier.matchParentSize()) {
+    Canvas(OVER_PAGE) {
         val k = pxPerPt
         val arm = 10.dp.toPx()
         val w = 4.dp.toPx()

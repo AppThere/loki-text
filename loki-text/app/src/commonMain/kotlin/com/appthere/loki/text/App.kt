@@ -65,9 +65,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -110,13 +113,13 @@ import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
 import com.appthere.loki.kit.*
 import com.appthere.loki.text.engine.EngineException
+import com.appthere.loki.text.engine.PageSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -135,19 +138,40 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlin.math.ceil
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
 
 /** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
 expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 
 /** The desk the pages sit on. */
-private val DESK_COLOR = Color(0xFFCCD6E3)
-private val DESK_COLOR_DARK = Color(0xFF10151B)
+private val DESK_COLOR = Color(0xFFD1D4E3)
+private val DESK_COLOR_DARK = Color(0xFF12141B)
 
 /** Focus puts the document on black, so nothing but the page draws the eye. */
 private val FOCUS_DESK = Color(0xFF000000)
 
-/** The colour of the paper as shown: black for dark pages, the paper tint when one is set, else white. */
-private fun pagePaper(darkPages: Boolean, paper: String?): Color = if (darkPages) Color.Black else paperTint(paper)?.let { formColor(it) } ?: Color.White
+/**
+ * The colour a page's paper comes out on screen: the engine's [paper] (which follows the page colour, Read Mode and
+ * Dark Mode) under the app's [tint], laid on as it is over the strips. For what stands in for pages not drawn.
+ */
+private fun pagePaper(paper: String?, tint: Color?): Color {
+    val drawn = paper?.let { formColor(it) } ?: Color.White
+    return if (tint == null) drawn else Color(drawn.red * tint.red, drawn.green * tint.green, drawn.blue * tint.blue)
+}
+
+/** The app's own tint over [page] for the screen paper colour [name]; null for none. The engine says where it goes. */
+private fun pageTint(page: PageSize?, name: String?): Color? =
+    if (page?.takesScreenTint == false) null else paperTint(name)?.let { formColor(it) }
+
+/** Paper darker than this (relative luminance) takes a light caret and grid. */
+private const val DARK_PAPER_LUMINANCE = 0.18f
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -164,10 +188,12 @@ private const val MAX_WEB_WIDTH_PT = 640f
 
 /** Everything one render publishes together. */
 private class Snapshot(
-    val selection: SelectionGeometry, val pages: List<ImageBitmap>, val view: ViewState, val zoom: Float, val counts: Counts?, val commands: CommandState,
+    val selection: SelectionGeometry, val pages: DrawnPages, val view: ViewState, val zoom: Float, val counts: Counts?, val commands: CommandState,
     val dirty: Boolean = false, val format: FormatState = FormatState.EMPTY, val path: String? = null,
     /** The first page's size in points, for the zoom that fits it to the window. */
     val pagePt: Size? = null,
+    /** The engine couldn't lay the pages out, so there are none to show. */
+    val layoutFailed: Boolean = false,
     val ruler: RulerInfo? = null,
     /** The section's page, for the guides an object snaps to while it moves. */
     val section: RulerInfo? = null,
@@ -200,13 +226,17 @@ private const val MAX_ZOOM = 2f
 /** The zoom percentages the page area draws on a screen of [density]: what the Zoom dialog takes. */
 private fun zoomRange(density: Float): IntRange = (MIN_ZOOM * 100).roundToInt()..(maxZoomFor(density) * 100).toInt()
 
-private const val MAX_PAGES = 50
+/** Said in the status bar when the pages, or part of one, are blank because they couldn't be drawn. */
+private const val PAGES_NOT_SHOWN = "The pages could not be shown"
+
+/** The space between two pages in the page area. */
+private val PAGE_GAP = 16.dp
+
+/** Pixels per point of the print preview's picture, which is small on screen. */
+private const val PREVIEW_SCALE = 0.75f
 
 /** Pixels per point the pages are rendered at; the displayed factor can be smaller. */
 private const val PAGE_SCALE = 1.5f
-
-/** The most memory the rendered page bitmaps may use together (RGBA, 4 bytes a pixel). */
-private const val PAGE_BYTES_BUDGET = 160L * 1024 * 1024
 
 /**
  * Pixels per point to render at. A point is [PAGE_SCALE] *density-independent* pixels at 100%
@@ -234,17 +264,8 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
 
-/**
- * How many pages to render: at most [MAX_PAGES] (fewer when zoomed in, as a bitmap grows with the
- * square of the zoom), and no more than fit in [PAGE_BYTES_BUDGET] given the first page's size.
- * Always at least one, so the document is never blank.
- */
-internal fun pageRenderCap(zoom: Float, firstWidth: Int, firstHeight: Int): Int {
-    val byZoom = (MAX_PAGES / (zoom * zoom)).toInt().coerceAtLeast(5)
-    val bytes = firstWidth.toLong().coerceAtLeast(1) * firstHeight.toLong().coerceAtLeast(1) * 4
-    val byMemory = (PAGE_BYTES_BUDGET / bytes).toInt().coerceAtLeast(1)
-    return minOf(byZoom, byMemory)
-}
+/** What a screen reader is told about page [i] (from 0), drawn or not. */
+private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = "Page ${i + 1}"; role = Role.Image }
 
 /** Moves the caret to a pixel position on a rendered page; the engine takes points. */
 private fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boolean) {
@@ -295,17 +316,9 @@ private fun DrawScope.drawGridlines(pxPerPt: Float, ink: Color) {
     while (y < size.height) { drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f); y += step }
 }
 
-/** Dark pages: lightness inverted and the hue turned back, so white paper is black and colours keep their hue. */
-private val DARK_PAGE_FILTER = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-    0.574f, -1.43f, -0.144f, 0f, 255f,
-    -0.426f, -0.43f, -0.144f, 0f, 255f,
-    -0.426f, -1.43f, 0.856f, 0f, 255f,
-    0f, 0f, 0f, 1f, 0f,
-)))
-
 private fun DrawScope.drawSelection(sel: SelectionGeometry, page: Int, scale: Float, caretColor: Color = Color.Black) {
     for (r in sel.rects) if (r.page == page) {
-        drawRect(Color(0x553390FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
+        drawRect(Color(0x557282FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
     }
     sel.caret?.takeIf { it.page == page }?.let { c ->
         drawRect(caretColor, Offset(c.x * scale, c.y * scale), Size(maxOf(c.w * scale, 1.5f), c.h * scale))
@@ -413,7 +426,12 @@ private fun AppContent(
     }
 
     var revision by remember { mutableStateOf(0) }
-    var pages by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var pages by remember { mutableStateOf(DrawnPages.NONE) }
+    // What each page area shows (true: the main one; false: the second pane of a split), so those strips are drawn.
+    val paneWindows = remember { mutableStateMapOf<Boolean, PaneWindow>() }
+    val layoutCount = remember { intArrayOf(0) }
+    // The space between two pages, in the page areas' pixels.
+    val pageGapPx = with(pageDensity) { PAGE_GAP.roundToPx() }
     var selection by remember { mutableStateOf(SelectionGeometry(null, emptyList())) }
     // Which commands can't run now and which toggles are on; refreshed with every render.
     var commandState by remember { mutableStateOf(CommandState.EMPTY) }
@@ -525,6 +543,8 @@ private fun AppContent(
     var linkMode by remember { mutableStateOf(false) }
     // The context menu (right-click, or long-press on a selection or a misspelled word), over a page.
     var ctxMenu by remember { mutableStateOf<ContextMenuData?>(null) }
+    // The page a mouse or pen is held down on: it stays whole, so the drag goes on if it is scrolled far away.
+    var pressedPage by remember { mutableStateOf(-1) }
     // The floating toolbar hides while a handle or the mouse is moving the selection.
     var handleDragging by remember { mutableStateOf(false) }
     var mouseSelecting by remember { mutableStateOf(false) }
@@ -735,7 +755,6 @@ private fun AppContent(
             val r = execute(command, p)
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
-            if (command == "view.readPageColor") paperColor = p["value"]?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
                 val text = (r as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull
                 if (!text.isNullOrEmpty()) {
@@ -762,7 +781,6 @@ private fun AppContent(
         perform {
             result = execute(c.id, params)
             if (c.id == "view.paperColor") paperColor = (result as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
-            if (c.id == "view.readPageColor") paperColor = params["value"]?.jsonPrimitive?.contentOrNull
         }
         if (status.isNotEmpty()) return status.also { status = "" }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
@@ -960,6 +978,8 @@ private fun AppContent(
         // Geometry and pixels come from the same engine state and are published together, so the
         // caret is never drawn over a page image from before the edit.
         val shownZoom = zoom
+        val panes = paneWindows.values.toList()
+        val generation = ++layoutCount[0]
         val snap = engineLock.withLock {
             withContext(Dispatchers.Default) {
                 val sel = runCatching { engine.selection() }.getOrDefault(SelectionGeometry(null, emptyList()))
@@ -976,14 +996,13 @@ private fun AppContent(
                 val path = info?.get("path")?.jsonPrimitive?.contentOrNull
                 val section = if (!view.flat) runCatching { parseRulerInfo(engine.execute("layout.section")) }.getOrNull() else null
                 val ruler = section.takeIf { view.ruler }
-                val first = engine.renderPage(0, renderScale) ?: return@withContext Snapshot(sel, emptyList(), view, z, counts, cmdState, dirty, fmt)
-                // Cap the page count so a huge document can't exhaust memory with bitmaps.
-                // Bitmap size grows with the square of the zoom, so the page cap shrinks accordingly.
-                val cap = pageRenderCap(z, first.width, first.height)
-                val rest = (1 until minOf(first.pages, cap)).mapNotNull { engine.renderPage(it, renderScale) }
+                // Every page's size, and pixels only for what the page areas show: a document of any length fits in memory.
+                val attempt = runCatching { engine.drawPages(renderScale, panes, pageGapPx, generation) }
+                val drawn = attempt.getOrElse { warnOnce("loki.pages", it, DrawnPages.NONE) }
                 Snapshot(
-                    sel, (listOf(first) + rest).map { rgbaToImageBitmap(it.width, it.height, it.rgba) }, view, z, counts, cmdState, dirty, fmt, path,
-                    pagePt = Size(first.width / renderScale, first.height / renderScale), ruler = ruler, section = section,
+                    sel, drawn, view, z, counts, cmdState, dirty, fmt, path,
+                    pagePt = drawn.firstPt?.let { Size(it.width, it.height) }, ruler = ruler, section = section,
+                    layoutFailed = attempt.isFailure,
                 )
             }
         }
@@ -1001,6 +1020,21 @@ private fun AppContent(
         docPath = snap.path
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
+        if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
+        else if (status == tr(PAGES_NOT_SHOWN)) status = ""
+    }
+    // Scrolling brings other strips into view: they are drawn as it does, and those left far behind are let go.
+    // The gap in pixels changes when the window moves to a screen of another density.
+    val currentGapPx by rememberUpdatedState(pageGapPx)
+    LaunchedEffect(Unit) {
+        drawStripsInView(
+            engine, engineLock, pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx },
+            outdated = { revision++ },
+            drawFailed = { e ->
+                if (e != null) warnOnce("loki_render_slice", e, Unit)
+                status = tr(PAGES_NOT_SHOWN)
+            },
+        )
     }
 
     var showAbout by remember { mutableStateOf(false) }
@@ -1329,7 +1363,12 @@ private fun AppContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
     if (printDialog) PrintDialog(
-        pages = pages, totalPages = counts?.pages ?: pages.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
+        preview = { page ->
+            engineLock.withLock {
+                withContext(Dispatchers.Default) { runCatching { engine.renderPage(page, PREVIEW_SCALE)?.let { rgbaToImageBitmap(it.width, it.height, it.rgba) } }.getOrNull() }
+            }
+        },
+        totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
         onPrint = { o -> printDialog = false; scope.launch { printWith(o) } },
         onDismiss = { printDialog = false },
     )
@@ -1619,7 +1658,7 @@ private fun AppContent(
         val pageArea: @Composable (Modifier, Boolean) -> Unit = { areaModifier, primary -> CompositionLocalProvider(LocalDensity provides pageDensity) {
         val areaFocus = if (primary) pageFocus else remember { FocusRequester() }
         BoxWithConstraints(
-            areaModifier.background(if (flat) pagePaper(viewState.darkPages, paperColor) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
+            areaModifier.background(if (flat) pagePaper(pages.firstPt?.paper, pageTint(pages.firstPt, paperColor)) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
                 .onGloballyPositioned { if (primary) viewportOrigin = it.positionInRoot() }
                 // Two fingers zoom; one finger is left alone so it scrolls and taps. Seen before the
                 // pages are (Initial pass) and consumed only while pinching.
@@ -1674,6 +1713,20 @@ private fun AppContent(
         // The ruler covers the top of the page area: the caret is kept below it.
         val rulerPx = if (rulerShown) with(density) { RULER_HEIGHT.toPx() } else 0f
         val vScroll = rememberScrollState()
+        val topPadding = if (rulerShown) 16.dp + RULER_HEIGHT else 16.dp
+        val topPaddingPx = with(density) { topPadding.roundToPx() }
+        LaunchedEffect(constraints.maxHeight, topPaddingPx) {
+            // While a pinch shrinks the pages, more of them show than the area's height.
+            snapshotFlow { PaneWindow(vScroll.value - topPaddingPx, ceil(constraints.maxHeight / pinch.coerceIn(0.1f, 1f)).toInt()) }
+                .collect { paneWindows[primary] = it }
+        }
+        DisposableEffect(Unit) { onDispose { paneWindows.remove(primary) } }
+        // The pages this area builds in full: those near what it shows. Read through derivedStateOf, so scrolling only
+        // rebuilds the area when the range changes.
+        val pageStack = remember(pages.sizes, pageGapPx) { PageStrips(pages.sizes, 0, pageGapPx) }
+        val nearPages by remember(pageStack, constraints.maxHeight) {
+            derivedStateOf { pageStack.pagesNear(paneWindows[primary] ?: PaneWindow(0, constraints.maxHeight)) }
+        }
         // Synchronous Scrolling: the main pane tells the window beside it where it is, and follows it.
         if (primary) {
             LaunchedEffect(vScroll.value, vScroll.maxValue, syncScroll) { if (syncScroll) windowHost?.scrolled(scrollFraction(vScroll.value, vScroll.maxValue)) }
@@ -1721,197 +1774,219 @@ private fun AppContent(
                     runKey(k)
                     true
                 }
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (rulerShown) 16.dp + RULER_HEIGHT else 16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
             ImeInput(Modifier.focusRequester(areaFocus)) { k -> scope.launch { runCommand(k.command, k.params) } }
             val penInk = MaterialTheme.colorScheme.primary
-            val pageFilter = if (viewState.darkPages) DARK_PAGE_FILTER else paperTint(paperColor)?.let { hex -> formColor(hex) }?.let { ColorFilter.tint(it, BlendMode.Multiply) }
-            val caretColor = if (viewState.darkPages) Color.White else Color.Black
-            val gridInk = if (viewState.darkPages) Color.White.copy(alpha = 0.13f) else Color(0xFF5B7FA6).copy(alpha = 0.28f)
-            pages.forEachIndexed { i, bitmap ->
-                // Image scales the bitmap down to fit the window width, so the points-to-pixels
-                // factor is measured from the displayed size rather than assumed to be PAGE_SCALE.
-                // Kept per page index, not per bitmap, so a new image doesn't reset it for a frame.
-                var shown by remember(i) { mutableStateOf(IntSize.Zero) }
-                val pxPerPt = if (shown.width > 0) shown.width * scale / bitmap.width else scale
-                Box(Modifier.padding(bottom = 16.dp).onGloballyPositioned { pageGeo[i] = it.positionInParent().y to pxPerPt; if (primary) pageOrigin[i] = it.positionInRoot() }) {
-                Image(
-                    bitmap,
-                    contentDescription = "Page ${i + 1}",
-                    colorFilter = pageFilter,
-                    // Full size: a window narrower than the page scrolls sideways instead of shrinking it.
-                    modifier = Modifier
-                        .size(with(density) { bitmap.width.toDp() }, with(density) { bitmap.height.toDp() })
-                        .then(if (flat) Modifier else Modifier.shadow(4.dp, RectangleShape, clip = false))
-                        .onSizeChanged { shown = it }
-                        .drawWithContent {
-                            drawContent()
-                            if (viewState.gridlines && !flat) drawGridlines(pxPerPt, gridInk)
-                            drawSelection(selection, i, pxPerPt, caretColor)
-                            mouseGuide?.takeIf { it.page == i }?.let { drawMouseGuide(it, caretColor) }
-                            penStroke?.takeIf { it.page == i }?.let { drawPenStroke(it, pxPerPt, penInk) }
-                            if (inkTool != null && inkPage == i) drawInkPreview(inkTool, inkPoints, pxPerPt, penInk)
+            // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
+            val tint = pageTint(pages.firstPt, paperColor)
+            val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
+            val paper = pagePaper(pages.firstPt?.paper, tint)
+            val darkPaper = paper.luminance() < DARK_PAPER_LUMINANCE
+            val caretColor = if (darkPaper) Color.White else Color.Black
+            val gridInk = if (darkPaper) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
+            val stripsByPage = pages.strips.entries.groupBy { it.key.page }
+            // Pages kept whole wherever they are: the first (the ruler lines up with it), and those something is going on in.
+            val keptPages = setOfNotNull(
+                0, pressedPage, selection.rects.firstOrNull()?.page, selection.rects.lastOrNull()?.page, selection.obj?.page,
+                ctxMenu?.page, penStroke?.page, inkPage,
+            )
+            pages.sizes.forEachIndexed { i, size ->
+                key(i) {
+                    if (i !in nearPages && i !in keptPages) {
+                        // Away from the screen a page only keeps its place, so a long document costs little more than a short one.
+                        Box(Modifier.padding(bottom = PAGE_GAP).onPlaced { pageGeo[i] = it.positionInParent().y to scale }) {
+                            PagePlace(size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter, Modifier.pageImage(i).background(paper))
                         }
-                        .then(if (inkTool == null || tableTool != null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
-                            // A Draw tab tool: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put.
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                down.consume()
-                                inkPage = i
-                                inkPoints.clear()
-                                inkPoints.add(down.position)
-                                drag(down.id) { change ->
-                                    change.consume()
-                                    if (inkPoints.size < MAX_INK_POINTS) inkPoints.add(change.position)
+                    } else {
+                        // Where it was on screen is not where it is once it is a place again.
+                        if (primary) DisposableEffect(Unit) { onDispose { pageOrigin.remove(i) } }
+                        // The points-to-pixels factor is measured from the displayed size rather than assumed.
+                        // Kept per page index, so a new layout doesn't reset it for a frame.
+                        var shown by remember(i) { mutableStateOf(IntSize.Zero) }
+                        val pxPerPt = if (shown.width > 0 && size.w > 0) shown.width * scale / size.w else scale
+                        Box(Modifier.padding(bottom = PAGE_GAP).onGloballyPositioned { pageGeo[i] = it.positionInParent().y to pxPerPt; if (primary) pageOrigin[i] = it.positionInRoot() }) {
+                        // The page's whole place, drawn or not; its strips lie in it, and everything else is drawn over them.
+                        PagePlace(
+                            size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter,
+                            // Full size: a window narrower than the page scrolls sideways instead of shrinking it.
+                            modifier = Modifier
+                                .pageImage(i)
+                                .then(if (flat) Modifier else Modifier.shadow(4.dp, RectangleShape, clip = false))
+                                .background(paper)
+                                .onSizeChanged { shown = it }
+                                .drawWithContent {
+                                    drawContent()
+                                    if (viewState.gridlines && !flat) drawGridlines(pxPerPt, gridInk)
+                                    drawSelection(selection, i, pxPerPt, caretColor)
+                                    mouseGuide?.takeIf { it.page == i }?.let { drawMouseGuide(it, caretColor) }
+                                    penStroke?.takeIf { it.page == i }?.let { drawPenStroke(it, pxPerPt, penInk) }
+                                    if (inkTool != null && inkPage == i) drawInkPreview(inkTool, inkPoints, pxPerPt, penInk)
                                 }
-                                val cmd = inkCommand(inkTool, i, inkPoints.map { it.x / pxPerPt to it.y / pxPerPt })
-                                scope.launch {
-                                    if (cmd != null) runCommand(cmd.first, cmd.second)
-                                    // The preview stays until the page with the ink on it is back.
-                                    inkPoints.clear()
-                                    inkPage = -1
-                                }
-                            }
-                        })
-                        .then(if (tableTool == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, tableTool) {
-                            // A page tool: every press is a stroke (a finger's too), and the caret stays put.
-                            val tool = tableTool ?: return@pointerInput
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                down.consume()
-                                val x0 = down.position.x / pxPerPt
-                                val y0 = down.position.y / pxPerPt
-                                penStroke = PenStroke(i, x0, y0, x0, y0)
-                                drag(down.id) { change ->
-                                    change.consume()
-                                    penStroke = PenStroke(i, x0, y0, change.position.x / pxPerPt, change.position.y / pxPerPt)
-                                }
-                                val done = penStroke
-                                penStroke = null
-                                val cmd = done?.let { penCommand(tool, it) } ?: return@awaitEachGesture
-                                scope.launch {
-                                    runCommand(cmd.first, cmd.second)
-                                    // The hint stays while the tool does; a failed stroke's reason shows instead.
-                                    if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool)
-                                }
-                            }
-                        })
-                        .then(if (tableTool != null || inkTool != null) Modifier else Modifier.pointerInput(i, pxPerPt) {
-                            // Right-click: seen before the tap and drag handlers (Initial pass) and taken, so the
-                            // selection a click inside it would collapse is still there to be copied.
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
-                                    down.consume()
-                                    areaFocus.requestFocus()
-                                    scope.launch {
-                                        if (!pointInSelection(selection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) perform { setCaret(i, down.position, pxPerPt, false) }
-                                        openContextMenu(i, down.position)
-                                    }
-                                }
-                            }
-                        }.pointerInput(i, pxPerPt) {
-                            detectTapGestures(
-                                // Long press selects the word under the finger; the handles then adjust it.
-                                onLongPress = { o ->
-                                    areaFocus.requestFocus()
-                                    scope.launch {
-                                        // On the selection already: its menu. Elsewhere: select the word, and if it is a
-                                        // misspelling offer its fixes at once (the handles and toolbar cover the rest).
-                                        if (selectObjectAt(i, o, pxPerPt)) {
-                                            // An object is picked: its frame has the handles.
-                                        } else if (pointInSelection(selection.rects, i, o.x / pxPerPt, o.y / pxPerPt)) {
-                                            openContextMenu(i, o)
-                                        } else {
-                                            perform { setCaret(i, o, pxPerPt, false); execute("select.word") }
-                                            if (hasIssueAtCaret()) openContextMenu(i, o)
+                                .then(if (inkTool == null || tableTool != null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
+                                    // A Draw tab tool: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put.
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        down.consume()
+                                        inkPage = i
+                                        inkPoints.clear()
+                                        inkPoints.add(down.position)
+                                        drag(down.id) { change ->
+                                            change.consume()
+                                            if (inkPoints.size < MAX_INK_POINTS) inkPoints.add(change.position)
+                                        }
+                                        val cmd = inkCommand(inkTool, i, inkPoints.map { it.x / pxPerPt to it.y / pxPerPt })
+                                        scope.launch {
+                                            if (cmd != null) runCommand(cmd.first, cmd.second)
+                                            // The preview stays until the page with the ink on it is back.
+                                            inkPoints.clear()
+                                            inkPage = -1
                                         }
                                     }
-                                },
-                            ) { o ->
-                                areaFocus.requestFocus()
-                                // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
-                                val taps = tapCounter.press(o, tapSlopPx)
-                                val twice = taps == 2
-                                scope.launch {
-                                    // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
-                                    // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
-                                    engineLock.withLock { }
-                                    if (mousePressOwned[0]) return@launch
-                                    if (linkMode) {
-                                        linkMode = false
-                                        val box = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox }.getOrNull() } }
-                                        if (box == null) status = "Not linked: tap a text box"
-                                        else perform { execute("shape.link", buildJsonObject { put("target", box) }) }
-                                        return@launch
+                                })
+                                .then(if (tableTool == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, tableTool) {
+                                    // A page tool: every press is a stroke (a finger's too), and the caret stays put.
+                                    val tool = tableTool ?: return@pointerInput
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        down.consume()
+                                        val x0 = down.position.x / pxPerPt
+                                        val y0 = down.position.y / pxPerPt
+                                        penStroke = PenStroke(i, x0, y0, x0, y0)
+                                        drag(down.id) { change ->
+                                            change.consume()
+                                            penStroke = PenStroke(i, x0, y0, change.position.x / pxPerPt, change.position.y / pxPerPt)
+                                        }
+                                        val done = penStroke
+                                        penStroke = null
+                                        val cmd = done?.let { penCommand(tool, it) } ?: return@awaitEachGesture
+                                        scope.launch {
+                                            runCommand(cmd.first, cmd.second)
+                                            // The hint stays while the tool does; a failed stroke's reason shows instead.
+                                            if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool)
+                                        }
                                     }
-                                    if (twice && enterHeaderFooterAt(i, o, pxPerPt)) return@launch
-                                    if (twice && selection.hf != null) { perform { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }; return@launch }
-                                    // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
-                                    if (taps == 1 && selectObjectAt(i, o, pxPerPt)) keyboard?.hide()
-                                    else {
-                                        keyboard?.show()
-                                        perform { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
+                                })
+                                .then(if (tableTool != null || inkTool != null) Modifier else Modifier.pointerInput(i, pxPerPt) {
+                                    // Right-click: seen before the tap and drag handlers (Initial pass) and taken, so the
+                                    // selection a click inside it would collapse is still there to be copied.
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
+                                            down.consume()
+                                            areaFocus.requestFocus()
+                                            scope.launch {
+                                                if (!pointInSelection(selection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) perform { setCaret(i, down.position, pxPerPt, false) }
+                                                openContextMenu(i, down.position)
+                                            }
+                                        }
+                                    }
+                                }.pointerInput(i, pxPerPt) {
+                                    detectTapGestures(
+                                        // Long press selects the word under the finger; the handles then adjust it.
+                                        onLongPress = { o ->
+                                            areaFocus.requestFocus()
+                                            scope.launch {
+                                                // On the selection already: its menu. Elsewhere: select the word, and if it is a
+                                                // misspelling offer its fixes at once (the handles and toolbar cover the rest).
+                                                if (selectObjectAt(i, o, pxPerPt)) {
+                                                    // An object is picked: its frame has the handles.
+                                                } else if (pointInSelection(selection.rects, i, o.x / pxPerPt, o.y / pxPerPt)) {
+                                                    openContextMenu(i, o)
+                                                } else {
+                                                    perform { setCaret(i, o, pxPerPt, false); execute("select.word") }
+                                                    if (hasIssueAtCaret()) openContextMenu(i, o)
+                                                }
+                                            }
+                                        },
+                                    ) { o ->
+                                        areaFocus.requestFocus()
+                                        // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
+                                        val taps = tapCounter.press(o, tapSlopPx)
+                                        val twice = taps == 2
+                                        scope.launch {
+                                            // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
+                                            // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
+                                            engineLock.withLock { }
+                                            if (mousePressOwned[0]) return@launch
+                                            if (linkMode) {
+                                                linkMode = false
+                                                val box = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox }.getOrNull() } }
+                                                if (box == null) status = "Not linked: tap a text box"
+                                                else perform { execute("shape.link", buildJsonObject { put("target", box) }) }
+                                                return@launch
+                                            }
+                                            if (twice && enterHeaderFooterAt(i, o, pxPerPt)) return@launch
+                                            if (twice && selection.hf != null) { perform { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }; return@launch }
+                                            // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
+                                            if (taps == 1 && selectObjectAt(i, o, pxPerPt)) keyboard?.hide()
+                                            else {
+                                                keyboard?.show()
+                                                perform { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
+                                            }
+                                        }
                                     }
                                 }
+                                .pointerInput(i, pxPerPt) {
+                                    // A mouse or pen press: on a table's border, handle or selection area, in the selection bar, a double or
+                                    // triple click, Alt held. The gesture runs in PageMouse.kt, fed the pointer's place as it moves. A finger's
+                                    // drag is left alone so it scrolls, and a move inside the touch slop is still a click.
+                                    val reachPt = 5f * density.density / pxPerPt
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        mousePressOwned[0] = false
+                                        if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+                                        val mods = currentEvent.keyboardModifiers
+                                        val press = MousePress(i, pxPerPt, down.position, mouseCounter.press(down.position, tapSlopPx), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
+                                        val moves = Channel<Offset>(Channel.CONFLATED)
+                                        scope.launch { with(mouseHost) { mouseGesture(press, moves) } }
+                                        var dragging = false
+                                        pressedPage = i
+                                        while (true) {
+                                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
+                                            if (dragging) { change.consume(); moves.trySend(change.position) }
+                                            if (!change.pressed) break
+                                        }
+                                        moves.close()
+                                        pressedPage = -1
+                                    }
+                                }),
+                        )
+                        // Selection handles hang below the first and last line; dragging one moves that end.
+                        selectionHandles(if (selection.obj == null) selection.rects else emptyList())?.let { (startPt, endPt) ->
+                            for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {
+                                SelectionHandle(
+                                    end, pt, pxPerPt,
+                                    // The far end stays put; this end follows the finger.
+                                    onEnd = { handleDragging = false },
+                                    onStart = { e -> handleDragging = true; scope.launch { perform { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
+                                    onDrag = { _, pos -> scope.launch { perform { setCaret(i, pos, pxPerPt, true) } } },
+                                )
                             }
                         }
-                        .pointerInput(i, pxPerPt) {
-                            // A mouse or pen press: on a table's border, handle or selection area, in the selection bar, a double or
-                            // triple click, Alt held. The gesture runs in PageMouse.kt, fed the pointer's place as it moves. A finger's
-                            // drag is left alone so it scrolls, and a move inside the touch slop is still a click.
-                            val reachPt = 5f * density.density / pxPerPt
-                            awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                mousePressOwned[0] = false
-                                if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
-                                val mods = currentEvent.keyboardModifiers
-                                val press = MousePress(i, pxPerPt, down.position, mouseCounter.press(down.position, tapSlopPx), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
-                                val moves = Channel<Offset>(Channel.CONFLATED)
-                                scope.launch { with(mouseHost) { mouseGesture(press, moves) } }
-                                var dragging = false
-                                while (true) {
-                                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
-                                    if (dragging) { change.consume(); moves.trySend(change.position) }
-                                    if (!change.pressed) break
-                                }
-                                moves.close()
+                        // The selected object's frame: move, resize and rotate it.
+                        selection.obj?.takeIf { it.page == i }?.let { o ->
+                            ObjectFrameOverlay(
+                                o, pxPerPt,
+                                crop = if (cropMode && o.kind == "image") commandState.picture?.crop else null,
+                                guides = sectionInfo?.let(::pageGuides),
+                                onDropAt = { x, y, copy -> scope.launch {
+                                    // An object in the text moves (or is copied) to the text position under the drop.
+                                    val to = mouseHost.hit(o.page, x, y).pos
+                                    if (to != null) mouseHost.exec(if (copy) "arrange.copyTo" else "arrange.bounds", buildJsonObject { put("to", to) })
+                                } },
+                            ) { id, p -> scope.launch { runCommand(id, p) } }
+                        }
+                        ctxMenu?.takeIf { it.page == i }?.let { m ->
+                            Box(Modifier.offset { IntOffset(m.x.roundToInt(), m.y.roundToInt()) }) {
+                                ContextMenu(m, commandState, { id, p -> scope.launch { runCommand(id, p) } }, { ctxMenu = null })
                             }
-                        }),
-                )
-                // Selection handles hang below the first and last line; dragging one moves that end.
-                selectionHandles(if (selection.obj == null) selection.rects else emptyList())?.let { (startPt, endPt) ->
-                    for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {
-                        SelectionHandle(
-                            end, pt, pxPerPt,
-                            // The far end stays put; this end follows the finger.
-                            onEnd = { handleDragging = false },
-                            onStart = { e -> handleDragging = true; scope.launch { perform { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
-                            onDrag = { _, pos -> scope.launch { perform { setCaret(i, pos, pxPerPt, true) } } },
-                        )
+                        }
+                        }
                     }
-                }
-                // The selected object's frame: move, resize and rotate it.
-                selection.obj?.takeIf { it.page == i }?.let { o ->
-                    ObjectFrameOverlay(
-                        o, pxPerPt,
-                        crop = if (cropMode && o.kind == "image") commandState.picture?.crop else null,
-                        guides = sectionInfo?.let(::pageGuides),
-                        onDropAt = { x, y, copy -> scope.launch {
-                            // An object in the text moves (or is copied) to the text position under the drop.
-                            val to = mouseHost.hit(o.page, x, y).pos
-                            if (to != null) mouseHost.exec(if (copy) "arrange.copyTo" else "arrange.bounds", buildJsonObject { put("to", to) })
-                        } },
-                    ) { id, p -> scope.launch { runCommand(id, p) } }
-                }
-                ctxMenu?.takeIf { it.page == i }?.let { m ->
-                    Box(Modifier.offset { IntOffset(m.x.roundToInt(), m.y.roundToInt()) }) {
-                        ContextMenu(m, commandState, { id, p -> scope.launch { runCommand(id, p) } }, { ctxMenu = null })
-                    }
-                }
                 }
             }
         }

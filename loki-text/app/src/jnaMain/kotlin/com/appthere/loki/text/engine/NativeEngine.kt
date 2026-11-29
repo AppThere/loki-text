@@ -11,6 +11,7 @@ private interface Loki : Library {
     fun loki_call(s: Pointer?, method: String, paramsJson: String?): Pointer?
     fun loki_string_free(p: Pointer?)
     fun loki_render_page(s: Pointer?, page: Int, scale: Float, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?
+    fun loki_render_slice(s: Pointer?, page: Int, scale: Float, top: Int, rows: Int, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?
     fun loki_buffer_free(p: Pointer?, len: Long)
 }
 
@@ -35,12 +36,17 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual fun renderPage(page: Int, scale: Float): PageBitmap? = lock.readLock().withLockDo {
+    actual fun renderPage(page: Int, scale: Float): PageBitmap? = pixels { h, w, ht, n -> lib.loki_render_page(h, page, scale, w, ht, n) }
+
+    actual fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? =
+        if (top < 0 || rows <= 0) null else pixels { h, w, ht, n -> lib.loki_render_slice(h, page, scale, top, rows, w, ht, n) }
+
+    private fun pixels(render: (Pointer, IntByReference, IntByReference, IntByReference) -> Pointer?): PageBitmap? = lock.readLock().withLockDo {
         val h = handle ?: return@withLockDo null
         val w = IntByReference()
         val ht = IntByReference()
         val n = IntByReference()
-        val p = lib.loki_render_page(h, page, scale, w, ht, n) ?: return@withLockDo null
+        val p = render(h, w, ht, n) ?: return@withLockDo null
         val len = w.value.toLong() * ht.value * 4
         try {
             PageBitmap(w.value, ht.value, n.value, p.getByteArray(0, len.toInt()))

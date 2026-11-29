@@ -15,3 +15,7 @@ plan/
 /opencode.jsonc
 /.qoder/mcp.json
 /.gemini/
+/.nightly-tools
+/.nightly-input
+/craft-i18n
+__pycache__/

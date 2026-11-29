@@ -60,5 +60,5 @@ fun WithSplash(enabled: Boolean = true, content: @Composable () -> Unit) {
     }
 }
 
-/** Loki Text's pale blue-grey, so the icon's blue tile stands out. */
-private val SPLASH_FIELD = Color(0xFFF2F5FC)
+/** Loki Text's pale indigo-grey, so the icon's tile stands out. */
+private val SPLASH_FIELD = Color(0xFFF3F5FC)

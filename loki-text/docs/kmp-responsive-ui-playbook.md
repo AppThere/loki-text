@@ -302,8 +302,9 @@ Rules that made it work:
   *reflowing* view and restores the page view when widened (`autoWeb` remembers that it was
   automatic). The engine wraps to a viewport pushed with `loki.viewport`, **debounced 150 ms**. An
   app with a canvas instead fits the canvas to the width.
-* Zoom re-renders at a new scale, with the page count capped (`pageRenderCap`) because bitmap
-  memory grows with the square of zoom. During a pinch the picture is only scaled on screen; the
+* Pages are drawn in strips, and only those on or near the screen are held (`PageStrips`,
+  `drawStripsInView`): bitmap memory grows with the square of zoom, so even what shows stays within
+  `PAGE_BYTES_BUDGET`. Zoom re-renders at a new scale. During a pinch the picture is only scaled on screen; the
   zoom is sent when the fingers lift, and the scaled picture stays until the sharp one arrives.
 * Don't recreate the activity on resize or rotation: the open document lives in the engine
   session. Manifest: `android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|fontScale"`

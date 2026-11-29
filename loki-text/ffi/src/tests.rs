@@ -948,3 +948,241 @@ fn a_dialogs_commands_are_one_undo_step_or_none() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+/// The app makes room for every page before drawing any: `loki.pages` gives each page's size, and it is the size
+/// `loki_render_page` draws, also where sections differ.
+#[test]
+fn every_page_size_is_known_without_drawing_it() {
+    let s = loki_session_new();
+    let run = |command: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+        r
+    };
+    run("text.insert", r#"{"text":"Portrait"}"#);
+    run("layout.break", r#"{"kind":"nextPage"}"#);
+    run("text.insert", r#"{"text":"Landscape"}"#);
+    run("layout.orientation", r#"{"value":"landscape"}"#);
+    let before = run("file.info", "{}")["result"].clone();
+
+    let r = call(s, "loki.pages", None);
+    assert_eq!(r["ok"], true, "{r}");
+    let pages = r["result"].as_array().cloned().unwrap_or_default();
+    assert_eq!(pages.len(), 2, "{r}");
+    assert!(pages[0]["w"].as_f64() < pages[0]["h"].as_f64(), "the first is upright: {r}");
+    assert!(pages[1]["w"].as_f64() > pages[1]["h"].as_f64(), "the second lies on its side: {r}");
+    for (i, page) in pages.iter().enumerate() {
+        let (mut w, mut h, mut n) = (0, 0, 0);
+        // SAFETY: valid session and out-pointers.
+        let px = unsafe { loki_render_page(s, i as u32, 1.5, &mut w, &mut h, &mut n) };
+        assert!(!px.is_null());
+        // SAFETY: from `loki_render_page` with these dimensions.
+        unsafe { loki_buffer_free(px, w as usize * h as usize * 4) };
+        let drawn = |k: &str| (page[k].as_f64().unwrap_or(0.0) * 1.5).ceil() as u32;
+        assert_eq!((drawn("w"), drawn("h")), (w, h), "page {i}");
+    }
+    assert_eq!(run("file.info", "{}")["result"], before, "asking changes nothing");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Rows `top..top + rows` of a page as `loki_render_slice` draws them: (width, height, RGBA), or None.
+fn slice(s: *mut LokiSession, page: u32, scale: f32, top: u32, rows: u32) -> Option<(u32, u32, Vec<u8>)> {
+    let (mut w, mut h, mut n) = (0, 0, 0);
+    // SAFETY: valid session and out-pointers.
+    let px = unsafe { loki_render_slice(s, page, scale, top, rows, &mut w, &mut h, &mut n) };
+    if px.is_null() {
+        return None;
+    }
+    let len = w as usize * h as usize * 4;
+    // SAFETY: the buffer is `len` bytes, and is freed once below.
+    let bytes = unsafe { std::slice::from_raw_parts(px, len) }.to_vec();
+    unsafe { loki_buffer_free(px, len) };
+    Some((w, h, bytes))
+}
+
+/// Strips of 97 rows of the first page, which cut through lines of text, stack up to the page as `loki_render_page`
+/// draws it. Returns the page's height in pixels.
+fn assert_slices_stack(s: *mut LokiSession, scale: f32) -> u32 {
+    let (mut w, mut h, mut n) = (0, 0, 0);
+    // SAFETY: valid session and out-pointers.
+    let px = unsafe { loki_render_page(s, 0, scale, &mut w, &mut h, &mut n) };
+    assert!(!px.is_null());
+    let len = w as usize * h as usize * 4;
+    // SAFETY: the buffer is `len` bytes, and is freed once below.
+    let whole = unsafe { std::slice::from_raw_parts(px, len) }.to_vec();
+    unsafe { loki_buffer_free(px, len) };
+
+    let mut stacked = Vec::new();
+    let mut top = 0;
+    // The last strip is whatever is left.
+    while top < h {
+        let (sw, sh, bytes) = slice(s, 0, scale, top, 97).unwrap_or_default();
+        assert_eq!((sw, sh), (w, 97.min(h - top)), "at row {top}");
+        stacked.extend(bytes);
+        top += sh;
+    }
+    assert_eq!(stacked.len(), whole.len());
+    let differing = stacked.iter().zip(&whole).filter(|(a, b)| a.abs_diff(**b) > 2).count();
+    assert_eq!(differing, 0, "bytes that differ from the whole page");
+    h
+}
+
+#[test]
+fn a_pages_slices_stacked_are_the_page() {
+    let s = loki_session_new();
+    for i in 0..30 {
+        call(s, "engine.execute", Some(&format!(r#"{{"command":"text.insert","params":{{"text":"Line {i} of the page to be cut into strips."}}}}"#)));
+        call(s, "engine.execute", Some(r#"{"command":"text.newParagraph"}"#));
+    }
+    let scale = 1.5;
+    let h = assert_slices_stack(s, scale);
+    // Nothing is below the page, and no rows is nothing.
+    assert!(slice(s, 0, scale, h, 97).is_none());
+    assert!(slice(s, 0, scale, 0, 0).is_none());
+    assert!(slice(s, u32::MAX, f32::NAN, u32::MAX, u32::MAX).is_none());
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// A very large letter reaches far above and below its baseline: each strip it crosses draws its part.
+#[test]
+fn a_very_large_letter_is_whole_across_slices() {
+    let s = loki_session_new();
+    for (command, params) in [("format.size", r#"{"size":500}"#), ("text.insert", r#"{"text":"lg"}"#)] {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+    }
+    assert_slices_stack(s, 1.0);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Web Layout is one page as tall as the document, taller than one bitmap may be: its slices reach the end.
+#[test]
+fn the_end_of_a_long_web_page_is_drawn() {
+    let s = loki_session_new();
+    // Enough to be well past the height below whichever installed fonts the text is set in: line heights differ.
+    for i in 0..480 {
+        call(
+            s,
+            "engine.execute",
+            Some(&format!(
+                r#"{{"command":"text.insert","params":{{"text":"Paragraph {i} wraps over a few lines in a narrow window, again and again and again."}}}}"#
+            )),
+        );
+        call(s, "engine.execute", Some(r#"{"command":"text.newParagraph"}"#));
+    }
+    call(s, "engine.execute", Some(r#"{"command":"view.webLayout"}"#));
+    call(s, "loki.viewport", Some(r#"{"width":380,"height":700}"#));
+    let page = call(s, "loki.pages", None)["result"][0].clone();
+    let scale = 1.5;
+    let rows = (page["h"].as_f64().unwrap_or(0.0) * f64::from(scale)).ceil() as u32;
+    assert!(rows > 20_000, "taller than a bitmap may be: {rows}");
+    // The last strip with text in it: the final paragraphs end just above the bottom of the page.
+    let (_, h, bytes) = slice(s, 0, scale, rows - 600, 600).unwrap_or_default();
+    assert_eq!(h, 600);
+    let ink = bytes.as_chunks::<4>().0.iter().filter(|p| p[0] < 128).count();
+    assert!(ink > 100, "dark pixels in the last strip: {ink}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Strips drawn at different times belong together only if the layout is the same one: `loki.layoutId` says so.
+#[test]
+fn the_layout_id_moves_only_when_the_layout_does() {
+    let s = loki_session_new();
+    let id = || call(s, "loki.layoutId", None)["result"].as_u64();
+    let first = id();
+    assert!(first.is_some());
+    call(s, "loki.pages", None);
+    call(s, "engine.execute", Some(r#"{"command":"view.state"}"#));
+    call(s, "engine.execute", Some(r#"{"command":"review.wordCount"}"#));
+    assert_eq!(id(), first, "reading changes nothing");
+    call(s, "engine.execute", Some(r#"{"command":"text.insert","params":{"text":"More."}}"#));
+    let edited = id();
+    assert_ne!(edited, first, "an edit lays the document out again");
+    call(s, "engine.execute", Some(r#"{"command":"edit.undo"}"#));
+    let undone = id();
+    assert!(undone != edited && undone.is_some(), "so does taking it back");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// What stands in for a page not drawn yet takes the paper's colour from `loki.pages`: it is the colour a strip has
+/// where nothing is on it.
+#[test]
+fn each_page_says_what_colour_its_paper_is_drawn() {
+    let s = loki_session_new();
+    let run = |command: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+    };
+    let agrees = |when: &str| {
+        let paper = call(s, "loki.pages", None)["result"][0]["paper"].as_str().unwrap_or_default().to_owned();
+        let (_, _, px) = slice(s, 0, 1.0, 0, 8).unwrap_or_default();
+        let drawn = px.get(..3).map(|c| format!("{:02X}{:02X}{:02X}", c[0], c[1], c[2])).unwrap_or_default();
+        assert_eq!(paper, drawn, "{when}");
+        paper
+    };
+    let white = agrees("as it opens");
+    run("view.darkMode", "{}");
+    assert_ne!(agrees("in dark mode"), white);
+    run("view.darkMode", "{}");
+    run("design.pageColor", r##"{"color":"#1F3864"}"##);
+    assert_ne!(agrees("with a page colour"), white);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Strips drawn one after another may share work: each still shows the page as it is now, also after changes that
+/// don't lay it out again, such as which of the body and the header is dimmed.
+#[test]
+fn strips_follow_every_change_to_how_the_page_looks() {
+    let s = loki_session_new();
+    for (command, params) in [
+        ("text.insert", r#"{"text":"Body text under a header."}"#),
+        ("insert.header", "{}"),
+        ("text.insert", r#"{"text":"Header text."}"#),
+        ("insert.closeHeader", "{}"),
+        ("insert.header", "{}"),
+        ("insert.closeHeader", "{}"),
+        ("view.darkMode", "{}"),
+        ("text.insert", r#"{"text":" And more."}"#),
+        ("view.marks", "{}"),
+        ("edit.undo", "{}"),
+    ] {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+        assert_slices_stack(s, 1.0);
+    }
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// The screen paper colour is the app's own tint: `loki.pages` says when it may lie over the pages. Read Mode's own
+/// sepia or inverse takes its place, and dark pages take none.
+#[test]
+fn each_page_says_whether_the_screen_paper_tint_goes_over_it() {
+    let s = loki_session_new();
+    let run = |command: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{command}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{command}: {r}");
+    };
+    let tinted = || call(s, "loki.pages", None)["result"][0]["screenTint"].as_bool();
+    assert_eq!(tinted(), Some(true));
+    run("view.darkMode", "{}");
+    assert_eq!(tinted(), Some(false), "dark pages");
+    // Read Mode takes its colour from its own setting: Dark Mode doesn't apply to it.
+    run("view.readMode", "{}");
+    assert_eq!(tinted(), Some(true), "Read Mode with no colour of its own");
+    for colour in ["sepia", "inverse"] {
+        run("view.readPageColor", &format!(r#"{{"value":"{colour}"}}"#));
+        assert_eq!(tinted(), Some(false), "Read Mode in {colour}");
+    }
+    run("view.printLayout", "{}");
+    run("view.darkMode", "{}");
+    assert_eq!(tinted(), Some(true), "Read Mode's colour stays with Read Mode");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
