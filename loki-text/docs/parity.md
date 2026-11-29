@@ -211,9 +211,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   command labels, tabs, groups, the File menu, the kit's dialog words and the page counter; File ›
   Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
-  controls' letters, taken from their names in drawing order; Esc goes back a step). The desktop's
-  legacy Alt sequences, the Search box's Q, keytips inside menus and on the File menu, and the
-  smaller ribbons used on phones are not done. Not done: Zotero, update checks, counted strings
+  controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
+  sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
+  next letter; Q runs Search, with no badge since the app has no Search box in the ribbon). Keytips
+  inside menus and on the File menu, and on the smaller ribbons used on phones, are not done. Not done: Zotero, update checks, counted strings
   (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
   has not been tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
@@ -238,8 +239,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
    others only at the next launch. Personal templates have no first-page pictures; the print preview
    may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Keytips: the desktop's hidden legacy Alt sequences, the Search box's Q, keytips inside menus and
-     on the File menu, and keytips on the smaller (phone and tablet) ribbons.
+   * Keytips: keytips inside menus (split buttons, galleries) and on the File menu, a badge for the
+     Search keytip, and keytips on the smaller (phone and tablet) ribbons.
    * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
      `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
    * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are

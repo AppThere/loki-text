@@ -1506,6 +1506,12 @@ private fun AppContent(
     val chrome = !screen.immersive
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
     val keytips = remember { KeytipState() }
+    SideEffect {
+        keytips.onCommand = { id -> scope.launch { runAny(id) } }
+        keytips.onSearch = { scope.launch { runAny("tools.search") } }
+        // A Mac has its own menu bar: the old Alt menu sequences are for the other systems.
+        keytips.legacy = if (menuBridge != null) emptyMap() else LEGACY_KEYTIPS
+    }
     // A click on the page ends keytips, as any key they don't use does.
     LaunchedEffect(selection) { keytips.off() }
     // While keytips show, the keyboard comes to the window itself rather than the page: a page taking text hands printable

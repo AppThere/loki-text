@@ -45,6 +45,23 @@ internal val TAB_KEYTIPS = mapOf(
     "Table Design" to "JT", "Table Layout" to "JL",
 )
 
+/** The Search box's keytip beside the tab letters (Word's Alt, Q). */
+internal const val SEARCH_KEYTIP = "Q"
+
+/**
+ * The hidden legacy menu sequences (Word 2003's menu keys, which Word for Windows still takes after Alt), as the
+ * desktop front end lists them (`crates/ui-egui/src/keytips.rs`): the letters after Alt, and the command each runs.
+ * They have no badges. They start only on letters no tab keytip or Search uses, and none is the start of another.
+ */
+internal val LEGACY_KEYTIPS = mapOf(
+    "VU" to "view.fullScreenView", "VP" to "view.printLayout", "VW" to "view.webLayout", "VO" to "view.outline",
+    "VN" to "view.draft", "VD" to "view.navigationPane", "VL" to "view.ruler", "VZ" to "view.zoom",
+    "EL" to "select.all", "EF" to "edit.find", "EE" to "edit.findReplace", "EG" to "edit.goto",
+    "IS" to "insert.symbol", "IPF" to "insert.picture",
+    "OF" to "format.fontDialog", "OP" to "para.dialog",
+    "TW" to "review.wordCount", "AIT" to "insert.table",
+)
+
 /** Each shown tab's keytip: its own letters, or J and a digit for a tool tab without them. */
 internal fun tabKeytips(tabs: List<String>): Map<String, String> {
     var n = 1
@@ -96,6 +113,11 @@ class KeytipState {
     val controls = mutableStateListOf<KeytipControl>()
     var tabs: List<String> = emptyList()
     var openTab: (String) -> Unit = {}
+    /** The legacy menu sequences in force (none where the platform has its own menu bar), and what runs a command. */
+    var legacy: Map<String, String> = LEGACY_KEYTIPS
+    var onCommand: (String) -> Unit = {}
+    /** What the Search box's keytip does. */
+    var onSearch: () -> Unit = {}
     private var altArmed = false
 
     val tabCodes: Map<String, String> get() = tabKeytips(tabs)
@@ -111,6 +133,9 @@ class KeytipState {
         phase != KeytipPhase.Controls -> null
         else -> tabControls().let { (list, codes) -> list.indexOf(c).takeIf { it >= 0 }?.let { codes[it] } }
     }
+
+    /** The letters typed of a legacy sequence so far, for the hint under the tabs; empty otherwise. */
+    val legacyPending: String get() = if (phase == KeytipPhase.Tabs && legacy.keys.any { it.startsWith(typed) } && typed.isNotEmpty() && typed !in tabCodes.values) typed else ""
 
     fun off() { phase = KeytipPhase.Off; typed = "" }
 
@@ -151,7 +176,9 @@ class KeytipState {
                 val codes = tabCodes
                 codes.entries.firstOrNull { it.value == now }?.let { (tab, _) -> openTab(tab); phase = KeytipPhase.Controls; typed = ""; return }
                 controls.firstOrNull { it.fixed == now }?.let { c -> off(); if (c.enabled) c.action(); return }
-                if (codes.values.any { it.startsWith(now) }) typed = now else off()
+                if (now == SEARCH_KEYTIP) { off(); onSearch(); return }
+                legacy[now]?.let { id -> off(); onCommand(id); return }
+                if (codes.values.any { it.startsWith(now) } || legacy.keys.any { it.startsWith(now) }) typed = now else off()
             }
             KeytipPhase.Controls -> {
                 val (list, codes) = tabControls()
