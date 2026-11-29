@@ -889,6 +889,8 @@ private fun AppContent(
     // Full Screen, Focus and Full Screen view fill the screen; the platform does that to the window.
     val fullScreenWanted = wantsFullScreen(viewState)
     LaunchedEffect(fullScreenWanted) { windowHost?.setFullScreen(fullScreenWanted) }
+    // The app's theme, which the File menu can set apart from the system's.
+    LaunchedEffect(darkTheme, windowHost) { windowHost?.setDark(darkTheme) }
     LaunchedEffect(selection.obj?.kind, selection.obj?.page) { if (selection.obj?.kind != "image") cropMode = false }
     LaunchedEffect(docPath, unsaved, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
     var recipients by remember { mutableStateOf<RecipientTable?>(null) }
