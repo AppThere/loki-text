@@ -444,6 +444,9 @@ private fun AppContent(
     val speech = remember { platformSpeech() }
     var readAloud by remember { mutableStateOf<ReadAloudState?>(null) }
     var readAloudRevision by remember { mutableStateOf(0) }
+    // Bumped when a Zotero command starts; its calls are then answered until it ends, and its questions asked.
+    var zoteroRevision by remember { mutableStateOf(0) }
+    var zoteroQuestion by remember { mutableStateOf<ZoteroQuestion?>(null) }
     // The selection's font, size and colours, for the Home tab's boxes; and the families to pick from.
     var formatState by remember { mutableStateOf(FormatState.EMPTY) }
     var fontFamilies by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -708,6 +711,11 @@ private fun AppContent(
     var lastCopied by remember { mutableStateOf<String?>(null) }
     suspend fun runCommandNow(command: String, params: JsonObject) {
         if (isReadAloud(command)) readAloudRevision++
+        if (isZotero(command)) {
+            perform { execute(command, params) }
+            if (status.isEmpty()) { status = tr("Waiting for Zotero…"); zoteroRevision++ }
+            return
+        }
         if (command == "format.fontDialog") {
             // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
             val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("format.state") as? JsonObject }.getOrNull() } }
@@ -1075,6 +1083,20 @@ private fun AppContent(
         readAloud = engineLock.withLock {
             withContext(Dispatchers.Default) { runCatching { parseReadAloud(engine.execute("readAloud.status")) }.getOrNull() }
         }
+    }
+    LaunchedEffect(zoteroRevision) {
+        if (zoteroRevision == 0) return@LaunchedEffect
+        do {
+            val polled = engineLock.withLock {
+                withContext(Dispatchers.Default) { runCatching { parseZoteroPoll(engine.call("loki.zoteroPoll")) } }
+            }
+            val poll = polled.getOrElse { status = it.message ?: "Zotero: error"; zoteroQuestion = null; return@LaunchedEffect }
+            if (poll.changed) { revision++; stylesRevision++ }
+            if (poll.activate) windowHost?.toFront()
+            zoteroQuestion = poll.question
+            poll.ended?.let { status = it }
+            if (poll.busy) delay(ZOTERO_POLL_MS)
+        } while (poll.busy)
     }
     val reading = readAloud
     LaunchedEffect(reading?.playing, reading?.index, reading?.text, reading?.rate) {
@@ -1457,6 +1479,12 @@ private fun AppContent(
             onApply = { p -> listLevels = null; scope.launch { runCommand("list.define", p) } },
             onDismiss = { listLevels = null },
         )
+    }
+    zoteroQuestion?.let { q ->
+        ZoteroQuestionDialog(q) { button ->
+            zoteroQuestion = null
+            scope.launch { perform(requests = false) { execute("ui.zotero.answer", buildJsonObject { put("button", button) }) } }
+        }
     }
     pasteSpecial?.let { req ->
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })

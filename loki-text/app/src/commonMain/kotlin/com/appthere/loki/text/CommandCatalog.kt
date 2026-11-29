@@ -74,6 +74,8 @@ internal val WINDOW_COMMANDS = setOf("view.switchWindows", "view.arrangeAll", "v
  * and the coverage check out of `engine.commands` and this.
  */
 internal val LOKI_PROFILE = CommandProfile(
+    // `loki-ffi` carries out Zotero's commands, under the desktop's ids.
+    ownPrefixes = listOf("ui.zotero."),
     tabs = TAB_ORDER,
     contextualTabs = CONTEXTUAL_ORDER,
     otherPlaces = OTHER_PLACES,
@@ -84,7 +86,7 @@ internal val LOKI_PROFILE = CommandProfile(
     typing = TYPING_COMMANDS,
     stateReaders = STATE_READERS,
     quietResults = QUIET_RESULTS,
-    quietPrefixes = listOf("draw.", "readAloud."),
+    quietPrefixes = listOf("draw.", "readAloud.", "ui.zotero."),
 )
 
 /** Every command of `engine.commands`, read with [LOKI_PROFILE]. */

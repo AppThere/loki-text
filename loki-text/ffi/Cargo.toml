@@ -15,6 +15,7 @@ wordcraft-doc = { path = "../../crates/doc" }
 wordcraft-geom = { path = "../../crates/geom" }
 wordcraft-layout = { path = "../../crates/layout" }
 wordcraft-render = { path = "../../crates/render" }
+wordcraft-zotero = { path = "../../crates/zotero" }
 serde_json = "1"
 # The transform that picks a strip of a page (the version the renderer draws with).
 kurbo = "0.13"

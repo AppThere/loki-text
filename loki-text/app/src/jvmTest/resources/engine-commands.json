@@ -683,5 +683,11 @@
 {"id":"developer.toggleCheckBox","label":"Toggle Check Box","location":"Developer › Controls","mutates":true,"params":"{\"control\"?: tag or title, \"at\"?: pos, \"value\"?: bool}"},
 {"id":"developer.chooseItem","label":"Choose List Item","location":"Developer › Controls","mutates":true,"params":"{\"control\"?: tag or title, \"at\"?: pos, \"index\"?: number, \"value\"?: string, \"text\"?: string}"},
 {"id":"developer.setDate","label":"Set Date","location":"Developer › Controls","mutates":true,"params":"{\"control\"?: tag or title, \"at\"?: pos, \"date\": \"YYYY-MM-DD\"}"},
-{"id":"developer.removeControl","label":"Remove Content Control","location":"Developer › Controls","mutates":true,"params":"{\"control\"?: tag or title, \"at\"?: pos}"}
+{"id":"developer.removeControl","label":"Remove Content Control","location":"Developer › Controls","mutates":true,"params":"{\"control\"?: tag or title, \"at\"?: pos}"},
+{"id":"ui.zotero.addEditCitation","label":"Add/Edit Citation","location":"Citations › Citations","mutates":true,"params":"{}"},
+{"id":"ui.zotero.addEditBibliography","label":"Add/Edit Bibliography","location":"Citations › Bibliography","mutates":true,"params":"{}"},
+{"id":"ui.zotero.addNote","label":"Add Note","location":"Citations › Citations","mutates":true,"params":"{}"},
+{"id":"ui.zotero.refresh","label":"Refresh","location":"Citations › Document","mutates":true,"params":"{}"},
+{"id":"ui.zotero.removeCodes","label":"Unlink Citations","location":"Citations › Document","mutates":true,"params":"{}"},
+{"id":"ui.zotero.setDocPrefs","label":"Document Preferences","location":"Citations › Document","mutates":true,"params":"{}"}
 ]

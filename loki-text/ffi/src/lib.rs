@@ -24,6 +24,7 @@ use wordcraft_mcp::{Backend, Headless};
 mod dialogs;
 mod pointer;
 mod state;
+mod zotero;
 
 /// Opaque to C. One per open window/document tab.
 pub struct LokiSession {
@@ -36,6 +37,8 @@ pub struct LokiSession {
     layout_seen: (Weak<DocLayout>, u64),
     /// What the last strip drew over its page's paper, for the next one (see [`SliceLayers`]).
     slice_layers: Option<SliceLayers>,
+    /// The Zotero command in flight, if one is (see `zotero`).
+    zotero: zotero::ZoteroLink,
 }
 
 /// A page's layers, kept from strip to strip: building them takes the whole page, which in a reflowing view is the
@@ -83,7 +86,13 @@ unsafe fn str_arg<'a>(p: *const c_char) -> Option<&'a str> {
 #[unsafe(no_mangle)]
 pub extern "C" fn loki_session_new() -> *mut LokiSession {
     catch_unwind(|| {
-        Box::into_raw(Box::new(LokiSession { inner: Headless::default(), preview: None, layout_seen: (Weak::new(), 0), slice_layers: None }))
+        Box::into_raw(Box::new(LokiSession {
+            inner: Headless::default(),
+            preview: None,
+            layout_seen: (Weak::new(), 0),
+            slice_layers: None,
+            zotero: Default::default(),
+        }))
     })
     .unwrap_or(ptr::null_mut())
 }
@@ -132,6 +141,25 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading the selection"),
+        };
+    }
+    if method == "engine.execute" || method == "command" {
+        // The front end's own commands, as the egui app has them: the engine doesn't know Zotero.
+        if let Some(name) = params.get("command").and_then(Value::as_str).and_then(|c| c.strip_prefix(zotero::PREFIX)) {
+            let (link, sess) = (&mut session.zotero, &session.inner.session);
+            let inner = params.get("params").unwrap_or(&Value::Null);
+            return match catch_unwind(AssertUnwindSafe(|| zotero::command(link, sess, name, inner))) {
+                Ok(Ok(v)) => reply(json!({"ok": true, "result": v})),
+                Ok(Err(e)) => err(e),
+                Err(_) => err("internal error (panic caught) talking to Zotero"),
+            };
+        }
+    }
+    if method == "loki.zoteroPoll" {
+        let (link, sess) = (&mut session.zotero, &mut session.inner.session);
+        return match catch_unwind(AssertUnwindSafe(|| zotero::poll(link, sess))) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) answering Zotero"),
         };
     }
     if method == "loki.layoutId" {
@@ -286,7 +314,14 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return reply(json!({"ok": true, "result": null}));
     }
     match catch_unwind(AssertUnwindSafe(|| session.inner.call(method, params))) {
-        Ok(Ok(result)) => reply(json!({"ok": true, "result": result})),
+        Ok(Ok(mut result)) => {
+            if method == "engine.commands"
+                && let Some(list) = result.as_array_mut()
+            {
+                list.extend(zotero::command_list());
+            }
+            reply(json!({"ok": true, "result": result}))
+        }
         Ok(Err(e)) => err(e),
         Err(_) => err("internal error (panic caught); the document may have been restored"),
     }
