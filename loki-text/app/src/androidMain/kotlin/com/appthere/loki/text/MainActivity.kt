@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture
 import kotlin.concurrent.thread
 import java.util.concurrent.ConcurrentHashMap
 import android.os.Bundle
+import android.view.KeyEvent
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
@@ -23,6 +24,10 @@ import android.print.PrintManager
 import java.io.FileOutputStream
 import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
@@ -255,6 +260,9 @@ private const val STATE_DOCUMENT = "loki.document"
 private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
     override fun setDocument(path: String?) { activity.document = path.orEmpty() }
 
+    // Back comes to the app only while closing would ask; otherwise it is Android's, predictive animation and all.
+    override fun setCloseAsks(asks: Boolean) { activity.back.isEnabled = asks }
+
     // Light icons over the dark theme, dark ones over the light, on the status bar and the navigation bar alike.
     override fun setDark(dark: Boolean) {
         val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -301,6 +309,19 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
 class MainActivity : ComponentActivity() {
     private val windowHost by lazy { AndroidWindowHost(this) }
 
+    /** Back over unsaved work, as a close request: the app asks, then closes the window or keeps it. */
+    private var closeRequests by mutableIntStateOf(0)
+
+    /**
+     * The window lost the foreground (Home, Recents, another app, a picker), after which Android may end the app
+     * unwarned. Paused, not stopped: Recents only pauses it, and a swipe there ends the app with no stop.
+     */
+    private var leaves by mutableIntStateOf(0)
+
+    internal val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { closeRequests++ }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app = applicationContext
@@ -308,6 +329,7 @@ class MainActivity : ComponentActivity() {
         // Edge to edge, the system bars' icons by the system's theme until the app says which theme it draws
         // (AndroidWindowHost.setDark), which can change without the activity being recreated.
         enableEdgeToEdge()
+        onBackPressedDispatcher.addCallback(this, back)
         // A document opened from another window arrives as a path in app storage. A window Android brings back after
         // ending the app has since moved on, perhaps: it says which document it had last.
         val restored = savedInstanceState?.getString(STATE_DOCUMENT)
@@ -317,13 +339,18 @@ class MainActivity : ComponentActivity() {
             // A window opened by New (a new document task) or for a file goes straight to the page; a launch shows the start screen.
             // A window that had no file starts on the start screen, where unsaved work is offered back.
             val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
-            App(initialPath = initial, startScreen = fresh, windowHost = windowHost, restoredWindow = restored != null, onNewWindow = { path ->
-                // Each document gets its own task, so it has its own entry in Recents.
-                val next = Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                if (path != null) next.putExtra(EXTRA_PATH, path)
-                startActivity(next)
-            })
+            App(
+                // Closed once its document is saved or given up: it leaves Recents, as a closed document does.
+                closeRequest = closeRequests, onClose = { finishAndRemoveTask() }, leaveRequest = leaves,
+                initialPath = initial, startScreen = fresh, windowHost = windowHost, restoredWindow = restored != null,
+                onNewWindow = { path ->
+                    // Each document gets its own task, so it has its own entry in Recents.
+                    val next = Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    if (path != null) next.putExtra(EXTRA_PATH, path)
+                    startActivity(next)
+                },
+            )
         }
     }
 
@@ -333,6 +360,20 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         document?.let { outState.putString(STATE_DOCUMENT, it) }
+    }
+
+    // Compose takes a Back key nothing else handles to clear the page's focus, so once the keyboard was down the first
+    // Back would only do that. While closing would ask, Back goes straight to the question. Dialogs, menus and the
+    // keyboard are windows of their own, and still take Back first.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        leaves++
     }
 
     // Pickers register on the visible window, not the one created last.

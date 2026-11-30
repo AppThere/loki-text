@@ -301,6 +301,11 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
                     sess.recovery_tick();
                     Ok(())
                 }
+                // The window is out of sight, and the system may end the app without warning.
+                "loki.recoveryCopyNow" => {
+                    sess.recovery_copy_now();
+                    Ok(())
+                }
                 // The user gave up the document's unsaved changes: its copy goes with them.
                 "loki.recoveryDiscard" => {
                     sess.discard_recovery_copy();

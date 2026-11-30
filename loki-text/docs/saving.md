@@ -70,8 +70,10 @@ user's file itself.
 - A file changed elsewhere after it was opened is overwritten with no warning.
 - Restoring a recovery copy waits for it, however long that takes: a restore can't be called off, and a copy arriving
   later would replace what the window shows by then.
-- A recovery copy is first made about ten seconds after a change; documents with a password get none. Back and
-  swipe-away don't ask (#84).
+- A recovery copy is first made about ten seconds after a change; documents with a password get none. Back over
+  unsaved work asks, then closes the window. Home, Recents and swipe-away can't ask: as the window goes out of sight,
+  unsaved work is copied at once, but Android may end the app before that copy is written, and keeps nothing of a
+  document with a password.
 - Only the latest few working copies of a file are kept besides those that still matter.
 - A provider that doesn't read back at once what was written makes a good save look failed, and the file's earlier
   contents are then put back over it. The work stays unsent, to be saved again.

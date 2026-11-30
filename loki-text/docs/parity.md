@@ -166,7 +166,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   and recovery of unsaved documents (`Recovery.kt`).
   Recovery: `loki-ffi` turns the engine's recovery on in the app's folder (`loki.enableRecovery`) and
   the app ticks it every two seconds (`loki.recoveryTick`); a copy of unsaved work is kept at most once
-  in ten seconds, after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
+  in ten seconds (and at once when the window goes out of sight, `loki.recoveryCopyNow`), after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
   and Restore opens it as an unsaved document. Don't save discards the copy. Tried on a device: type, wait,
   kill the app, relaunch, restore. The print preview
   shows the pages the window has drawn, so a far page may show only its number. On Android a recent

@@ -22,6 +22,10 @@ any pending snapshot, removes the current document's recovery generations, and f
 fails. Encrypted recovery is not implemented. Documents opened with a password keep recovery
 disabled for that session. Removing the password allows future recovery again.
 
+A host the system may end without warning once it is out of sight (Loki Text on Android, sent to
+the background) calls `Session::recovery_copy_now`, which copies every document whose copy is
+behind at once and waits until they are written.
+
 ## Several open documents
 
 Every dirty open document keeps its own copy, whether it is shown or not. A crash with several
