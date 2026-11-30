@@ -422,8 +422,6 @@ fun App(
     windowHost: WindowHost? = null,
     /** The system ended the app and has brought this window back on [initialPath]. */
     restoredWindow: Boolean = false,
-    /** Raised when the window goes out of sight, after which the system may end the app without warning. */
-    leaveRequest: Int = 0,
 ) {
     // Interface size (File menu): the controls, bars and dialogs drawn larger or smaller; the pages keep the screen's own
     // density, since they have a zoom of their own.
@@ -438,7 +436,7 @@ fun App(
     val pickFailure = remember { mutableStateOf<String?>(null) }
     val pickFailed: (String) -> Unit = remember { { pickFailure.value = it } }
     CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale), LocalPickFailed provides pickFailed) {
-        AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device, restoredWindow, pickFailure, leaveRequest)
+        AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device, restoredWindow, pickFailure)
     }
 }
 
@@ -462,7 +460,6 @@ private fun AppContent(
     pageDensity: Density,
     restoredWindow: Boolean,
     pickFailure: MutableState<String?>,
-    leaveRequest: Int,
 ) = AppTheme(AppSettings.value.theme) { themeChoice, setThemeChoice, darkTheme ->
     // The choice is kept for the next launch.
     val setTheme: (String) -> Unit = { c -> setThemeChoice(c); AppSettings.update { it.copy(theme = c) } }
@@ -1304,9 +1301,14 @@ private fun AppContent(
     // Whether closing would ask: where the system's Back closes windows, it comes to the app only then.
     val closeAsks = unsaved || savesUnderWay > 0
     LaunchedEffect(closeAsks, windowHost) { windowHost?.setCloseAsks(closeAsks) }
-    // Out of sight, the app may be ended with no warning: unsaved work is copied now, not when its turn comes.
-    LaunchedEffect(leaveRequest) {
-        if (leaveRequest > 0) engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryCopyNow") } } }
+    // Out of sight, the app may be ended with no warning: unsaved work is copied now, not when its turn comes. The window
+    // starts it as it goes, and it runs at once: an effect would wait for a frame, which Android may not draw while the
+    // window is out of sight (#92).
+    DisposableEffect(windowHost) {
+        windowHost?.whenLeaving {
+            scope.launch(Dispatchers.Default) { engineLock.withLock { runCatching { engine.call("loki.recoveryCopyNow") } } }
+        }
+        onDispose { windowHost?.whenLeaving(null) }
     }
     // A document is blank when nothing was typed and it has no file; opening another then reuses this window.
     fun isBlank() = docPath == null && !unsaved && (counts?.characters ?: 0) == 0
