@@ -1,6 +1,9 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.kit.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -397,7 +400,11 @@ fun CommandIconButton(
             onClick = onClick,
             enabled = disabledReason == null,
             colors = IconButtonDefaults.iconButtonColors(containerColor = if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
-            modifier = Modifier.size(32.dp),
+            // The icon says nothing, and the tooltip that does isn't part of the button.
+            modifier = Modifier.size(32.dp).semantics {
+                contentDescription = label
+                if (checked) selected = true
+            },
         ) { RibbonIcon(id) }
     }
     KeytipBadge(keytip)

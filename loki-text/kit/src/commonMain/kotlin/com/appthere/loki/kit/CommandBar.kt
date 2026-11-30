@@ -1,5 +1,8 @@
 package com.appthere.loki.kit
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -169,7 +172,12 @@ fun CommandIconButton(item: RibbonItem, disabledReason: String?, checked: Boolea
         state = rememberTooltipState(),
     ) {
         IconButton(
-            onClick = { onRun(item.id) }, enabled = disabledReason == null, modifier = Modifier.size(36.dp),
+            onClick = { onRun(item.id) }, enabled = disabledReason == null,
+            // The icon says nothing, and the tooltip that does isn't part of the button.
+            modifier = Modifier.size(36.dp).semantics {
+                contentDescription = item.label
+                if (checked) selected = true
+            },
             colors = if (checked) IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else IconButtonDefaults.iconButtonColors(),
         ) { icon(item.id) }
     }
