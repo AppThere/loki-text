@@ -47,6 +47,21 @@ from `iosApp/project.yml` and rebuilds both libraries in its build phase.
   lists the same phone twice (USB and wireless), name one: `adb -s <serial> install -r app-release.apk`, then
   `adb -s <serial> shell monkey -p com.appthere.loki.text -c android.intent.category.LAUNCHER 1`.
 
+## Test
+
+From `loki-text/`. The "Loki Text" CI job runs both, and also compiles the Android Kotlin, which the JVM tests don't
+(`./gradlew :app:compileDebugKotlinAndroid`, with the Android SDK):
+
+- `cargo test -p loki-ffi --locked`: the Rust bridge, with its copy of the engine's command list.
+- `./gradlew :kit:jvmTest :app:jvmTest`: the Kotlin tests, against the real engine, which Gradle builds first.
+
+While changing only Kotlin, add `-x buildEngine` to reuse the engine library already built. It must come from the
+current engine source, so leave the flag off after a merge or branch switch that changes Rust, and on the final run.
+
+On a machine short of memory, a bridge test build can stall at linking. Prefix it with
+`CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0` and pass `-j 2`. Afterwards `./gradlew --stop` frees the
+Gradle daemon's memory.
+
 ## Credits
 
 Ribbon icons are [Lucide](https://lucide.dev) (ISC licence; some derived from Feather, MIT),
