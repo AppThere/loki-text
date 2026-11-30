@@ -21,6 +21,12 @@ interface WindowHost {
     /** The window now holds the document at [path] (null: one with no file), to come back to if the app is ended. */
     fun setDocument(path: String?) {}
 
+    /**
+     * Closing the window now would ask first ([asks]: unsaved work, or a save on its way). A system whose Back closes
+     * windows (Android) then passes Back to the app as a close request, and leaves it alone otherwise.
+     */
+    fun setCloseAsks(asks: Boolean) {}
+
     /** Puts this window in or out of full screen. */
     fun setFullScreen(on: Boolean)
 

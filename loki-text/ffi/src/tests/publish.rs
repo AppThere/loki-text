@@ -192,3 +192,47 @@ fn markdown_source_typed_while_copying_is_not_taken_as_saved() {
     assert!(dirty(s));
     done(s, path);
 }
+
+/// Leaving the app, the system may end it with no warning: what is unsaved is copied at once, not ten seconds on.
+/// A document with a password gets no copy, as at any other time.
+#[test]
+fn copying_now_keeps_unsaved_work_without_waiting() {
+    let root = std::env::temp_dir().join(format!("loki-publish-copy-now-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dirs = [root.join("plain"), root.join("password")];
+    for (dir, password) in dirs.iter().zip([false, true]) {
+        let s = loki_session_new();
+        let r = call(s, "loki.enableRecovery", Some(&json!({"dir": dir.to_str().unwrap()}).to_string()));
+        assert_eq!(r["ok"], true, "{r}");
+        if password {
+            run(s, "file.encrypt", json!({"password": "correct horse battery"}));
+        }
+        run(s, "text.insert", json!({"text": "Typed just before leaving"}));
+        let r = call(s, "loki.recoveryCopyNow", None);
+        assert_eq!(r["ok"], true, "{r}");
+        // Ended, as the system may: nothing more is ticked or tidied.
+        // SAFETY: from `loki_session_new`, freed once.
+        unsafe { loki_session_free(s) };
+    }
+    assert_eq!(offered(&dirs[0]), 1, "the unsaved document is offered at the next start");
+    assert_eq!(offered(&dirs[1]), 0, "one with a password is not copied");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Changes given up ("Don't save") before their first copy stay given up: closing the window right after, which
+/// copies what is unsaved at once, must not bring them back at the next start.
+#[test]
+fn given_up_changes_are_not_copied_on_leaving() {
+    let dir = std::env::temp_dir().join(format!("loki-publish-given-up-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let s = loki_session_new();
+    let r = call(s, "loki.enableRecovery", Some(&json!({"dir": dir.to_str().unwrap()}).to_string()));
+    assert_eq!(r["ok"], true, "{r}");
+    run(s, "text.insert", json!({"text": "Given up"}));
+    assert_eq!(call(s, "loki.recoveryDiscard", None)["ok"], true);
+    assert_eq!(call(s, "loki.recoveryCopyNow", None)["ok"], true);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+    assert_eq!(offered(&dir), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}

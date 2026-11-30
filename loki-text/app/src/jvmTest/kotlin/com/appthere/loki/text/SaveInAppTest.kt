@@ -223,6 +223,27 @@ class SaveInAppTest {
         }
     }
 
+    /** A window that remembers what it was told about closing. */
+    private class ClosingHost : WindowHost by RestoredDocumentTest.Window() {
+        val asks = mutableListOf<Boolean>()
+        override fun setCloseAsks(asks: Boolean) { this.asks += asks }
+    }
+
+    // Android passes Back on to the app only while closing would ask; the rest of the time Back is the system's.
+    @Test fun theWindowIsToldWhenClosingWouldAsk() = runComposeUiTest {
+        val host = ClosingHost()
+        val files = Files().apply { answers.addAll(listOf("the drive is gone", null)) }
+        open(Window(files, document().path, host))
+        waitForText("Page 1 of 1")
+        waitUntil("told it wouldn't ask", 10_000) { host.asks.lastOrNull() == false }
+        chooseSave()
+        waitForText("the drive is gone")
+        onNodeWithText("OK").performClick()
+        waitUntil("told it would ask", 10_000) { host.asks.lastOrNull() == true }
+        chooseSave()
+        waitUntil("told it wouldn't ask, once saved", 20_000) { host.asks.lastOrNull() == false && !shows("Saving…") }
+    }
+
     // A copy in a format that keeps less is not taken for a change made on the way: the question says what happened, and
     // offers a format that keeps everything.
     @Test fun closingAfterSavingAsPlainTextOffersAWordDocument() = runComposeUiTest {

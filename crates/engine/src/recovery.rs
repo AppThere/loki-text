@@ -153,14 +153,47 @@ impl Session {
             self.recovery = Some(r);
         }
     }
+    /// Copies every open document whose copy is behind now, not when its interval comes round,
+    /// and waits until they are written. For a host the system may end without warning once it
+    /// is out of sight, as a phone app sent to the background. Documents with a password get no
+    /// copy, as at any other time.
+    pub fn recovery_copy_now(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(mut r) = self.recovery.take() {
+            let now = std::time::Instant::now();
+            for d in self.recovery_docs() {
+                if d.wants_copy {
+                    d.slot.due = d.slot.due.min(now);
+                }
+            }
+            // One job at a time: what is under way, then each copy (or discard) that is due,
+            // until none is.
+            loop {
+                if let Some(e) = r.receive(true) {
+                    self.apply_recovery(&mut r, e);
+                }
+                if let Err(e) = r.tick(self.recovery_docs(), now) {
+                    r.error = Some(e);
+                }
+                if !r.busy {
+                    break;
+                }
+            }
+            if let Some(e) = &r.error {
+                log::warn!("recovery: {e}");
+            }
+            self.recovery = Some(r);
+        }
+    }
     /// The user discarded the active document's unsaved changes without closing it (Don't Save
     /// when quitting): its recovery copy goes too, and another is made only after a further edit.
     pub fn discard_recovery_copy(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(r) = &mut self.recovery
-            && let Some(id) = self.recovery_slot.id.take()
-        {
-            r.close(id);
+        if let Some(r) = &mut self.recovery {
+            if let Some(id) = self.recovery_slot.id.take() {
+                r.close(id);
+            }
+            // Also before any copy was made: what was given up is never copied after.
             self.recovery_slot.revision = Some(self.rev());
         }
     }
