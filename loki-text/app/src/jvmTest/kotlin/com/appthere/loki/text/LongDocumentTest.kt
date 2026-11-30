@@ -64,6 +64,15 @@ class LongDocumentTest {
 
     private fun ComposeUiTest.waitFor(what: String, condition: () -> Boolean) = waitUntil(what, 25_000) { condition() }
 
+    /**
+     * Waits until the window shows the [pages]-page document and its first page is drawn. The window draws the blank
+     * document it starts with before the file has opened, so page 1 alone doesn't say the file is there.
+     */
+    private fun ComposeUiTest.waitForDocument(pages: Int) {
+        waitFor("the document") { onAllNodes(hasContentDescriptionExactly("Page $pages"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitFor("page 1") { drawn(1) > 0 }
+    }
+
     @Test fun theLastOfSixtyPagesIsDrawnWhenScrolledTo() = runComposeUiTest {
         val file = document {
             for (n in 1..60) {
@@ -72,7 +81,7 @@ class LongDocumentTest {
             }
         }
         setContent { Box(Modifier.size(1000.dp, 700.dp)) { App(initialPath = file.path) } }
-        waitFor("page 1") { drawn(1) > 0 }
+        waitForDocument(60)
         // Every page has its place, drawn or not.
         onNode(hasContentDescriptionExactly("Page 60"), useUnmergedTree = true).assertExists()
         assertTrue(drawn(60) == 0, "far pages are not held")
@@ -91,7 +100,7 @@ class LongDocumentTest {
             execute("caret.docStart")
         }
         setContent { Box(Modifier.size(1000.dp, 700.dp)) { App(initialPath = file.path) } }
-        waitFor("page 1") { drawn(1) > 0 }
+        waitForDocument(60)
         // A click puts the keyboard in the page area; then to the end of the document, and back.
         onNode(hasContentDescriptionExactly("Page 1"), useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
         waitForIdle()
