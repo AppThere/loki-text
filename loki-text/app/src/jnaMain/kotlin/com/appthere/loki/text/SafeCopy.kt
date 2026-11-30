@@ -45,7 +45,11 @@ internal fun safeCopy(source: File, target: CopyTarget, backups: File): CopyFail
         damagedBefore = false
     }
     // Named as the good version only once all of it is here.
-    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.renameTo(it) } ?: return nothingWritten
+    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.renameTo(it) } ?: run {
+        // A copy of the person's file, of no use now.
+        aside.delete()
+        return nothingWritten
+    }
     if (write(source, target) == Wrote.All && holds(target, source)) {
         backups.deleteRecursively()
         return null

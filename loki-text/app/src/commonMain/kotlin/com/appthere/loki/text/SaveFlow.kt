@@ -14,6 +14,10 @@ import com.appthere.loki.kit.announces
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +56,8 @@ internal fun savesDocument(command: String): Boolean = command == "file.save" ||
 internal fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
 internal fun keptLessThanAll(): String =
     tr("Saved as a copy: that format doesn't keep everything in the document, so it still counts as unsaved. To keep all of it, save it as a Word document.")
+/** What to say when the engine refused a command without saying why. */
+internal fun engineFailed(e: Throwable): String = e.message ?: tr("That didn't work, and no reason was given.")
 internal fun fileKeptAsItWas(): String = tr("The file couldn't be written. It still holds what it held before. Try again, or save to somewhere else.")
 internal fun neverReachedTheFile(): String =
     tr("This is your version that never reached your file, so it is not saved. Save to write it there.")
@@ -120,9 +126,12 @@ internal fun OpeningDocument(onStopWaiting: () -> Unit) {
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
+        // The only thing to do here, so the keyboard starts on it.
+        val focus = remember { FocusRequester() }
         CircularProgressIndicator()
         Text(tr("Opening your document…"), Modifier.announces(), color = MaterialTheme.colorScheme.onBackground)
-        TextButton(onStopWaiting) { Text(tr("Stop waiting")) }
+        TextButton(onStopWaiting, Modifier.focusRequester(focus)) { Text(tr("Stop waiting")) }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
 }
 
@@ -220,7 +229,8 @@ private suspend fun writeAndSend(
     if (written.held != null) onHeld()
     val why = withContext(Dispatchers.IO) {
         // What became of the file after a crash in the copy isn't known.
-        runCatching { publish(path, savesDocument(command)) }.getOrElse { println("copying $path failed: $it"); fileMayBeDamaged() }
+        // Only the kind of failure is logged: the path and the exception's message name the person's document.
+        runCatching { publish(path, savesDocument(command)) }.getOrElse { println("copying a file failed: ${it::class.simpleName}"); fileMayBeDamaged() }
     }
     if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
     val held = written.held as? JsonObject

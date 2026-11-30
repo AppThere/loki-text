@@ -639,7 +639,7 @@ private fun AppContent(
             revision++
             ""
         } catch (e: EngineException) {
-            e.message ?: "error"
+            engineFailed(e)
         }
     }
 
@@ -928,7 +928,7 @@ private fun AppContent(
                 onHeld = { unsaved = true; revision++ }, publish = usersFiles::publish,
             )
         } catch (e: EngineException) {
-            status = e.message ?: "error"
+            status = engineFailed(e)
             return null
         } finally {
             savesUnderWay--
@@ -1355,7 +1355,7 @@ private fun AppContent(
                 revision++
                 ""
             } catch (e: EngineException) {
-                e.message ?: "error"
+                engineFailed(e)
             } finally {
                 restoreLoading = false
             }
