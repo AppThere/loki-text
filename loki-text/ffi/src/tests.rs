@@ -50,6 +50,21 @@ fn hostile_arguments_are_errors_not_crashes() {
     }
 }
 
+/// Which document is open: the app names an untitled one by it, so it stays through edits and changes with a new one.
+#[test]
+fn command_state_says_which_document_is_open() {
+    let s = loki_session_new();
+    let document = |s| call(s, "loki.commandState", None)["result"]["document"].as_u64();
+    let first = document(s);
+    assert!(first.is_some(), "{}", call(s, "loki.commandState", None));
+    call(s, "engine.execute", Some(r#"{"command":"text.insert","params":{"text":"Draft"}}"#));
+    assert_eq!(document(s), first, "the same document after an edit");
+    call(s, "engine.execute", Some(r#"{"command":"file.new"}"#));
+    assert_ne!(document(s), first, "a new document");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
 #[test]
 fn command_state_reports_disabled_commands_and_toggles() {
     let s = loki_session_new();

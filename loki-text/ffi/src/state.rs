@@ -60,7 +60,8 @@ fn flag(v: &Value, k: &str) -> bool {
     v.get(k).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// `{"disabled": {id: reason}, "on": [id, …], "toggles": [id, …]}` for the session as it is now.
+/// `{"disabled": {id: reason}, "on": [id, …], "toggles": [id, …], "document": id}` for the session as it is now.
+/// `document` says which document is open: the same through edits, another for each new or opened one.
 pub fn command_state(sess: &mut Session) -> Value {
     let mut disabled = Map::new();
     for spec in sess.registry.all() {
@@ -120,6 +121,7 @@ pub fn command_state(sess: &mut Session) -> Value {
         "disabled": disabled,
         "on": on,
         "toggles": toggles(),
+        "document": sess.document_id(),
         "layout": layout_state(sess),
         "table": table,
         "picture": picture_state(sess),
