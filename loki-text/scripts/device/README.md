@@ -64,6 +64,20 @@ A stalled request carries on in the drive **even after the app has been stopped*
 `stallwrite` for `ok` then lets it open the file, which empties it. To end a stall with the file untouched, go to
 `offline` first.
 
+## What Android does that the tests don't show
+
+Each of these cost a run on the emulator to find.
+
+- **Back with a page focused.** The first Back with the keyboard up only hides it. After that, Compose takes a Back key
+  nothing else handles to clear the page's focus, so a Back the app wants must be taken before Compose sees it
+  (`MainActivity.dispatchKeyEvent`). `key('BACK')` sends the key, as three-button navigation does, and as a back
+  gesture does while the app targets SDK 35 without opting in to predictive back.
+- **Leaving.** Home and another app pause the window, then stop it. Recents (API 36) doesn't even pause it: the launcher
+  becomes the top window while the app stays resumed, and a swipe there ends the process with no further call
+  (`swipe_away()`). What must happen on leaving goes in `onPause` and in `onTopResumedActivityChanged(false)` (#92).
+- **The app's files.** A release build refuses `run-as`: reach `/data/data/com.appthere.loki.text` after `root()`, as
+  `app_files()` and `recovery_copies()` do.
+
 ## Sequences worth running after a change to saving
 
 Check what the app says, `drive_text(…)` and `app_files()` after each.
@@ -73,6 +87,9 @@ Check what the app says, `drive_text(…)` and `app_files()` after each.
 - A save during `cutonce` (the earlier contents come back) and during `cutwrite` (they can't).
 - Two windows on one file: give it up in one while the other's save is stalled.
 - `end_and_return(…)` with the drive `stallread`, then `offline`, then `ok`.
+- From `recovery_copies(clear=True)`, type, then `swipe_away()`, or `key('HOME')` and `force_stop()`: the next
+  `launch()` offers the document, and Restore brings its text back. Time how soon after leaving `recovery_copies()`
+  lists the copy: a swipe before that loses what was typed.
 - A backup: `bmgr enable true`, `bmgr transport com.android.localtransport/.LocalTransport`,
   `bmgr backupnow com.appthere.loki.text`, then list
   `/data/data/com.android.localtransport/files/1/_full/com.appthere.loki.text` as a tar.
