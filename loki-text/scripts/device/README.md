@@ -30,6 +30,14 @@ $sdk/platform-tools/adb -s emulator-5580 install -r build/testdrive/testdrive.ap
 
 Stop it with `adb -s emulator-5580 emu kill`.
 
+## Check it
+
+`python3 check.py`, from `scripts/device` with the app and Test Drive installed, runs the checks the JVM tests can't
+make: Back (asks; Cancel keeps the window; Don't save closes it and keeps nothing; with nothing unsaved it goes home),
+leaving (Home and a quick swipe in Recents keep the latest typing), and saving through Test Drive (a save that works,
+one refused, one cut off). Each prints PASS or FAIL with why, and the script exits non-zero if any failed. Give words
+to run only the checks whose names contain them: `python3 check.py back`. All of them take about four minutes.
+
 ## Drive it
 
 ```sh
