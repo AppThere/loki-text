@@ -1456,7 +1456,7 @@ private fun AppContent(
         val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
         qat.forEachIndexed { i, (label, command, shortcut) ->
             // Numbered from 1, as the toolbar's keytips are, beside the tab letters.
-            CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, keytip = if (i < 9) "${i + 1}" else null) {
+            CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, command in commandState.toggles, keytip = if (i < 9) "${i + 1}" else null) {
                 scope.launch { if (command in FILE_MENU_COMMANDS) runFileMenu(command) else runFromUi(command) }
             }
         }

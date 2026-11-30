@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,6 +92,8 @@ fun RibbonButton(
     shortcut: String = "",
     disabledReason: String? = null,
     checked: Boolean = false,
+    /** Is it a toggle? Then it says whether it is on or off. */
+    toggleable: Boolean = false,
     /** Whether pressing it opens a menu, which keytips then go on into. */
     opensMenu: Boolean = false,
     onClick: () -> Unit,
@@ -105,7 +109,13 @@ fun RibbonButton(
     ) {
         // Material pads a clickable Surface out to a 48 dp touch target; the ribbon's own sizes apply here.
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        Surface(onClick = onClick, enabled = disabledReason == null, shape = CONTROL_SHAPE, color = bg, modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
+        Surface(onClick = onClick, enabled = disabledReason == null, shape = CONTROL_SHAPE, color = bg,
+            modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f).semantics {
+                // An icon alone says nothing, and the tooltip that does isn't part of the button.
+                if (size == ButtonSize.Icon) contentDescription = label
+                if (toggleable) toggleableState = ToggleableState(checked)
+            },
+        ) {
             when (size) {
                 ButtonSize.Big -> Column(
                     Modifier.widthIn(min = 52.dp, max = 72.dp).padding(horizontal = 4.dp, vertical = 4.dp),

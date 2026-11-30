@@ -32,11 +32,35 @@ const VIEW_TOGGLES: &[(&str, &str)] = &[
 /// `view.state` `mode` values, with the command that selects each.
 const VIEW_MODES: &[(&str, &str)] = &[("print", "view.printLayout"), ("web", "view.webLayout"), ("draft", "view.draft"), ("outline", "view.outline")];
 
+/// The other commands `on` can name: set from the paragraph, the lists, the table and the document.
+const OTHER_TOGGLES: &[&str] = &[
+    "review.trackChanges",
+    "para.alignLeft",
+    "para.alignCenter",
+    "para.alignRight",
+    "para.justify",
+    "para.distribute",
+    "para.ltr",
+    "para.rtl",
+    "para.bullets",
+    "para.numbering",
+    "para.multilevel",
+    "table.viewGridlines",
+    "table.repeatHeader",
+    "table.rtl",
+];
+
+/// Every command that is on or off: what `on` can name. A button for one says which it is, off as well as on.
+fn toggles() -> Vec<&'static str> {
+    let pairs = CHAR_TOGGLES.iter().chain(VIEW_TOGGLES).chain(VIEW_MODES).map(|(_, id)| *id);
+    pairs.chain(OTHER_TOGGLES.iter().copied()).collect()
+}
+
 fn flag(v: &Value, k: &str) -> bool {
     v.get(k).and_then(Value::as_bool).unwrap_or(false)
 }
 
-/// `{"disabled": {id: reason}, "on": [id, …]}` for the session as it is now.
+/// `{"disabled": {id: reason}, "on": [id, …], "toggles": [id, …]}` for the session as it is now.
 pub fn command_state(sess: &mut Session) -> Value {
     let mut disabled = Map::new();
     for spec in sess.registry.all() {
@@ -95,6 +119,7 @@ pub fn command_state(sess: &mut Session) -> Value {
     json!({
         "disabled": disabled,
         "on": on,
+        "toggles": toggles(),
         "layout": layout_state(sess),
         "table": table,
         "picture": picture_state(sess),
