@@ -178,6 +178,10 @@ private class UriTarget(private val resolver: ContentResolver, private val uri: 
     override fun overwrite() = resolver.openOutputStream(uri, "wt")
 }
 
+/** Can the app still write the file at [uri]: picked in this run, or with a permission that lasts? */
+private fun canWrite(uri: String): Boolean =
+    uri in picked || app?.contentResolver?.persistedUriPermissions.orEmpty().any { it.uri.toString() == uri && it.isWritePermission }
+
 /** Copies a file the engine wrote in app storage over to the file the user picked, and checks that it got there. */
 actual fun publishFile(path: String, document: Boolean): String? {
     val resolver = app?.contentResolver ?: return fileKeptAsItWas()
@@ -185,7 +189,8 @@ actual fun publishFile(path: String, document: Boolean): String? {
     return when (copies.publish(path, document) { UriTarget(resolver, Uri.parse(it)) }) {
         PublishResult.Done -> null
         PublishResult.LinkLost -> fileLinkLost()
-        PublishResult.EarlierVersionKept -> fileKeptAsItWas()
+        // Trying again can't help a file the app may no longer use: the person has to choose it again.
+        PublishResult.EarlierVersionKept -> if (copies.sourceOf(path)?.let(::canWrite) == false) fileAccessLost() else fileKeptAsItWas()
         PublishResult.FileMayBeDamaged -> fileMayBeDamaged()
     }
 }

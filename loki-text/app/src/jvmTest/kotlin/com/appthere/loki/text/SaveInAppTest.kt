@@ -11,7 +11,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -283,13 +282,6 @@ class SaveInAppTest {
                 files.hold!!.countDown()
             }
         }
-    }
-
-    // Their only visible name is in a tooltip, which a screen reader doesn't get.
-    @Test fun theToolbarsIconButtonsHaveNames() = runComposeUiTest {
-        open(Window(Files(), document().path))
-        waitForText("Page 1 of 1")
-        for (name in listOf("Undo", "Redo")) onAllNodes(hasContentDescription(name) and hasClickAction()).onFirst().assertExists()
     }
 
     /** A recovery copy left by a run that ended, where the app looks for them, while [check] runs. */

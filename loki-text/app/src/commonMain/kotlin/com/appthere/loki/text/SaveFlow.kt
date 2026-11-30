@@ -56,6 +56,8 @@ internal fun fileKeptAsItWas(): String = tr("The file couldn't be written. It st
 internal fun neverReachedTheFile(): String =
     tr("This is your version that never reached your file, so it is not saved. Save to write it there.")
 internal fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a record of the save. Free some storage and try again.")
+internal fun fileAccessLost(): String =
+    tr("Loki Text may no longer change this file, so it still holds what it held before. Use Save As to choose the file again.")
 internal fun fileLinkLost(): String = tr("Loki Text no longer knows which file this is a copy of. Use Save As to choose the file again.")
 
 /**
