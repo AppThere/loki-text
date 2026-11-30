@@ -68,6 +68,10 @@ fn command_state_reports_disabled_commands_and_toggles() {
     let st = &call(s, "loki.commandState", None)["result"];
     assert!(on(st, "format.bold") && on(st, "para.alignCenter") && !on(st, "para.alignLeft"), "{st}");
     assert!(on(st, "view.webLayout") && !on(st, "view.printLayout"), "{st}");
+    // A toggle's button says it is off as well as on: so every toggle is listed, on or not, and nothing else is.
+    let toggles: Vec<&str> = st["toggles"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(st["on"].as_array().unwrap().iter().all(|id| toggles.contains(&id.as_str().unwrap())), "{st}");
+    assert!(toggles.contains(&"format.italic") && !toggles.contains(&"edit.undo"), "{st}");
     unsafe { loki_session_free(s) };
 }
 

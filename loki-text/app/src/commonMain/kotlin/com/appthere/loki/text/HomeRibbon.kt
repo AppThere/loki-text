@@ -100,6 +100,7 @@ internal fun Cmd(env: RibbonEnv, id: String, fallback: String, size: ButtonSize,
         shortcut = env.shortcut(id),
         disabledReason = env.reason(id),
         checked = id in env.state.on,
+        toggleable = id in env.state.toggles,
     ) { if (params == null) env.onRun(id) else env.onRunWith(id, params) }
 }
 

@@ -1,6 +1,10 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.kit.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -127,6 +131,8 @@ class CommandState(
     val styleCharacter: String? = null,
     /** The selected SmartArt graphic's outline, or null when none is selected. */
     val smartArt: List<SmartArtItem>? = null,
+    /** Every command that is on or off, on or not: their buttons say which. */
+    val toggles: Set<String> = emptySet(),
 ) {
     companion object {
         val EMPTY = CommandState(emptyMap(), emptySet())
@@ -182,6 +188,7 @@ fun parseCommandState(state: JsonElement): CommandState {
         styleParagraph = ((o["styleAt"] as? JsonObject)?.get("paragraph") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
         styleCharacter = ((o["styleAt"] as? JsonObject)?.get("character") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
         smartArt = parseSmartArt(o["smartArt"]),
+        toggles = (o["toggles"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.toSet(),
     )
 }
 
@@ -381,6 +388,8 @@ fun CommandIconButton(
     disabledReason: String? = null,
     /** A toggle that is on, drawn pressed. */
     checked: Boolean = false,
+    /** Is it a toggle? Then it says whether it is on or off. */
+    toggleable: Boolean = false,
     /** A keytip of its own (the Quick Access Toolbar's numbers); null to be given one with the open tab's controls. */
     keytip: String? = null,
     onClick: () -> Unit,
@@ -397,7 +406,11 @@ fun CommandIconButton(
             onClick = onClick,
             enabled = disabledReason == null,
             colors = IconButtonDefaults.iconButtonColors(containerColor = if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
-            modifier = Modifier.size(32.dp),
+            // The icon says nothing, and the tooltip that does isn't part of the button.
+            modifier = Modifier.size(32.dp).semantics {
+                contentDescription = label
+                if (toggleable) toggleableState = ToggleableState(checked)
+            },
         ) { RibbonIcon(id) }
     }
     KeytipBadge(keytip)
@@ -510,17 +523,17 @@ private fun RibbonTabRow(
 /** [CommandIconButton] for a ribbon item, with its state from [state]. */
 @Composable
 internal fun StatefulIconButton(item: RibbonItem, state: CommandState, onRun: (String) -> Unit) =
-    CommandIconButton(item.id, item.label, item.shortcut, state.disabled[item.id], item.id in state.on) { onRun(item.id) }
+    CommandIconButton(item.id, item.label, item.shortcut, state.disabled[item.id], item.id in state.on, item.id in state.toggles) { onRun(item.id) }
 
 /** A large button with the command's name under its icon, with its state from [state]. */
 @Composable
 internal fun StatefulBigButton(item: RibbonItem, state: CommandState, onRun: (String) -> Unit) =
-    RibbonButton(item.id, item.label, ButtonSize.Big, item.shortcut, state.disabled[item.id], item.id in state.on) { onRun(item.id) }
+    RibbonButton(item.id, item.label, ButtonSize.Big, item.shortcut, state.disabled[item.id], item.id in state.on, toggleable = item.id in state.toggles) { onRun(item.id) }
 
 /** A small button with the command's name beside its icon. */
 @Composable
 internal fun StatefulLabeledButton(item: RibbonItem, state: CommandState, onRun: (String) -> Unit) =
-    RibbonButton(item.id, item.label, ButtonSize.Labeled, item.shortcut, state.disabled[item.id], item.id in state.on) { onRun(item.id) }
+    RibbonButton(item.id, item.label, ButtonSize.Labeled, item.shortcut, state.disabled[item.id], item.id in state.on, toggleable = item.id in state.toggles) { onRun(item.id) }
 
 /** The "more commands" entry of a group, as a labelled button. */
 @Composable

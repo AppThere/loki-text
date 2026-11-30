@@ -1,5 +1,9 @@
 package com.appthere.loki.kit
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,6 +108,8 @@ fun CommandBar(
     tabs: List<RibbonTab>,
     disabled: Map<String, String>,
     on: Set<String>,
+    /** Every command that is on or off, on or not: their buttons say which. */
+    toggles: Set<String> = emptySet(),
     /** Has this command an icon? One with an icon and no value to ask for is a button. */
     hasIcon: (id: String) -> Boolean = { false },
     icon: @Composable (id: String) -> Unit = {},
@@ -146,7 +152,7 @@ fun CommandBar(
                 VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
                 val buttons = g.items.filter { hasIcon(it.id) && !it.needsInput }
                 val rest = g.items - buttons.toSet()
-                for (item in buttons) CommandIconButton(item, disabled[item.id], item.id in on, icon, onRun)
+                for (item in buttons) CommandIconButton(item, disabled[item.id], item.id in on, icon, onRun, toggleable = item.id in toggles)
                 // The menu keeps the group's name even beside its buttons: "More" would say nothing about what is in it.
                 if (rest.isNotEmpty()) CommandMenuButton(g.name.ifEmpty { tab.name }, rest, disabled, on, onRun, hasIcon, icon)
             }
@@ -161,7 +167,11 @@ fun CommandBar(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CommandIconButton(item: RibbonItem, disabledReason: String?, checked: Boolean, icon: @Composable (id: String) -> Unit, onRun: (String) -> Unit) {
+fun CommandIconButton(
+    item: RibbonItem, disabledReason: String?, checked: Boolean, icon: @Composable (id: String) -> Unit, onRun: (String) -> Unit,
+    /** Is it a toggle? Then it says whether it is on or off. */
+    toggleable: Boolean = false,
+) {
     val tip = if (item.shortcut.isEmpty()) item.label else "${item.label}  (${displayShortcut(item.shortcut)})"
     TooltipBox(
         positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
@@ -169,7 +179,12 @@ fun CommandIconButton(item: RibbonItem, disabledReason: String?, checked: Boolea
         state = rememberTooltipState(),
     ) {
         IconButton(
-            onClick = { onRun(item.id) }, enabled = disabledReason == null, modifier = Modifier.size(36.dp),
+            onClick = { onRun(item.id) }, enabled = disabledReason == null,
+            // The icon says nothing, and the tooltip that does isn't part of the button.
+            modifier = Modifier.size(36.dp).semantics {
+                contentDescription = item.label
+                if (toggleable) toggleableState = ToggleableState(checked)
+            },
             colors = if (checked) IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else IconButtonDefaults.iconButtonColors(),
         ) { icon(item.id) }
     }
