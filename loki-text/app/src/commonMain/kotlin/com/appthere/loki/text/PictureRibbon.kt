@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -184,9 +185,10 @@ private fun PresetMenu(env: RibbonEnv, id: String, fallback: String, choices: Li
 @Composable
 private fun ChangePictureButton(env: RibbonEnv) {
     val scope = rememberCoroutineScope()
+    val pickFailed = LocalPickFailed.current
     RibbonButton("picture.change", env.label("picture.change", "Change Picture"), ButtonSize.Labeled, disabledReason = env.reason("picture.change")) {
         scope.launch {
-            val path = withContext(Dispatchers.Default) { pickFile(save = false) } ?: return@launch
+            val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
             env.onRunWith("picture.change", buildJsonObject { put("path", path) })
         }
     }

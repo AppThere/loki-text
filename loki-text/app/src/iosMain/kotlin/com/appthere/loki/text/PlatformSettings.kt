@@ -50,10 +50,14 @@ private fun resolve(r: RecentDocument): NSURL? {
     return NSURL.URLByResolvingBookmarkData(mark, options = 0u, relativeToURL = null, bookmarkDataIsStale = null, error = null)
 }
 
-actual fun recentAvailable(r: RecentDocument): Boolean = resolve(r) != null || NSFileManager.defaultManager.fileExistsAtPath(r.path)
+actual fun recentAvailable(r: RecentDocument): Boolean =
+    if (r.uri != null) resolve(r) != null else NSFileManager.defaultManager.fileExistsAtPath(r.path)
 
-/** A fresh copy of [r]'s document where its bookmark still resolves (so Save writes back to it), else the staged file. */
+/**
+ * A fresh copy of [r]'s document, where its bookmark still resolves (so Save writes back to it). A document picked from
+ * outside the app that can't be read gets no older copy in its place.
+ */
 actual fun materializeRecent(r: RecentDocument): String? =
-    resolve(r)?.let { stage(it) } ?: r.path.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }
+    if (r.uri != null) resolve(r)?.let { stage(it) } else r.path.takeIf { NSFileManager.defaultManager.fileExistsAtPath(it) }
 
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()

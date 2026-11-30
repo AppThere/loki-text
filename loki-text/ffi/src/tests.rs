@@ -1212,4 +1212,5 @@ fn this_workspaces_patches_are_the_roots() {
 }
 
 mod plurals;
+mod publish;
 mod zotero;

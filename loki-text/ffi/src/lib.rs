@@ -24,6 +24,7 @@ use wordcraft_mcp::{Backend, Headless};
 mod dialogs;
 mod plurals;
 mod pointer;
+mod publish;
 mod state;
 mod zotero;
 
@@ -40,6 +41,8 @@ pub struct LokiSession {
     slice_layers: Option<SliceLayers>,
     /// The Zotero command in flight, if one is (see `zotero`).
     zotero: zotero::ZoteroLink,
+    /// The save waiting to reach the user's file, if one is (see `publish`).
+    held: publish::Held,
 }
 
 /// A page's layers, kept from strip to strip: building them takes the whole page, which in a reflowing view is the
@@ -93,6 +96,7 @@ pub extern "C" fn loki_session_new() -> *mut LokiSession {
             layout_seen: (Weak::new(), 0),
             slice_layers: None,
             zotero: Default::default(),
+            held: Default::default(),
         }))
     })
     .unwrap_or(ptr::null_mut())
@@ -142,6 +146,14 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading the selection"),
+        };
+    }
+    if method == "loki.holdUnsaved" || method == "loki.confirmSaved" {
+        let (held, sess) = (&mut session.held, &mut session.inner.session);
+        let hold = method == "loki.holdUnsaved";
+        return match catch_unwind(AssertUnwindSafe(|| if hold { publish::hold(held, sess) } else { publish::confirm(held, sess, &params) })) {
+            Ok(v) => reply(json!({"ok": true, "result": v})),
+            Err(_) => err("internal error (panic caught) saving"),
         };
     }
     if method == "loki.pluralTable" {

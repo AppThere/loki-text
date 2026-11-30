@@ -60,7 +60,7 @@ import org.jetbrains.skia.ImageInfo
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap =
     Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
 
-actual fun pickFile(save: Boolean, suggestedName: String): String? {
+actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
     val dialog = FileDialog(null as Frame?, if (save) tr("Save As") else tr("Open"), if (save) FileDialog.SAVE else FileDialog.LOAD)
     if (save && suggestedName.isNotBlank()) dialog.file = suggestedName
     dialog.isVisible = true
@@ -68,7 +68,16 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     return java.io.File(dialog.directory ?: "", name).path
 }
 
-actual fun publishFile(path: String) {}
+// The picker gave a real path, which the engine has written.
+actual fun publishFile(path: String, document: Boolean): String? = null
+
+actual fun hasUnpublishedChanges(path: String): Boolean = false
+
+actual fun preparePublish(path: String): (() -> Unit)? = {}
+
+actual fun discardUnpublished(path: String) {}
+
+actual fun reopenedCopy(path: String): String? = path
 
 actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
 

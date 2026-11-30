@@ -19,6 +19,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.dataWithContentsOfURL
+import platform.Foundation.isEqualToData
 import platform.Foundation.writeToFile
 import platform.Foundation.writeToURL
 import platform.UIKit.UIApplication
@@ -147,11 +148,15 @@ internal fun <T> scoped(url: NSURL, block: () -> T): T {
  * first (a placeholder is moved there), then returns a path that [publishFile] copies to that place once the engine has
  * written it. Blocks until the picker closes; call off the main thread.
  */
-actual fun pickFile(save: Boolean, suggestedName: String): String? = if (save) pickSave(suggestedName) else pickOpen()
+actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? =
+    if (save) pickSave(suggestedName) { failed(pickedFileNotReady(true)) } else pickOpen { failed(pickedFileNotReady(false)) }
 
-private fun pickOpen(): String? {
+private fun pickOpen(failed: () -> Unit): String? {
     val url = present { UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = false) } ?: return null
-    return stage(url)
+    return stage(url) ?: run {
+        failed()
+        null
+    }
 }
 
 /** A fresh copy of the document at [url] under the app's temporary directory, remembered as its source; null when unreadable. */
@@ -164,14 +169,19 @@ internal fun stage(url: NSURL): String? {
     return path
 }
 
-private fun pickSave(suggestedName: String): String? {
+/** [failed] is told when there is nowhere to put what is to be saved: not when the person closes the picker. */
+private fun pickSave(suggestedName: String, failed: () -> Unit): String? {
+    fun cannot(): String? {
+        failed()
+        return null
+    }
     val name = safeName(suggestedName, "Untitled.docx")
-    val dir = stagingDir("save") ?: return null
+    val dir = stagingDir("save") ?: return cannot()
     // The export picker moves an existing file, so it is given an empty one of the right name to place.
     val placeholder = "$dir/placeholder/$name"
     val fm = NSFileManager.defaultManager
-    if (!ensureDir("$dir/placeholder")) return null
-    if (!fm.createFileAtPath(placeholder, contents = null, attributes = null)) return null
+    if (!ensureDir("$dir/placeholder")) return cannot()
+    if (!fm.createFileAtPath(placeholder, contents = null, attributes = null)) return cannot()
     val dest = present { UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder)), asCopy = false) }
         ?: return null
     val path = "$dir/" + safeName(dest.lastPathComponent, name)
@@ -179,13 +189,54 @@ private fun pickSave(suggestedName: String): String? {
     return path
 }
 
-/** Copies a document the engine wrote to a staged path over to the file the user picked. Failure leaves Save As open to them. */
-actual fun publishFile(path: String) {
-    val dest = withSources { this[path] } ?: return
-    val data = NSData.dataWithContentsOfFile(path) ?: return
-    // Atomic writes need a temporary file beside the destination, which a document provider may refuse.
-    scoped(dest) { data.writeToURL(dest, atomically = false) }
+/** The files a failed save may have damaged, while the app runs: until a save to one works, none says it is as it was. */
+private val damaged = mutableSetOf<String>()
+// Saves to different files run side by side.
+private val damagedLock = NSLock()
+
+private fun <T> withDamaged(block: MutableSet<String>.() -> T): T {
+    damagedLock.lock()
+    try {
+        return damaged.block()
+    } finally {
+        damagedLock.unlock()
+    }
 }
+
+/** Copies a document the engine wrote to a staged path over to the file the user picked, and checks that it got there. */
+actual fun publishFile(path: String, document: Boolean): String? {
+    val dest = withSources { this[path] }
+        // A staged copy whose link has gone (the app was ended) must say so; any other path is the file itself.
+        ?: return if (listOf("open/", "save/").any { path.startsWith(NSTemporaryDirectory() + it) }) fileLinkLost() else null
+    val key = dest.absoluteString ?: path
+    fun untouched() = if (withDamaged { key in this }) fileMayBeDamaged() else fileKeptAsItWas()
+    val data = NSData.dataWithContentsOfFile(path) ?: return untouched()
+    return scoped(dest) {
+        fun holds(bytes: NSData) = NSData.dataWithContentsOfURL(dest)?.isEqualToData(bytes) == true
+        // A file whose contents can't be kept isn't written over.
+        val earlier = NSData.dataWithContentsOfURL(dest) ?: return@scoped untouched()
+        // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
+        if (data.writeToURL(dest, atomically = false) && holds(data)) {
+            withDamaged { remove(key) }
+            null
+        } else if (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier))) {
+            untouched()
+        } else {
+            withDamaged { add(key) }
+            fileMayBeDamaged()
+        }
+    }
+}
+
+// iOS keeps no such mark yet: its link to the file is in memory, so after a restart a save says to use Save As.
+actual fun hasUnpublishedChanges(path: String): Boolean = false
+
+actual fun preparePublish(path: String): (() -> Unit)? = {}
+
+actual fun discardUnpublished(path: String) {}
+
+// iOS brings no window back on a staged path.
+actual fun reopenedCopy(path: String): String? = path
 
 /** The document the staged [path] came from, or null when the path is the document. */
 internal fun pickedSource(path: String): NSURL? = withSources { this[path] }

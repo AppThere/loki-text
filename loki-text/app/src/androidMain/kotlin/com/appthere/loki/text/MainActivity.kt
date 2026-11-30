@@ -10,6 +10,8 @@ import android.provider.OpenableColumns
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import kotlin.concurrent.thread
+import java.util.concurrent.ConcurrentHashMap
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -45,11 +47,21 @@ private var activity: MainActivity? = null
 /** App-private storage that outlives the cache, for the settings file; null before the activity exists. */
 internal fun activityFilesDir(): File? = activity?.filesDir
 
+/** The application's context, which lasts as long as the process: saving a file doesn't wait on a window. */
+private var app: android.content.Context? = null
+
+/** The copies of the user's files, in files Android doesn't clear away as it may the cache. */
+private val staging: Staging? by lazy {
+    // The folders here are the ones the backup rules (res/xml) leave out.
+    app?.let { Staging(File(it.filesDir, "documents"), listOf(File(it.cacheDir, "open"), File(it.cacheDir, "save")), File(it.filesDir, "save-backups")) }
+        ?.also { copies -> thread(name = "loki-tidy", isDaemon = true) { copies.tidy(System.currentTimeMillis()) } }
+}
+
+/** The documents picked in this run: readable now, even from a provider that gives no access that lasts. */
+private val picked: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
 /** The running activity as a context, for services that outlive it (speech); null before it exists. */
 internal fun activityContext(): android.content.Context? = activity
-
-/** A saved document waits here, in app storage, until [publishFile] copies it to the place the user chose. */
-private val pendingSaves = HashMap<String, Uri>()
 
 private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -81,7 +93,7 @@ private fun safeName(name: String?, fallback: String) =
  * in app storage and [publishFile] copies it to the chosen place once the engine has written it.
  * Blocks until the picker closes; call off the UI thread.
  */
-actual fun pickFile(save: Boolean, suggestedName: String): String? {
+actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
     val host = activity ?: return null
     val result = CompletableFuture<Uri?>()
     host.runOnUiThread {
@@ -98,7 +110,11 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     val uri = try { result.get() } catch (e: Exception) { null } ?: return null
     // Keep access to the document after this run, so it can be reopened from the recent list. Not every provider allows it.
     keepAccess(host, uri, write = true)
-    return stage(host, uri, save, suggestedName)
+    picked += uri.toString()
+    return stage(host.contentResolver, uri, save, suggestedName) ?: run {
+        failed(pickedFileNotReady(save))
+        null
+    }
 }
 
 /** Asks Android to keep the grant on [uri] across restarts (read and write; read only when the provider won't give write). */
@@ -109,52 +125,74 @@ private fun keepAccess(host: MainActivity, uri: Uri, write: Boolean) {
 }
 
 /**
- * Puts what [uri] names where the engine can reach it: for Open a fresh copy under app storage, in a folder of its own
- * (two documents of the same name from different places must not share a file), and for Save a path to write to that
- * [publishFile] later copies to [uri]. Returns the path, or null when the document can't be read.
+ * Puts what [uri] names where the engine can reach it (see [Staging]): for Open the app's copy of the document, and for
+ * Save a path to write to that [publishFile] later copies to [uri]. Returns the path, or null when it can't be had.
  */
-private fun stage(host: MainActivity, uri: Uri, save: Boolean, suggestedName: String): String? {
-    val resolver = host.contentResolver
-    val dir = File(host.cacheDir, (if (save) "save/" else "open/") + Integer.toHexString(uri.toString().hashCode())).apply { mkdirs() }
-    var name = safeName(resolver.displayName(uri), "document.docx")
+private fun stage(resolver: ContentResolver, uri: Uri, save: Boolean, suggestedName: String): String? {
+    val copies = staging ?: return null
+    var name = safeName(runCatching { resolver.displayName(uri) }.getOrNull(), "document.docx")
     // A provider may drop the extension; the engine picks the format from it.
     if (save && '.' !in name) name += "." + suggestedName.substringAfterLast('.', "docx").ifEmpty { "docx" }
-    val file = File(dir, name)
-    return try {
-        if (!save) resolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } } ?: return null
-        // Save writes back to the document the user opened (when the provider allows writing).
-        pendingSaves[file.path] = uri
-        file.path
-    } catch (e: Exception) {
-        null
-    }
+    val file = if (save) copies.forSave(uri.toString(), name) else copies.open(uri.toString(), name) { resolver.openInputStream(uri) }
+    return file?.path
 }
 
 /** The document a staged [path] came from, as a string a later run can use to find it again. */
-actual fun documentSource(path: String): String? = pendingSaves[path]?.toString()
+actual fun documentSource(path: String): String? = staging?.sourceOf(path)
 
-/** True while the file is still staged, or while Android still lets this app read the document it came from. */
+/**
+ * True for a file in the app's reach. For a document from a provider that is one with an unsent version here, or that
+ * Android still lets this app read; the app's own copy of it says nothing about that.
+ */
 actual fun recentAvailable(r: RecentDocument): Boolean {
-    if (File(r.path).isFile) return true
-    val uri = r.uri ?: return false
-    val host = activity ?: return false
-    return host.contentResolver.persistedUriPermissions.any { it.uri.toString() == uri && it.isReadPermission }
+    val uri = r.uri ?: return File(r.path).isFile
+    if (uri in picked || staging?.hasUnsent(uri) == true) return true
+    return app?.contentResolver?.persistedUriPermissions.orEmpty().any { it.uri.toString() == uri && it.isReadPermission }
 }
 
-/** A path the engine can open for [r]: a fresh copy of the document where Android still grants it, else the staged file. */
+/** A path the engine can open for [r]: a new copy of its document (see [Staging.open]), or a file of the app's own. */
 actual fun materializeRecent(r: RecentDocument): String? {
-    val host = activity
-    val uri = r.uri?.let { runCatching { Uri.parse(it) }.getOrNull() }
-    if (host != null && uri != null) stage(host, uri, save = false, suggestedName = "")?.let { return it }
-    return r.path.takeIf { File(it).isFile }
+    // A document from a provider is fetched, or is its unsent version. An older copy never stands in for it.
+    val uri = r.uri ?: return r.path.takeIf { File(it).isFile }
+    val resolver = app?.contentResolver ?: return null
+    return stage(resolver, Uri.parse(uri), save = false, suggestedName = "")
 }
 
-/** Copies a document Save As wrote to app storage over to the file the user picked. */
-actual fun publishFile(path: String) {
-    val host = activity ?: return
-    val uri = pendingSaves[path] ?: return
-    // A read-only source (or a revoked grant) must not crash the app; Save As remains.
-    runCatching { host.contentResolver.openOutputStream(uri, "wt")?.use { out -> File(path).inputStream().use { it.copyTo(out) } } }
+actual fun hasUnpublishedChanges(path: String): Boolean = staging?.isUnsent(path) == true
+
+actual fun preparePublish(path: String): (() -> Unit)? = staging?.let { it.prepare(path) }
+
+actual fun discardUnpublished(path: String) { staging?.discard(path) }
+
+actual fun reopenedCopy(path: String): String? {
+    val source = staging?.sourceOf(path) ?: return path
+    val resolver = app?.contentResolver ?: return null
+    return stage(resolver, Uri.parse(source), save = false, suggestedName = "")
+}
+
+/** The user's document behind [uri], as [safeCopy] reads and writes it. */
+private class UriTarget(private val resolver: ContentResolver, private val uri: Uri) : CopyTarget {
+    override fun read() = resolver.openInputStream(uri)
+
+    // "wt": a plain "w" leaves a longer earlier version's tail behind with some providers.
+    override fun overwrite() = resolver.openOutputStream(uri, "wt")
+}
+
+/** Can the app still write the file at [uri]: picked in this run, or with a permission that lasts? */
+private fun canWrite(uri: String): Boolean =
+    uri in picked || app?.contentResolver?.persistedUriPermissions.orEmpty().any { it.uri.toString() == uri && it.isWritePermission }
+
+/** Copies a file the engine wrote in app storage over to the file the user picked, and checks that it got there. */
+actual fun publishFile(path: String, document: Boolean): String? {
+    val resolver = app?.contentResolver ?: return fileKeptAsItWas()
+    val copies = staging ?: return fileKeptAsItWas()
+    return when (copies.publish(path, document) { UriTarget(resolver, Uri.parse(it)) }) {
+        PublishResult.Done -> null
+        PublishResult.LinkLost -> fileLinkLost()
+        // Trying again can't help a file the app may no longer use: the person has to choose it again.
+        PublishResult.EarlierVersionKept -> if (copies.sourceOf(path)?.let(::canWrite) == false) fileAccessLost() else fileKeptAsItWas()
+        PublishResult.FileMayBeDamaged -> fileMayBeDamaged()
+    }
 }
 
 /** A new file per job: the print service reads it after we return, so a later job must not overwrite it. */
@@ -207,11 +245,16 @@ actual fun setClipboardText(text: String) {
 
 private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
 
+/** The saved-state key for a window's document. */
+private const val STATE_DOCUMENT = "loki.document"
+
 /**
  * Android's side of View › Window: each document is a task of its own, which Recents and the system place. Switching
  * brings another document's task to the front; full screen hides the system bars. Placing windows is the system's.
  */
 private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
+    override fun setDocument(path: String?) { activity.document = path.orEmpty() }
+
     // Light icons over the dark theme, dark ones over the light, on the status bar and the navigation bar alike.
     override fun setDark(dark: Boolean) {
         val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -260,16 +303,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app = applicationContext
         activity = this
         // Edge to edge, the system bars' icons by the system's theme until the app says which theme it draws
         // (AndroidWindowHost.setDark), which can change without the activity being recreated.
         enableEdgeToEdge()
-        // A document opened from another window arrives as a path in app storage.
-        val initial = intent?.getStringExtra(EXTRA_PATH)
+        // A document opened from another window arrives as a path in app storage. A window Android brings back after
+        // ending the app has since moved on, perhaps: it says which document it had last.
+        val restored = savedInstanceState?.getString(STATE_DOCUMENT)
+        document = restored
+        val initial = restoredDocument(restored, intent?.getStringExtra(EXTRA_PATH))
         setContent {
             // A window opened by New (a new document task) or for a file goes straight to the page; a launch shows the start screen.
-            val fresh = initial == null && (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0
-            App(initialPath = initial, startScreen = fresh, windowHost = windowHost, onNewWindow = { path ->
+            // A window that had no file starts on the start screen, where unsaved work is offered back.
+            val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
+            App(initialPath = initial, startScreen = fresh, windowHost = windowHost, restoredWindow = restored != null, onNewWindow = { path ->
                 // Each document gets its own task, so it has its own entry in Recents.
                 val next = Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
@@ -277,6 +325,14 @@ class MainActivity : ComponentActivity() {
                 startActivity(next)
             })
         }
+    }
+
+    /** The window's document as saved state keeps it: its path, or empty for none; null before the app has said. */
+    internal var document: String? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        document?.let { outState.putString(STATE_DOCUMENT, it) }
     }
 
     // Pickers register on the visible window, not the one created last.

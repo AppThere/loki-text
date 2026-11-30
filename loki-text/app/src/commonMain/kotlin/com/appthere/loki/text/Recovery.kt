@@ -23,6 +23,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import com.appthere.loki.kit.announces
 
 /** A copy of unsaved work the engine kept from an earlier run (a crash, or a window closed without saving). */
 internal data class RecoveryCopy(val id: String, val name: String, val savedAt: String)
@@ -55,7 +56,13 @@ internal fun savedAtLabel(savedAt: String): String {
 
 /** The copies, each with Restore and Discard. */
 @Composable
-internal fun RecoveryList(copies: List<RecoveryCopy>, onRestore: (RecoveryCopy) -> Unit, onDiscard: (RecoveryCopy) -> Unit, modifier: Modifier = Modifier) {
+internal fun RecoveryList(
+    copies: List<RecoveryCopy>,
+    onRestore: (RecoveryCopy) -> Unit,
+    onDiscard: (RecoveryCopy) -> Unit,
+    modifier: Modifier = Modifier,
+    canRestore: Boolean = true,
+) {
     Column(modifier.fillMaxWidth()) {
         for (c in copies) {
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -63,7 +70,7 @@ internal fun RecoveryList(copies: List<RecoveryCopy>, onRestore: (RecoveryCopy) 
                     Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (c.savedAt.isNotEmpty()) Text(trf("Kept {when}", "when" to savedAtLabel(c.savedAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onRestore(c) }) { Text(tr("Restore")) }
+                TextButton(onClick = { onRestore(c) }, enabled = canRestore) { Text(tr("Restore")) }
                 TextButton(onClick = { onDiscard(c) }) { Text(tr("Discard")) }
             }
             HorizontalDivider()
@@ -73,7 +80,14 @@ internal fun RecoveryList(copies: List<RecoveryCopy>, onRestore: (RecoveryCopy) 
 
 /** File › Recover Unsaved Documents. */
 @Composable
-internal fun RecoveryDialog(state: RecoveryState, onRestore: (RecoveryCopy) -> Unit, onDiscard: (RecoveryCopy) -> Unit, onDismiss: () -> Unit) {
+internal fun RecoveryDialog(
+    state: RecoveryState,
+    onRestore: (RecoveryCopy) -> Unit,
+    onDiscard: (RecoveryCopy) -> Unit,
+    /** Why nothing can be restored just now; null when it can. */
+    restoreWaits: String? = null,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Recover unsaved documents")) },
@@ -84,7 +98,8 @@ internal fun RecoveryDialog(state: RecoveryState, onRestore: (RecoveryCopy) -> U
                     state.copies.isEmpty() -> Text(tr("There are no unsaved documents to recover."))
                     else -> {
                         Text(tr("Restore opens a copy as a new, unsaved document; Save As keeps it. Discard deletes the copy for good."), style = MaterialTheme.typography.bodySmall)
-                        RecoveryList(state.copies, onRestore, onDiscard)
+                        restoreWaits?.let { Text(it, Modifier.announces(), color = MaterialTheme.colorScheme.error) }
+                        RecoveryList(state.copies, onRestore, onDiscard, canRestore = restoreWaits == null)
                     }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

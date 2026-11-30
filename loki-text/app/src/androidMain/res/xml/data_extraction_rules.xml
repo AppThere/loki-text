@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 on. The app's copies of documents are private and large: they stay out of backups and transfers. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="documents/" />
+        <exclude domain="file" path="save-backups/" />
+        <exclude domain="file" path="recovery/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="documents/" />
+        <exclude domain="file" path="save-backups/" />
+        <exclude domain="file" path="recovery/" />
+    </device-transfer>
+</data-extraction-rules>

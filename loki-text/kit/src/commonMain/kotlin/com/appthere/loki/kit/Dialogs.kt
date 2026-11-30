@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -147,7 +148,8 @@ fun CommandFormDialog(
                 FieldControl(
                     f, values[f.name].orEmpty(), required = !(f.optional || form.alternatives), shape = shape,
                     set = { v, problem -> values[f.name] = v; if (problem == null) fieldErrors.remove(f.name) else fieldErrors[f.name] = problem; error = null },
-                    browse = { picked -> scope.launch { withContext(Dispatchers.Default) { pickFile(writesFile(command.id)) }?.let(picked) } },
+                    // A picker may fetch the file from a cloud service, which can stall: not on the threads the editing runs on.
+                    browse = { picked -> scope.launch { withContext(Dispatchers.IO) { pickFile(writesFile(command.id)) }?.let(picked) } },
                 )
             }
             if (showRaw) {

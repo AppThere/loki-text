@@ -18,6 +18,9 @@ interface WindowHost {
      */
     fun setDark(dark: Boolean) {}
 
+    /** The window now holds the document at [path] (null: one with no file), to come back to if the app is ended. */
+    fun setDocument(path: String?) {}
+
     /** Puts this window in or out of full screen. */
     fun setFullScreen(on: Boolean)
 
@@ -55,3 +58,9 @@ internal fun windowChoices(thisTitle: String, others: List<OpenWindow>): List<Pa
 
 /** A scroll fraction from a position in a length, kept within 0..1 (0 for nothing to scroll). */
 internal fun scrollFraction(value: Int, max: Int): Float = if (max <= 0) 0f else (value.toFloat() / max).coerceIn(0f, 1f)
+
+/**
+ * The document a window starts with: the one its saved state names ([restored], empty for none) over the one it was
+ * first opened with ([opened]), which it may have left since.
+ */
+internal fun restoredDocument(restored: String?, opened: String?): String? = if (restored != null) restored.ifEmpty { null } else opened
