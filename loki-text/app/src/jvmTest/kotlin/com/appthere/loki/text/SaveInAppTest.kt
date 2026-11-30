@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -190,8 +193,10 @@ class SaveInAppTest {
     @Test fun restoringOverUnsavedWorkAsksFirst() = runComposeUiTest {
         withARecoveryCopy {
             open(Window(Files().apply { unsent = true }, document().path), restored = true)
-            waitForText("Recover unsaved documents")
+            // What the window has to say first; then the offer.
             waitForText("never reached your file")
+            onNodeWithText("OK").performClick()
+            waitForText("Recover unsaved documents")
             onNodeWithText("Restore").performClick()
             waitForText("Save changes?")
         }
@@ -209,6 +214,50 @@ class SaveInAppTest {
             window.closeRequests++
             waitForText("Save changes?")
         }
+    }
+
+    // The offer of recovery copies must not cover the reason the document isn't there.
+    @Test fun whyADocumentCouldntBeOpenedIsReadBeforeRecoveryIsOffered() = runComposeUiTest {
+        withARecoveryCopy {
+            open(Window(Files().apply { gone = true }, document().path), restored = true)
+            waitForText("couldn't be read")
+            // The copies are found on recovery's own schedule: given time to arrive.
+            repeat(10) { waitForIdle(); Thread.sleep(500) }
+            assertEquals(false, shows("Recover unsaved documents"))
+            onNodeWithText("OK").performClick()
+            waitForText("Recover unsaved documents")
+        }
+    }
+
+    // Said where it is read: the status bar is behind the dialog.
+    @Test fun duringASaveTheRecoveryDialogSaysWhyItCantRestore() = runComposeUiTest {
+        withARecoveryCopy {
+            val files = Files().apply { hold = CountDownLatch(1) }
+            try {
+                open(Window(files, document().path))
+                waitForText("Page 1 of 1")
+                chooseSave()
+                waitUntil("the copy to start", 20_000) { files.copies == 1 }
+                onNodeWithContentDescription("Menu").performClick()
+                waitForIdle()
+                onNodeWithText("Recover Unsaved Documents…").performScrollTo().performClick()
+                waitForText("Restore opens a copy")
+                waitForText("Wait for the save to finish")
+                onNodeWithText("Restore").assertIsNotEnabled()
+                files.hold!!.countDown()
+                waitUntil("the save to end", 20_000) { !shows("Wait for the save to finish") }
+                onNodeWithText("Restore").assertIsEnabled()
+            } finally {
+                files.hold!!.countDown()
+            }
+        }
+    }
+
+    // Their only visible name is in a tooltip, which a screen reader doesn't get.
+    @Test fun theToolbarsIconButtonsHaveNames() = runComposeUiTest {
+        open(Window(Files(), document().path))
+        waitForText("Page 1 of 1")
+        for (name in listOf("Undo", "Redo")) onAllNodes(hasContentDescription(name) and hasClickAction()).onFirst().assertExists()
     }
 
     /** A recovery copy left by a run that ended, where the app looks for them, while [check] runs. */

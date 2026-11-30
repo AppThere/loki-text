@@ -124,6 +124,22 @@ class SafeCopyTest {
         assertTrue(leftBackups().isEmpty())
     }
 
+    // A run ended between keeping the good version and writing: the file still holds it, which reading it shows.
+    @Test fun aGoodVersionTheFileStillHoldsIsNotCalledDamage() {
+        File(backups.apply { mkdirs() }, "last-good.bak").writeBytes(old)
+        val provider = Provider().apply { refusesWriting = true }
+        assertEquals(CopyFailure.EarlierVersionKept, safeCopy(staged, provider, backups))
+        assertTrue(!mayBeDamaged(backups))
+    }
+
+    // Found intact, and then damaged by this very try: what it held is still kept.
+    @Test fun aGoodVersionFoundIntactIsKeptIfThisTryDamagesTheFile() {
+        File(backups.apply { mkdirs() }, "last-good.bak").writeBytes(old)
+        val provider = Provider().apply { breaks.add(5); breaks.add(2) }
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups))
+        assertContentEquals(old, leftBackups().single().readBytes())
+    }
+
     // The function's own early ways out, once a good version is being kept.
     @Test fun withADamagedFileNoEarlyWayOutSaysItIsAsItWas() {
         val provider = Provider().apply { breaks.add(5); breaks.add(2) }

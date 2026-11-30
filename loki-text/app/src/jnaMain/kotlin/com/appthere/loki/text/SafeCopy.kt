@@ -32,14 +32,20 @@ internal fun mayBeDamaged(backups: File): Boolean = File(backups, LAST_GOOD).isF
 internal fun safeCopy(source: File, target: CopyTarget, backups: File): CopyFailure? {
     val good = File(backups, LAST_GOOD)
     // The file may already be damaged: what it holds now is only what this try has to put back, and no way out of here
-    // may then say the file is as it was.
-    val damagedBefore = mayBeDamaged(backups)
+    // may then say the file is as it was, unless it is read and found to hold the good version.
+    var damagedBefore = mayBeDamaged(backups)
     val nothingWritten = if (damagedBefore) CopyFailure.FileMayBeDamaged else CopyFailure.EarlierVersionKept
     if (!source.isFile) return nothingWritten
-    val aside = File(backups, if (damagedBefore) "attempt.bak" else "$LAST_GOOD.part")
+    var aside = File(backups, if (damagedBefore) "attempt.bak" else "$LAST_GOOD.part")
     if (!setAside(target, aside)) return nothingWritten
+    // It does where a try ended before it had written anything. Then this one starts as if none had.
+    if (damagedBefore && same(aside, good)) {
+        aside.delete()
+        aside = good
+        damagedBefore = false
+    }
     // Named as the good version only once all of it is here.
-    val before = if (damagedBefore) aside else good.takeIf { aside.renameTo(it) } ?: return nothingWritten
+    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.renameTo(it) } ?: return nothingWritten
     if (write(source, target) == Wrote.All && holds(target, source)) {
         backups.deleteRecursively()
         return null
@@ -64,6 +70,10 @@ private fun write(from: File, target: CopyTarget): Wrote {
     // Closing is part of writing: a provider may only report a failure then.
     return if (runCatching { out.use { o -> from.inputStream().use { it.copyTo(o) }; o.flush() } }.isSuccess) Wrote.All else Wrote.Part
 }
+
+private fun same(one: File, two: File): Boolean = runCatching {
+    one.inputStream().use { a -> two.inputStream().use { b -> sameBytes(a, b) } }
+}.getOrDefault(false)
 
 private fun holds(target: CopyTarget, file: File): Boolean = runCatching {
     val there = target.read() ?: return false

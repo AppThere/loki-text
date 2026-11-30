@@ -33,8 +33,9 @@ user's file itself.
    nothing else changes or removes. If the version is given up in another window while a send that then fails is under
    way, it is kept after all: it never got to the file.
 5. **A file that can't be read isn't written over.** After a failed write the earlier contents are put back.
-6. **While a good version exists,** no failure of any kind says the file is as it was, and the good version is neither
-   replaced nor deleted. Only a save that reads back clears it.
+6. **While a good version exists,** no failure says the file is as it was, and the good version is neither replaced nor
+   deleted. Two things end that: a save that reads back, and reading the file and finding it holds the good version,
+   as after a send cut off before it wrote anything.
 7. **"Don't save"** removes the owner's unsent version and its working copy, so given-up text can't come back. It leaves
    the good version.
 8. **Saved** means the user's file holds all of the document. From before the copy starts the window shows the
@@ -46,7 +47,7 @@ user's file itself.
 10. **A window brought back** after the app was ended opens its document by rule 2, and offers any recovery copies,
     which may be newer than anything saved. Until the document has arrived there is nothing to type on; "Stop waiting"
     gives up. A window that couldn't open it still has it, and tries again if brought back again, until it moves to
-    another document.
+    another document. Recovery copies are offered once the window has said what it has to about its document.
 11. **Copies don't stay for good.** A file's working copies go when they haven't changed for 30 days and nothing of it
     is unsent. A window still holding one can save all the same. Android's backups and device transfers leave out the
     app's copies, the good and set-aside versions and the recovery copies.
@@ -55,6 +56,8 @@ user's file itself.
 
 - Nothing in the app shows the good or set-aside versions, and nothing removes them but a save that reads back (for
   the good version). They go when the app is uninstalled or its storage cleared, as unsent versions do.
+- A provider that answers from a cache could pass for holding the good version when the file doesn't, as it could
+  pass for holding what was just written.
 - "Don't save" in a window that took over an unsent version gives it up for the window that saved it too, once that
   window's send is over.
 - A restored copy opens beside the document the window had, which the engine keeps and the app no longer shows.

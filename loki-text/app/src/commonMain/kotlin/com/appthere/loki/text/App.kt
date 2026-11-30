@@ -1615,14 +1615,19 @@ private fun AppContent(
         scope.launch { I18n.load(code) }
     }) { languageDialog = false }
     var recoveryOffered by remember { mutableStateOf(false) }
-    LaunchedEffect(recovery.copies.isNotEmpty(), opening) {
-        if (restoredWindow && !opening && !recoveryOffered && recovery.copies.isNotEmpty()) {
+    // After what the window has to say about its document: the offer would cover it.
+    val telling = saveFailure != null || openFailure != null
+    LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
+        if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
             recoveryOffered = true
             // The start screen lists them itself.
             if (!start) recoverDialog = true
         }
     }
-    if (recoverDialog) RecoveryDialog(recovery, ::restoreCopy, ::discardCopy) { recoverDialog = false }
+    if (recoverDialog) RecoveryDialog(
+        recovery, ::restoreCopy, ::discardCopy,
+        restoreWaits = if (savesUnderWay > 0) tr("Wait for the save to finish, then try again.") else null,
+    ) { recoverDialog = false }
     if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
     showCommands?.let { section ->
         AllCommandsDialog(
