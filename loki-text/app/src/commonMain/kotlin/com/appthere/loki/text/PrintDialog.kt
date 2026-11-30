@@ -60,13 +60,13 @@ internal fun PrintDialog(
     val drawn by produceState<Pair<Int, ImageBitmap?>?>(null, previewPage) { value = previewPage?.let { it to preview(it - 1) } }
     val picture = drawn?.takeIf { it.first == previewPage }?.second
     val problem = when {
-        printed == null -> "The page list isn't valid: use numbers and spans within 1–$totalPages, like 1-3,5."
-        printed.isEmpty() -> "No pages match: the odd/even choice leaves nothing to print."
+        printed == null -> trf("The page list isn't valid: use numbers and spans within 1–{pages}, like 1-3,5.", "pages" to totalPages)
+        printed.isEmpty() -> tr("No pages match: the odd/even choice leaves nothing to print.")
         else -> null
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Print") },
+        title = { Text(tr("Print")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // The preview: the page that comes first in the print, with arrows through the rest.
@@ -75,57 +75,64 @@ internal fun PrintDialog(
                     TextButton(onClick = { shown = (shown - 1).coerceAtLeast(0) }, enabled = shown > 0) { Text("‹") }
                     Box(
                         Modifier.height(220.dp).size(170.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            .semantics { contentDescription = if (previewPage != null) "Preview of page $previewPage" else "No preview" },
+                            .semantics { contentDescription = if (previewPage != null) trf("Preview of page {page}", "page" to previewPage) else tr("No preview") },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (picture != null) Image(picture, null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                        else Text(previewPage?.let { "Page $it" } ?: "", color = Color.Gray)
+                        else Text(previewPage?.let { trf("Page {page}", "page" to it) } ?: "", color = Color.Gray)
                     }
                     TextButton(onClick = { shown = (shown + 1).coerceAtMost(count - 1) }, enabled = shown < count - 1) { Text("›") }
                 }
                 Text(
-                    previewPage?.let { "Page $it  ·  ${shown.coerceIn(0, (printed?.size ?: 1) - 1) + 1} of ${printed?.size}" } ?: "",
+                    previewPage?.let { trf("Page {page}", "page" to it) + "  ·  " + trf("{index} of {count}", "index" to shown.coerceIn(0, (printed?.size ?: 1) - 1) + 1, "count" to (printed?.size ?: 0)) } ?: "",
                     style = MaterialTheme.typography.labelMedium, modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Pages", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Pages"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (r in PrintRange.entries) if (r != PrintRange.Selection || hasSelection) {
-                        FilterChip(selected = o.range == r, onClick = { o = o.copy(range = r); shown = 0 }, label = { Text(r.label) })
+                        FilterChip(selected = o.range == r, onClick = { o = o.copy(range = r); shown = 0 }, label = { Text(tr(r.label)) })
                     }
                 }
                 if (o.range == PrintRange.Pages) {
                     OutlinedTextField(
                         value = o.pages, onValueChange = { o = o.copy(pages = it); shown = 0 }, singleLine = true,
-                        label = { Text("Pages, like 1-3,5") }, isError = printed == null, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Pages, like 1-3,5")) }, isError = printed == null, modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((w, label) in listOf("all" to "All", "odd" to "Odd pages", "even" to "Even pages")) {
-                        FilterChip(selected = o.parity == w, onClick = { o = o.copy(parity = w); shown = 0 }, label = { Text(label) })
+                        FilterChip(selected = o.parity == w, onClick = { o = o.copy(parity = w); shown = 0 }, label = { Text(tr(label)) })
                     }
                 }
-                Text("Pages to a sheet", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Pages to a sheet"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((w, label) in PER_SHEET) FilterChip(selected = o.perSheet == w, onClick = { o = o.copy(perSheet = w) }, label = { Text(label) })
+                    for ((w, label) in PER_SHEET) FilterChip(selected = o.perSheet == w, onClick = { o = o.copy(perSheet = w) }, label = { Text(tr(label)) })
                 }
-                Text("Paper", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Paper"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((w, label) in PAPERS) FilterChip(selected = o.paper == w, onClick = { o = o.copy(paper = w) }, label = { Text(label) })
+                    // A paper size's name is not a word: "Letter" is not the letter one writes.
+                    for ((w, label) in PAPERS) FilterChip(selected = o.paper == w, onClick = { o = o.copy(paper = w) }, label = { Text(if (w == "none") tr(label) else label) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Copies", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 8.dp))
+                    Text(tr("Copies"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 8.dp))
                     TextButton(onClick = { o = o.copy(copies = (o.copies - 1).coerceAtLeast(1)) }, enabled = o.copies > 1) { Text("−") }
                     Text("${o.copies}", style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { o = o.copy(copies = (o.copies + 1).coerceAtMost(999)) }) { Text("+") }
                 }
                 val summary = printed?.takeIf { it.isNotEmpty() }?.let { p ->
                     val sheets = o.sheets(p.size)
-                    "${p.size} ${if (p.size == 1) "page" else "pages"} on $sheets ${if (sheets == 1) "sheet" else "sheets"}" + if (o.copies > 1) " (${o.copies} copies)" else ""
+                    printSummary(p.size, sheets, o.copies)
                 }
                 (problem ?: summary)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface) }
             }
         },
-        confirmButton = { TextButton(onClick = { onPrint(o) }, enabled = problem == null) { Text("Print") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPrint(o) }, enabled = problem == null) { Text(tr("Print")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
+}
+
+/** What a print comes to: "3 pages on 2 sheets", with the copies when there is more than one. */
+internal fun printSummary(pages: Int, sheets: Int, copies: Int): String {
+    val on = trf("{pages} on {sheets}", "pages" to trn(pages, "{n} page", "{n} pages"), "sheets" to trn(sheets, "{n} sheet", "{n} sheets"))
+    return if (copies > 1) "$on ${trn(copies, "({n} copy)", "({n} copies)")}" else on
 }

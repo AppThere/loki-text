@@ -94,6 +94,9 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
@@ -181,7 +184,6 @@ private val EXPORTS = EXPORT_EXTENSIONS.keys
 private val PANE_READS = setOf("nav.headings", "nav.search", "review.comments", "styles.list", "edit.clipboardItems", "review.changes", "file.accessibility", "styles.inspect", "arrange.selectionPane")
 
 /** Narrower than this, a page (8.5 in) doesn't fit with its margins, and the text reflows instead. */
-private val NARROW_WINDOW = 640.dp
 
 /** Widest line of reflowed text, in points: about 90 characters at body size. */
 private const val MAX_WEB_WIDTH_PT = 640f
@@ -239,6 +241,14 @@ private const val PREVIEW_SCALE = 0.75f
 private const val PAGE_SCALE = 1.5f
 
 /**
+ * Does a page [pageWidthPt] wide show whole in a page area [areaDp] wide? Its width at the person's zoom, but never
+ * more than at 100%: zooming in to look closely doesn't make a screen too narrow. A fit shrinks or grows the page to
+ * the area, so it always shows.
+ */
+internal fun pageFits(pageWidthPt: Float, zoom: Float, fit: String, areaDp: Float): Boolean =
+    fit.isNotEmpty() || pageWidthPt * PAGE_SCALE * zoom.coerceAtMost(1f) <= areaDp
+
+/**
  * Pixels per point to render at. A point is [PAGE_SCALE] *density-independent* pixels at 100%
  * zoom, so text is the same physical size on a phone (density 2.6) as on a desktop (density 1).
  */
@@ -265,7 +275,7 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 private const val MAX_PAGE_PX_PER_PT = 6f
 
 /** What a screen reader is told about page [i] (from 0), drawn or not. */
-private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = "Page ${i + 1}"; role = Role.Image }
+private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = trf("Page {page}", "page" to i + 1); role = Role.Image }
 
 /** Moves the caret to a pixel position on a rendered page; the engine takes points. */
 private fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boolean) {
@@ -444,6 +454,13 @@ private fun AppContent(
     val speech = remember { platformSpeech() }
     var readAloud by remember { mutableStateOf<ReadAloudState?>(null) }
     var readAloudRevision by remember { mutableStateOf(0) }
+    // Bumped when a Zotero command starts; its calls are then answered until it ends, and its questions asked.
+    var zoteroRevision by remember { mutableStateOf(0) }
+    var zoteroQuestion by remember { mutableStateOf<ZoteroQuestion?>(null) }
+    var zoteroBusy by remember { mutableStateOf(false) }
+    var zoteroFailure by remember { mutableStateOf<String?>(null) }
+    // Set while an answer is on its way, so a second press doesn't send another.
+    var zoteroAnswering by remember { mutableStateOf(false) }
     // The selection's font, size and colours, for the Home tab's boxes; and the families to pick from.
     var formatState by remember { mutableStateOf(FormatState.EMPTY) }
     var fontFamilies by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -522,6 +539,14 @@ private fun AppContent(
     // The colour laid over the page (View › Screen Paper Color, and Read Mode's page colour), by the engine's name.
     var paperColor by remember { mutableStateOf(AppSettings.value.paperColor) }
     LaunchedEffect(paperColor) { AppSettings.update { it.copy(paperColor = paperColor) } }
+    // The view mode, zoom, ruler, panes and the like: put back into this window's fresh engine at start-up, and kept as
+    // the person changes them. Nothing is kept, and the window changes no view itself, until the engine has them back.
+    var viewRestored by remember { mutableStateOf(false) }
+    // Set while the window shows Web Layout of its own accord, the page being wider than it.
+    var autoWeb by remember { mutableStateOf(false) }
+    val viewKeeper = remember { ViewKeeper { change -> AppSettings.update { it.copy(view = change(it.view ?: KeptView())) } } }
+    // The panes the app remembers itself change without the engine, so without a new picture of its view.
+    LaunchedEffect(localPanes) { if (viewRestored) viewKeeper.panesChanged(KeptView.of(viewState, localPanes)) }
     // The stroke a Draw tab tool is making on a page, in pixels of that page.
     var inkPage by remember { mutableStateOf(-1) }
     val inkPoints = remember { mutableStateListOf<Offset>() }
@@ -708,6 +733,11 @@ private fun AppContent(
     var lastCopied by remember { mutableStateOf<String?>(null) }
     suspend fun runCommandNow(command: String, params: JsonObject) {
         if (isReadAloud(command)) readAloudRevision++
+        if (isZotero(command)) {
+            perform { execute(command, params) }
+            if (status.isEmpty()) { zoteroBusy = true; zoteroRevision++ } else { zoteroFailure = status; status = "" }
+            return
+        }
         if (command == "format.fontDialog") {
             // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
             val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("format.state") as? JsonObject }.getOrNull() } }
@@ -802,7 +832,7 @@ private fun AppContent(
             // The engine lists what the clipboard can be pasted as; this UI asks which.
             val listed = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute(command, p) }.getOrNull() } }
             val formats = parsePasteFormats(listed)
-            if (formats.isEmpty()) status = "The clipboard is empty" else pasteSpecial = PasteSpecialRequest(formats, p)
+            if (formats.isEmpty()) status = tr("The clipboard is empty") else pasteSpecial = PasteSpecialRequest(formats, p)
             return
         }
         perform {
@@ -862,8 +892,10 @@ private fun AppContent(
     // Full Screen, Focus and Full Screen view fill the screen; the platform does that to the window.
     val fullScreenWanted = wantsFullScreen(viewState)
     LaunchedEffect(fullScreenWanted) { windowHost?.setFullScreen(fullScreenWanted) }
+    // The app's theme, which the File menu can set apart from the system's.
+    LaunchedEffect(darkTheme, windowHost) { windowHost?.setDark(darkTheme) }
     LaunchedEffect(selection.obj?.kind, selection.obj?.page) { if (selection.obj?.kind != "image") cropMode = false }
-    LaunchedEffect(docPath, unsaved) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
+    LaunchedEffect(docPath, unsaved, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
     var recipients by remember { mutableStateOf<RecipientTable?>(null) }
     var recipientsError by remember { mutableStateOf<String?>(null) }
     // The current values a command's form starts with: read with the command's reader (see FORM_DEFAULTS), never by running the command.
@@ -915,6 +947,10 @@ private fun AppContent(
     }
 
     LaunchedEffect(Unit) {
+        // Before any document is opened, so that a document's own zoom wins over the kept one.
+        val kept = AppSettings.value.view ?: KeptView()
+        engineLock.withLock { withContext(Dispatchers.Default) { engine.applyView(kept) } }
+        localPanes = kept.panes.filter { it.flag == null }.toSet()
         if (installDocumentFonts(engine, engineLock)) revision++
         val fromTemplate = templateOfRequest(initialPath)
         if (fromTemplate != null) {
@@ -925,6 +961,9 @@ private fun AppContent(
             perform { execute("file.open", buildJsonObject { put("path", initialPath) }) }
             stylesRevision++
         }
+        viewRestored = true
+        // A picture of the view from here on, which what is kept is compared against.
+        revision++
     }
     // The font families to pick from: the bundled ones, the document's, and those installed on the system (which the font
     // database scans as it needs them); read again when asked to load the system's.
@@ -1005,7 +1044,10 @@ private fun AppContent(
         val shownZoom = zoom
         val panes = paneWindows.values.toList()
         val generation = ++layoutCount[0]
+        var restored = false
         val snap = engineLock.withLock {
+            // Asked while the engine is held: a picture taken earlier shows a view not yet put back.
+            restored = viewRestored
             withContext(Dispatchers.Default) {
                 val sel = runCatching { engine.selection() }.getOrDefault(SelectionGeometry(null, emptyList()))
                 // Web Layout, Draft and Outline are one continuous column, not sheets of paper.
@@ -1043,6 +1085,7 @@ private fun AppContent(
         formatState = snap.format
         unsaved = snap.dirty
         docPath = snap.path
+        if (restored) viewKeeper.saw(KeptView.of(snap.view, localPanes), snap.path)
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
         if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
@@ -1063,6 +1106,7 @@ private fun AppContent(
     }
 
     var showAbout by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
     // Bumped when the recent list changes so the start screen redraws.
     var recentsRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -1075,6 +1119,27 @@ private fun AppContent(
         readAloud = engineLock.withLock {
             withContext(Dispatchers.Default) { runCatching { parseReadAloud(engine.execute("readAloud.status")) }.getOrNull() }
         }
+    }
+    LaunchedEffect(zoteroRevision) {
+        if (zoteroRevision == 0) return@LaunchedEffect
+        do {
+            var busy = false
+            // The reply is taken up before the lock is let go, so an answer sent next isn't undone by an older reply.
+            engineLock.withLock {
+                withContext(Dispatchers.Default) { runCatching { parseZoteroPoll(engine.call("loki.zoteroPoll")) } }
+                    .onSuccess { poll ->
+                        if (poll.changed) { revision++; stylesRevision++ }
+                        if (poll.activate) windowHost?.toFront()
+                        zoteroQuestion = poll.question
+                        poll.ended?.let { if (it.failed) zoteroFailure = it.message else status = it.message }
+                        busy = poll.busy
+                    }
+                    // `loki-ffi` gives up the command when answering it fails.
+                    .onFailure { zoteroQuestion = null; zoteroFailure = it.message ?: tr("Zotero: error") }
+            }
+            zoteroBusy = busy
+            if (busy) delay(ZOTERO_POLL_MS)
+        } while (busy)
     }
     val reading = readAloud
     LaunchedEffect(reading?.playing, reading?.index, reading?.text, reading?.rate) {
@@ -1190,7 +1255,7 @@ private fun AppContent(
                 parseOptions(r)
             }
         }
-        if (optionsForm == null) optionsError = "The settings could not be read"
+        if (optionsForm == null) optionsError = tr("The settings could not be read")
     }
     fun applyOptions(changes: JsonObject) {
         scope.launch {
@@ -1216,7 +1281,7 @@ private fun AppContent(
                 r.map { parseRecipients(it) }
             }
         }
-        table.onFailure { status = it.message ?: "The recipient list could not be read"; return }
+        table.onFailure { status = it.message ?: tr("The recipient list could not be read"); return }
         recipients = table.getOrNull() ?: RecipientTable(emptyList(), emptyList())
         recipientsError = null
     }
@@ -1245,7 +1310,7 @@ private fun AppContent(
         var r: JsonElement? = null
         customizing("tools.customizeRibbon") { perform(requests = false) { r = execute("tools.customizeRibbon", params) } }
         if (status.isNotEmpty()) return Result.failure(IllegalStateException(status.also { status = "" }))
-        return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException("The ribbon layout could not be read"))
+        return r?.let { Result.success(it) } ?: Result.failure(IllegalStateException(tr("The ribbon layout could not be read")))
     }
     suspend fun openRibbonDialog() {
         ribbonCall(JsonObject(emptyMap()))
@@ -1262,20 +1327,20 @@ private fun AppContent(
         val host = windowHost
         val others = host?.others().orEmpty()
         when (id) {
-            "view.switchWindows" -> if (others.isEmpty()) status = "This is the only open window" else switchWindows = others
+            "view.switchWindows" -> if (others.isEmpty()) status = tr("This is the only open window") else switchWindows = others
             "view.arrangeAll" -> status = when {
-                host == null -> "This device shows one window at a time"
-                others.isEmpty() -> "This is the only open window"
+                host == null -> tr("This device shows one window at a time")
+                others.isEmpty() -> tr("This is the only open window")
                 else -> host.arrangeAll() ?: ""
             }
             "view.sideBySide" -> when {
                 sideBySideWith != null -> { host?.sideBySide(sideBySideWith!!, false); sideBySideWith = null; syncScroll = false; host?.setSyncScroll(false) }
-                host == null -> status = "This device shows one window at a time"
-                others.isEmpty() -> status = "Open another document to compare it with this one"
+                host == null -> status = tr("This device shows one window at a time")
+                others.isEmpty() -> status = tr("Open another document to compare it with this one")
                 others.size == 1 -> startSideBySide(others.single().id)
                 else -> pickSideBySide = others
             }
-            "view.syncScroll" -> if (sideBySideWith == null) status = "Turn on View Side by Side first" else { syncScroll = !syncScroll; host?.setSyncScroll(syncScroll) }
+            "view.syncScroll" -> if (sideBySideWith == null) status = tr("Turn on View Side by Side first") else { syncScroll = !syncScroll; host?.setSyncScroll(syncScroll) }
         }
     }
 
@@ -1294,7 +1359,7 @@ private fun AppContent(
             id == "tools.customizeRibbon" -> openRibbonDialog()
             id == "file.info" || id == "file.properties" -> infoDialog = true
             id == "file.options" -> optionsPane = OptionsPane.General
-            id == "shape.link" -> { linkMode = true; status = "Tap the empty text box the text should continue in" }
+            id == "shape.link" -> { linkMode = true; status = tr("Tap the empty text box the text should continue in") }
             c == null || id in APP_DIALOGS || id in LOCAL_PANES || id in CLIPBOARD_COMMANDS || id == "tools.search" -> runCommand(id)
             c.needsInput || (FORM_DEFAULTS[id]?.opensForm == true && c.hasParams) -> commandForm = c
             !c.mutates -> executeFromUi(c, JsonObject(emptyMap()))?.let { status = it }
@@ -1329,6 +1394,7 @@ private fun AppContent(
             // The Print dialog collects the pages and options; printing itself is [printWith].
             "file.print" -> printDialog = true
             "app.about" -> showAbout = true
+            "app.updates" -> showUpdates = true
             "app.templates" -> templateDialog = true
             "app.commands" -> showCommands = ""
             "app.theme.system", "app.theme.light", "app.theme.dark" -> setTheme(id.substringAfterLast('.'))
@@ -1352,12 +1418,12 @@ private fun AppContent(
             "print" -> runFileMenu("file.print")
             "openFile" -> runFileMenu("file.open")
             // Installed fonts are part of the font list already; reading it again picks up any added since.
-            "loadSystemFonts" -> { fontsRevision++; status = "The fonts installed on this device are in the font list" }
+            "loadSystemFonts" -> { fontsRevision++; status = tr("The fonts installed on this device are in the font list") }
             "customizeKeyboard" -> openKeyboard()
             "customizeRibbon" -> openRibbonDialog()
             "exportPdf" -> exportTo("file.exportPdf")
             "exportPng" -> exportTo("file.exportPng")
-            "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = "This device shows one document at a time"
+            "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = tr("This device shows one document at a time")
             "commands" -> showCommands = ""
             "options" -> optionsPane = OptionsPane.forId(text("pane"))
             "find" -> findBar = (findBar ?: FindState()).copy(mode = FindMode.Find)
@@ -1387,7 +1453,7 @@ private fun AppContent(
     val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> scope.launch { runFileMenu(id) } } })
     val quickCommands: @Composable () -> Unit = {
         // The Quick Access Toolbar's commands as the person arranged them (the engine's list); Undo and Redo until it is read.
-        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS
+        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
         qat.forEachIndexed { i, (label, command, shortcut) ->
             // Numbered from 1, as the toolbar's keytips are, beside the tab letters.
             CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, keytip = if (i < 9) "${i + 1}" else null) {
@@ -1396,7 +1462,7 @@ private fun AppContent(
         }
         // Every command by name, at every window size: the way to what the ribbon has no room for.
         Box {
-            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = "Search all commands", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = { showCommands = "" }, modifier = Modifier.size(32.dp)) { Icon(Lucide.Search, contentDescription = tr("Search all commands"), modifier = Modifier.size(18.dp)) }
             SearchKeytipBadge()
         }
     }
@@ -1404,6 +1470,7 @@ private fun AppContent(
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
+    if (showUpdates) UpdatesDialog { showUpdates = false }
     if (printDialog) PrintDialog(
         preview = { page ->
             engineLock.withLock {
@@ -1419,10 +1486,10 @@ private fun AppContent(
     keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
     ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
     switchWindows?.let { list ->
-        WindowListDialog("Switch windows", windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
+        WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
     }
     pickSideBySide?.let { list ->
-        WindowListDialog("Compare side by side with", list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
+        WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
     }
     if (languageDialog) LanguageDialog(onPick = { code ->
         languageDialog = false
@@ -1458,6 +1525,18 @@ private fun AppContent(
             onDismiss = { listLevels = null },
         )
     }
+    zoteroQuestion?.let { q ->
+        ZoteroQuestionDialog(q) { button ->
+            if (zoteroAnswering) return@ZoteroQuestionDialog
+            zoteroAnswering = true
+            scope.launch {
+                perform(requests = false) { execute("ui.zotero.answer", buildJsonObject { put("button", button) }) }
+                zoteroQuestion = null
+                zoteroAnswering = false
+            }
+        }
+    }
+    zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
     pasteSpecial?.let { req ->
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })
     }
@@ -1550,13 +1629,13 @@ private fun AppContent(
     pendingAction?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingAction = null },
-            title = { Text("Save changes?") },
-            text = { Text("This document has changes that are not saved. If you don't save them, they will be lost.") },
+            title = { Text(tr("Save changes?")) },
+            text = { Text(tr("This document has changes that are not saved. If you don't save them, they will be lost.")) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
                     scope.launch { if (saveDocument()) action() }
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
             dismissButton = {
                 Row {
@@ -1567,8 +1646,8 @@ private fun AppContent(
                             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
                             action()
                         }
-                    }) { Text("Don't save") }
-                    TextButton(onClick = { pendingAction = null }) { Text("Cancel") }
+                    }) { Text(tr("Don't save")) }
+                    TextButton(onClick = { pendingAction = null }) { Text(tr("Cancel")) }
                 }
             },
         )
@@ -1608,6 +1687,11 @@ private fun AppContent(
     Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { scope.launch { runCommand(it) } }; return@onKeyEvent true }
+        // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
+        if (e.type == KeyEventType.KeyDown && (e.key == Key.F1 && e.isCtrlPressed || menuBridge != null && e.key == Key.R && e.isMetaPressed && e.isAltPressed)) {
+            RibbonCollapse.set(!RibbonCollapse.collapsed)
+            return@onKeyEvent true
+        }
         shortcutCommand(e, keyMap)?.let { runKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
@@ -1633,13 +1717,17 @@ private fun AppContent(
                 Row(Modifier.titleBarControl(hits)) { fileMenu() }
                 titleBar.windowButtons?.let { buttons -> Row(Modifier.titleBarControl(hits)) { buttons() } }
             }
-        } else if (chrome && sizeClass == SizeClass.Expanded) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
+        // Collapsed, the ribbon's tab bar holds these, and the row of their own goes too.
+        } else if (chrome && sizeClass == SizeClass.Expanded && !RibbonCollapse.collapsed) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
         if (chrome || peekRibbon) Ribbon(
             tabs = shownRibbon,
             styles = styles,
             state = commandState,
             sizeClass = sizeClass,
             leading = if (titleBar != null) ({}) else quickAccess,
+            // The ribbon Focus offers for a moment is there to be used, whole.
+            collapsed = chrome && RibbonCollapse.collapsed,
+            onCollapse = if (chrome) RibbonCollapse::set else null,
             onApplyStyle = { id -> scope.launch { runCommand("styles.apply", buildJsonObject { put("style", id) }) } },
             onRun = { id -> scope.launch { runAny(id) } },
             format = formatState,
@@ -1743,13 +1831,33 @@ private fun AppContent(
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.setViewport(widthPt, heightPt) } } }
             revision++
         }
-        // A window narrower than a page (a phone) reads as Web Layout; widening it restores the pages.
-        var autoWeb by remember { mutableStateOf(false) }
-        val narrow = viewport < NARROW_WINDOW
-        LaunchedEffect(narrow) {
-            if (!primary) return@LaunchedEffect
-            if (narrow) { autoWeb = true; runCommand("view.webLayout") }
-            else if (autoWeb) { autoWeb = false; runCommand("view.printLayout") }
+        // A page area too narrow for the whole page reads Print Layout as Web Layout; once it is wide enough the pages come
+        // back. A view the person chose instead (Draft, Outline, Read Mode) stays. Looked at again when the area's width or
+        // the document changes: not when the zoom does, nor as the caret moves between sections of other widths.
+        LaunchedEffect(viewport, viewRestored, docPath) {
+            if (!primary || !viewRestored) return@LaunchedEffect
+            // A window's edge being dragged changes the width every frame.
+            delay(150)
+            // Asked of the engine: the picture of the view may not show the kept one yet.
+            val (shown, paper) = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching { parseViewState(engine.execute("view.state")) to parseRulerInfo(engine.execute("layout.section"))?.pageW }.getOrNull()
+                }
+            } ?: return@LaunchedEffect
+            if (paper == null) return@LaunchedEffect
+            val fits = pageFits(paper, shown.zoom, shown.fit, viewport.value)
+            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
+            val switch = when {
+                !fits && inMode("print") -> "web" to "view.webLayout"
+                fits && autoWeb && inMode("web") -> "print" to "view.printLayout"
+                else -> null
+            }
+            if (!fits && switch != null) autoWeb = true else if (fits) autoWeb = false
+            if (switch != null) {
+                viewKeeper.windowSets(switch.first)
+                // In a scope of its own: another change of width mustn't cut the switch off half done.
+                scope.launch { runCommand(switch.second) }
+            }
         }
         // Where each page sits in the scrolled content (top, pixels per point), to find the caret on screen.
         val pageGeo = remember { mutableMapOf<Int, Pair<Float, Float>>() }
@@ -1957,7 +2065,7 @@ private fun AppContent(
                                             if (linkMode) {
                                                 linkMode = false
                                                 val box = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox }.getOrNull() } }
-                                                if (box == null) status = "Not linked: tap a text box"
+                                                if (box == null) status = tr("Not linked: tap a text box")
                                                 else perform { execute("shape.link", buildJsonObject { put("target", box) }) }
                                                 return@launch
                                             }
@@ -2082,7 +2190,8 @@ private fun AppContent(
         }
         }
         if (chrome) StatusBar(
-            status = status,
+            // A Zotero command in flight is said whenever there is nothing newer to say.
+            status = status.ifEmpty { if (zoteroBusy) tr("Waiting for Zotero…") else "" },
             page = selection.caret?.page?.plus(1),
             counts = counts,
             selected = selection.rects.isNotEmpty(),
@@ -2157,9 +2266,9 @@ private fun StatusBar(
                 // Web Layout has no pages to count.
                 if (!flat && page != null && counts != null) add(if (compact) "$page/${counts.pages}" else trf("Page {page} of {pages}", "page" to page, "pages" to counts.pages))
                 if (counts != null) {
-                    val w = if (counts.words == 1) "1 word" else "${counts.words} words"
-                    add(if (selected) "$w selected" else w)
-                    if (sizeClass == SizeClass.Expanded) add("${counts.characters} characters")
+                    val w = trn(counts.words, "{n} word", "{n} words")
+                    add(if (selected) trf("{words} selected", "words" to w) else w)
+                    if (sizeClass == SizeClass.Expanded) add(trn(counts.characters, "{n} character", "{n} characters"))
                 }
             }.joinToString("   ·   ")
             Text(text, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -2175,7 +2284,7 @@ private fun StatusBar(
                     KeytipDropdownMenu(expanded = zoomMenu, onDismissRequest = { zoomMenu = false }) {
                         for ((label, command) in ZOOM_CHOICES) {
                             val choose = { zoomMenu = false; onView(command) }
-                            KeytipTarget(label, choose, badge = Alignment.CenterEnd) { DropdownMenuItem(text = { Text(label) }, onClick = choose) }
+                            KeytipTarget(tr(label), choose, badge = Alignment.CenterEnd) { DropdownMenuItem(text = { Text(tr(label)) }, onClick = choose) }
                         }
                     }
                 }
@@ -2184,14 +2293,14 @@ private fun StatusBar(
         if (sizeClass != SizeClass.Compact) {
             val step = 0.1f
             IconButton(onClick = { onZoom(((zoom - step) * 10).roundToInt() / 10f) }, enabled = zoom > MIN_ZOOM, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(16.dp))
+                Icon(Lucide.ZoomOut, contentDescription = tr("Zoom out"), modifier = Modifier.size(16.dp))
             }
             // Clicking the percentage returns to 100%.
             TextButton(onClick = { onZoom(1f) }, contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) {
                 Text("${(zoom * 100).roundToInt()}%", style = small)
             }
             IconButton(onClick = { onZoom(((zoom + step) * 10).roundToInt() / 10f) }, enabled = zoom < MAX_ZOOM, modifier = Modifier.size(28.dp)) {
-                Icon(Lucide.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(16.dp))
+                Icon(Lucide.ZoomIn, contentDescription = tr("Zoom in"), modifier = Modifier.size(16.dp))
             }
         }
         for ((label, cmd, active) in listOf(Triple("Print", "view.printLayout", !flat), Triple("Web", "view.webLayout", flat))) {
@@ -2200,7 +2309,8 @@ private fun StatusBar(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier.height(28.dp),
             ) {
-                Text(label, style = small, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Normal)
+                // With a context: these name views (Print Layout), and the plain "Print" is the verb.
+                Text(tr(label, "view"), style = small, fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Normal)
             }
         }
     }

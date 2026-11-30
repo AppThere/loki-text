@@ -127,31 +127,31 @@ internal fun CommentsPane(
 
     // Runs a command, shows why it failed, and refreshes the list either way.
     fun act(cmd: String, params: JsonObject, then: () -> Unit = {}) = scope.launch {
-        run(cmd, params).fold({ error = ""; then() }, { error = it.message ?: "Failed" })
+        run(cmd, params).fold({ error = ""; then() }, { error = it.message ?: tr("Failed") })
         reload()
     }
 
     Surface(tonalElevation = 2.dp, modifier = modifier) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Comments", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                FilterChip(showResolved, { showResolved = !showResolved }, label = { Text("Resolved") })
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = "Close comments pane", modifier = Modifier.size(18.dp)) }
+                Text(tr("Comments"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                FilterChip(showResolved, { showResolved = !showResolved }, label = { Text(tr("Resolved")) })
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close comments pane"), modifier = Modifier.size(18.dp)) }
             }
             val draft = newText
             if (draft == null) {
-                Button(onClick = { newText = "" }) { Text("New Comment") }
+                Button(onClick = { newText = "" }) { Text(tr("New Comment")) }
             } else {
-                OutlinedTextField(draft, { newText = it }, label = { Text("Comment on the selection") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                OutlinedTextField(draft, { newText = it }, label = { Text(tr("Comment on the selection")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(enabled = draft.isNotBlank(), onClick = { act("review.newComment", buildJsonObject { put("text", draft.trim()) }) { newText = null } }) { Text("Post") }
-                    TextButton(onClick = { newText = null }) { Text("Cancel") }
+                    Button(enabled = draft.isNotBlank(), onClick = { act("review.newComment", buildJsonObject { put("text", draft.trim()) }) { newText = null } }) { Text(tr("Post")) }
+                    TextButton(onClick = { newText = null }) { Text(tr("Cancel")) }
                 }
             }
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
             val shown = threads.filter { showResolved || !it.root.resolved }
             if (shown.isEmpty()) {
-                Text(if (threads.isEmpty()) "No comments yet. Select some text and choose New Comment." else "All comments are resolved.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                Text(if (threads.isEmpty()) tr("No comments yet. Select some text and choose New Comment.") else tr("All comments are resolved."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.root.id }) { t ->
@@ -173,13 +173,13 @@ private fun ThreadCard(t: CommentThread, act: (String, JsonObject, () -> Unit) -
             }
             val draft = replying
             if (draft != null) {
-                OutlinedTextField(draft, { replying = it }, label = { Text("Reply") }, modifier = Modifier.fillMaxWidth(), minLines = 1)
+                OutlinedTextField(draft, { replying = it }, label = { Text(tr("Reply")) }, modifier = Modifier.fillMaxWidth(), minLines = 1)
                 Row {
-                    TextButton(enabled = draft.isNotBlank(), onClick = { act("review.reply", buildJsonObject { put("id", t.root.id); put("text", draft.trim()) }) { replying = null } }) { Text("Post") }
-                    TextButton(onClick = { replying = null }) { Text("Cancel") }
+                    TextButton(enabled = draft.isNotBlank(), onClick = { act("review.reply", buildJsonObject { put("id", t.root.id); put("text", draft.trim()) }) { replying = null } }) { Text(tr("Post")) }
+                    TextButton(onClick = { replying = null }) { Text(tr("Cancel")) }
                 }
             } else {
-                TextButton(onClick = { replying = "" }) { Text("Reply") }
+                TextButton(onClick = { replying = "" }) { Text(tr("Reply")) }
             }
         }
     }
@@ -191,22 +191,22 @@ private fun CommentBody(c: CommentCard, act: (String, JsonObject, () -> Unit) ->
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Text(commentDate(c.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-        if (c.resolved) Text("Resolved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+        if (c.resolved) Text(tr("Resolved"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
     }
     val draft = editing
     if (draft != null) {
         OutlinedTextField(draft, { editing = it }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         Row {
-            TextButton(onClick = { act("review.editComment", buildJsonObject { put("id", c.id); put("text", draft) }) { editing = null } }) { Text("Save") }
-            TextButton(onClick = { editing = null }) { Text("Cancel") }
+            TextButton(onClick = { act("review.editComment", buildJsonObject { put("id", c.id); put("text", draft) }) { editing = null } }) { Text(tr("Save")) }
+            TextButton(onClick = { editing = null }) { Text(tr("Cancel")) }
         }
     } else {
         Text(c.text, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-            if (goTo && c.anchor != null) TextButton(onClick = { act("caret.set", buildJsonObject { put("pos", c.anchor) }) {} }) { Text("Go to") }
-            TextButton(onClick = { editing = c.text }) { Text("Edit") }
-            if (goTo) TextButton(onClick = { act("review.resolveComment", buildJsonObject { put("id", c.id) }) {} }) { Text(if (c.resolved) "Reopen" else "Resolve") }
-            TextButton(onClick = { act("review.deleteComment", buildJsonObject { put("id", c.id) }) {} }) { Text("Delete") }
+            if (goTo && c.anchor != null) TextButton(onClick = { act("caret.set", buildJsonObject { put("pos", c.anchor) }) {} }) { Text(tr("Go to")) }
+            TextButton(onClick = { editing = c.text }) { Text(tr("Edit")) }
+            if (goTo) TextButton(onClick = { act("review.resolveComment", buildJsonObject { put("id", c.id) }) {} }) { Text(if (c.resolved) tr("Reopen") else tr("Resolve")) }
+            TextButton(onClick = { act("review.deleteComment", buildJsonObject { put("id", c.id) }) {} }) { Text(tr("Delete")) }
         }
     }
 }

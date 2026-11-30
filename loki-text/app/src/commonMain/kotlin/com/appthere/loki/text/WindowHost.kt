@@ -12,11 +12,20 @@ data class OpenWindow(val id: Int, val title: String)
  */
 @Stable
 interface WindowHost {
+    /**
+     * The app draws [dark] or light under the system's bars, so a system that puts its clock and buttons over the app
+     * (Android) can draw them to be read against it. A desktop window has bars of its own.
+     */
+    fun setDark(dark: Boolean) {}
+
     /** Puts this window in or out of full screen. */
     fun setFullScreen(on: Boolean)
 
     /** The app's other open windows. */
     fun others(): List<OpenWindow>
+
+    /** Brings this window to the front, as Zotero asks when it has finished with its own. */
+    fun toFront() {}
 
     /** Brings window [id] to the front. */
     fun focus(id: Int)

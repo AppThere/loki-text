@@ -78,16 +78,16 @@ private fun pt(x: Float) = sizeText((x * 10).let { kotlin.math.round(it) / 10f }
 
 /** The style's type, what it sets and what it is based on, as one line. */
 internal fun describeStyle(s: StyleEntry): String = buildList {
-    add(when (s.type) { "character" -> "Character style"; "linked" -> "Linked style (paragraph and character)"; "table" -> "Table style"; else -> "Paragraph style" })
-    if (s.builtIn) add("Built-in style")
-    s.format["font"].str()?.let { add("Font: $it") }
+    add(when (s.type) { "character" -> tr("Character style"); "linked" -> tr("Linked style (paragraph and character)"); "table" -> tr("Table style"); else -> tr("Paragraph style") })
+    if (s.builtIn) add(tr("Built-in style"))
+    s.format["font"].str()?.let { add(trf("Font: {font}", "font" to it)) }
     s.format["size"].num()?.let { add("${pt(it)} pt") }
-    if (s.format["bold"].flag() == true) add("Bold")
-    if (s.format["italic"].flag() == true) add("Italic")
-    s.format["color"].str()?.let { add("Color: #$it") }
-    s.format["spaceBefore"].num()?.let { add("Space before: ${pt(it)} pt") }
-    s.format["spaceAfter"].num()?.let { add("Space after: ${pt(it)} pt") }
-    s.basedOn?.let { add("Based on: $it") }
+    if (s.format["bold"].flag() == true) add(tr("Bold"))
+    if (s.format["italic"].flag() == true) add(tr("Italic"))
+    s.format["color"].str()?.let { add(trf("Color: #{color}", "color" to it)) }
+    s.format["spaceBefore"].num()?.let { add(trf("Space before: {size} pt", "size" to pt(it))) }
+    s.format["spaceAfter"].num()?.let { add(trf("Space after: {size} pt", "size" to pt(it))) }
+    s.basedOn?.let { add(trf("Based on: {style}", "style" to it)) }
 }.joinToString(", ")
 
 /** Modify Style's fields. Blank text and a null flag mean the style doesn't set that itself (it is inherited). */
@@ -166,13 +166,13 @@ internal fun ManageStylesDialog(
     val cur = styles.firstOrNull { it.id == selectedId } ?: styles.firstOrNull()
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Manage Styles") },
+        title = { Text(tr("Manage Styles")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sort:", style = MaterialTheme.typography.labelLarge)
-                    FilterChip(!alphabetical, { onSort(false) }, label = { Text("As recommended") })
-                    FilterChip(alphabetical, { onSort(true) }, label = { Text("Alphabetical") })
+                    Text(tr("Sort:"), style = MaterialTheme.typography.labelLarge)
+                    FilterChip(!alphabetical, { onSort(false) }, label = { Text(tr("As recommended")) })
+                    FilterChip(alphabetical, { onSort(true) }, label = { Text(tr("Alphabetical")) })
                 }
                 LazyColumn(Modifier.fillMaxWidth().height(200.dp)) {
                     items(styles, key = { it.id }) { st ->
@@ -193,28 +193,28 @@ internal fun ManageStylesDialog(
                     if (cur.type != "table") {
                         Row(Modifier.clickable { run("styles.setVisibility", buildJsonObject { put("style", cur.id); put("gallery", !cur.inGallery) }) }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(cur.inGallery, { run("styles.setVisibility", buildJsonObject { put("style", cur.id); put("gallery", it) }) })
-                            Text("Show in the Styles gallery", style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("Show in the Styles gallery"), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Row(Modifier.clickable { run("styles.setVisibility", buildJsonObject { put("style", cur.id); put("hidden", !cur.hidden) }) }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(cur.hidden, { run("styles.setVisibility", buildJsonObject { put("style", cur.id); put("hidden", it) }) })
-                        Text("Hide from style lists", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Hide from style lists"), style = MaterialTheme.typography.bodyMedium)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (cur.type != "table") TextButton(onClick = { run("styles.apply", buildJsonObject { put("style", cur.id) }) }) { Text("Apply") }
-                        TextButton(enabled = cur.type != "table", onClick = { onModify(cur) }) { Text("Modify…") }
-                        TextButton(onClick = { onNew(cur) }) { Text("New…") }
+                        if (cur.type != "table") TextButton(onClick = { run("styles.apply", buildJsonObject { put("style", cur.id) }) }) { Text(tr("Apply")) }
+                        TextButton(enabled = cur.type != "table", onClick = { onModify(cur) }) { Text(tr("Modify…")) }
+                        TextButton(onClick = { onNew(cur) }) { Text(tr("New…")) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (cur.type == "paragraph" || cur.type == "linked" || cur.type == "character") {
-                            TextButton(onClick = { run("styles.updateToMatch", buildJsonObject { put("style", cur.id) }) }) { Text("Update to selection") }
+                            TextButton(onClick = { run("styles.updateToMatch", buildJsonObject { put("style", cur.id) }) }) { Text(tr("Update to selection")) }
                         }
-                        TextButton(enabled = !cur.builtIn, onClick = { run("styles.delete", buildJsonObject { put("style", cur.id) }); selectedId = null }) { Text("Delete") }
+                        TextButton(enabled = !cur.builtIn, onClick = { run("styles.delete", buildJsonObject { put("style", cur.id) }); selectedId = null }) { Text(tr("Delete")) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Close")) } },
     )
 }
 
@@ -228,14 +228,14 @@ internal fun ModifyStyleDialog(style: StyleEntry, onApply: (JsonObject) -> Unit,
     fun spaceOk(t: String) = t.isBlank() || t.trim().toFloatOrNull()?.isFinite() == true
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Modify Style") },
+        title = { Text(tr("Modify Style")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(f.name, { f = f.copy(name = it) }, label = { Text("Name") }, singleLine = true, enabled = !style.builtIn, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(f.font, { f = f.copy(font = it) }, label = { Text("Font") }, placeholder = { Text("Inherited") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(f.name, { f = f.copy(name = it) }, label = { Text(tr("Name")) }, singleLine = true, enabled = !style.builtIn, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(f.font, { f = f.copy(font = it) }, label = { Text(tr("Font")) }, placeholder = { Text(tr("Inherited")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(f.size, { f = f.copy(size = it) }, label = { Text("Size (pt)") }, placeholder = { Text("—") }, singleLine = true, isError = !sizeOk, modifier = Modifier.weight(1f))
-                    OutlinedTextField(f.color, { f = f.copy(color = it.removePrefix("#")) }, label = { Text("Color") }, placeholder = { Text("RRGGBB / auto") }, singleLine = true, isError = !colorOk, modifier = Modifier.weight(1f))
+                    OutlinedTextField(f.size, { f = f.copy(size = it) }, label = { Text(tr("Size (pt)")) }, placeholder = { Text("—") }, singleLine = true, isError = !sizeOk, modifier = Modifier.weight(1f))
+                    OutlinedTextField(f.color, { f = f.copy(color = it.removePrefix("#")) }, label = { Text(tr("Color")) }, placeholder = { Text(tr("RRGGBB / auto")) }, singleLine = true, isError = !colorOk, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     for ((label, value, set) in listOf<Triple<String, Boolean?, (Boolean) -> StyleForm>>(
@@ -245,20 +245,20 @@ internal fun ModifyStyleDialog(style: StyleEntry, onApply: (JsonObject) -> Unit,
                             when (value) { null -> ToggleableState.Indeterminate; true -> ToggleableState.On; false -> ToggleableState.Off },
                             { f = set(value != true) },
                         )
-                        Text(label)
+                        Text(tr(label))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(f.before, { f = f.copy(before = it) }, label = { Text("Space before (pt)") }, placeholder = { Text("—") }, singleLine = true, isError = !spaceOk(f.before), modifier = Modifier.weight(1f))
-                    OutlinedTextField(f.after, { f = f.copy(after = it) }, label = { Text("Space after (pt)") }, placeholder = { Text("—") }, singleLine = true, isError = !spaceOk(f.after), modifier = Modifier.weight(1f))
+                    OutlinedTextField(f.before, { f = f.copy(before = it) }, label = { Text(tr("Space before (pt)")) }, placeholder = { Text("—") }, singleLine = true, isError = !spaceOk(f.before), modifier = Modifier.weight(1f))
+                    OutlinedTextField(f.after, { f = f.copy(after = it) }, label = { Text(tr("Space after (pt)")) }, placeholder = { Text("—") }, singleLine = true, isError = !spaceOk(f.after), modifier = Modifier.weight(1f))
                 }
-                Text("An empty field or a mixed box leaves that setting inherited from the style this one is based on.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("An empty field or a mixed box leaves that setting inherited from the style this one is based on."), style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(enabled = sizeOk && colorOk && spaceOk(f.before) && spaceOk(f.after), onClick = { onApply(styleChanges(style.id, start, f) ?: JsonObject(emptyMap())) }) { Text("OK") }
+            TextButton(enabled = sizeOk && colorOk && spaceOk(f.before) && spaceOk(f.after), onClick = { onApply(styleChanges(style.id, start, f) ?: JsonObject(emptyMap())) }) { Text(tr("OK")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -279,18 +279,18 @@ internal fun NewStyleDialog(basedOn: String?, onCreate: (JsonObject) -> Unit, on
     var fromSelection by remember { mutableStateOf(true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Style") },
+        title = { Text(tr("New Style")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Based on: ${basedOn ?: "Normal"}", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(name, { name = it }, label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(trf("Based on: {style}", "style" to (basedOn ?: "Normal")), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.clickable { fromSelection = !fromSelection }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(fromSelection, { fromSelection = it })
-                    Text("Start from the selection's formatting")
+                    Text(tr("Start from the selection's formatting"))
                 }
             }
         },
-        confirmButton = { TextButton(enabled = createStyleParams(name, basedOn, fromSelection) != null, onClick = { createStyleParams(name, basedOn, fromSelection)?.let(onCreate) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = createStyleParams(name, basedOn, fromSelection) != null, onClick = { createStyleParams(name, basedOn, fromSelection)?.let(onCreate) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

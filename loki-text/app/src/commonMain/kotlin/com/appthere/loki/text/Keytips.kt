@@ -49,12 +49,12 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The tabs' letters, as the desktop front end gives them (Word for Windows' after Alt): Home H, Insert N, Draw D,
- * Design G, Layout P, References S, Mailings M, Review R, View W, Help Y; the table tabs JT and JL. Other tool tabs
- * take J and a digit.
+ * Design G, Layout P, References S, Mailings M, Review R, View W, Help Y; the table tabs JT and JL; Citations C
+ * (the desktop gives it none). Other tool tabs take J and a digit.
  */
 internal val TAB_KEYTIPS = mapOf(
     "Home" to "H", "Insert" to "N", "Draw" to "D", "Design" to "G", "Layout" to "P", "References" to "S",
-    "Mailings" to "M", "Review" to "R", "View" to "W", "Help" to "Y", "Developer" to "L",
+    "Mailings" to "M", "Review" to "R", "View" to "W", "Help" to "Y", "Developer" to "L", "Citations" to "C",
     "Table Design" to "JT", "Table Layout" to "JL",
 )
 

@@ -32,8 +32,8 @@ internal fun isDoubleTap(sinceMs: Long, prev: Offset, pos: Offset, slopPx: Float
 fun HeaderFooterBar(kind: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f), shadowElevation = 6.dp, tonalElevation = 2.dp) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Editing ${if (kind == "footer") "footer" else "header"}", style = MaterialTheme.typography.labelLarge)
-            TextButton(onClose) { Text("Close") }
+            Text(if (kind == "footer") tr("Editing footer") else tr("Editing header"), style = MaterialTheme.typography.labelLarge)
+            TextButton(onClose) { Text(tr("Close")) }
         }
     }
 }

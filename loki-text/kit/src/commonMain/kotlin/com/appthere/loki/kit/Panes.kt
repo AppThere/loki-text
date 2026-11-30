@@ -52,7 +52,7 @@ fun PaneList(title: String, content: PaneContent, error: String, onAction: (Pane
     Column(modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = "Close $title pane", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = kt("Close {title} pane").replace("{title}", title), modifier = Modifier.size(18.dp)) }
         }
         if (content.header.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {

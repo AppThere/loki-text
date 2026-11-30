@@ -1210,3 +1210,6 @@ fn this_workspaces_patches_are_the_roots() {
         assert!(root.contains(&patch), "loki-text/Cargo.toml has a patch the root Cargo.toml doesn't: {patch}");
     }
 }
+
+mod plurals;
+mod zotero;

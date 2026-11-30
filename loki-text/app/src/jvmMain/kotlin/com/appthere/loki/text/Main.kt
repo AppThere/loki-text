@@ -61,7 +61,7 @@ actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBit
     Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
 
 actual fun pickFile(save: Boolean, suggestedName: String): String? {
-    val dialog = FileDialog(null as Frame?, if (save) "Save As" else "Open", if (save) FileDialog.SAVE else FileDialog.LOAD)
+    val dialog = FileDialog(null as Frame?, if (save) tr("Save As") else tr("Open"), if (save) FileDialog.SAVE else FileDialog.LOAD)
     if (save && suggestedName.isNotBlank()) dialog.file = suggestedName
     dialog.isVisible = true
     val name = dialog.file ?: return null
@@ -74,19 +74,19 @@ actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-pri
 
 actual fun printPdf(path: String, jobName: String): String? {
     val file = java.io.File(path)
-    if (!file.isFile) return "The document was not exported for printing"
-    if (!java.awt.Desktop.isDesktopSupported()) return "This system has no print handler"
+    if (!file.isFile) return tr("The document was not exported for printing")
+    if (!java.awt.Desktop.isDesktopSupported()) return tr("This system has no print handler")
     val desktop = java.awt.Desktop.getDesktop()
     return try {
         when {
             desktop.isSupported(java.awt.Desktop.Action.PRINT) -> desktop.print(file)
             // Many systems only open a PDF; its viewer has the print dialog.
             desktop.isSupported(java.awt.Desktop.Action.OPEN) -> desktop.open(file)
-            else -> return "This system has no print handler"
+            else -> return tr("This system has no print handler")
         }
         null
     } catch (e: Exception) {
-        "Could not print: ${e.message ?: e::class.simpleName}"
+        trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))
     }
 }
 

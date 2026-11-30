@@ -84,6 +84,8 @@ class CommandProfile(
     val quietPrefixes: List<String> = emptyList(),
     /** Id prefix of commands that act on another front end's window (`ui.`); left out altogether. */
     val foreignPrefix: String = "ui.",
+    /** Id prefixes under [foreignPrefix] that this app carries out itself, and so lists. */
+    val ownPrefixes: List<String> = emptyList(),
 ) {
     /** Should [c] appear in menus and the all-commands list? */
     fun isListed(c: CommandInfo): Boolean = c.id !in pointerGestures && c.id !in pointerGaps && c.id !in typing && c.id !in stateReaders
@@ -107,7 +109,8 @@ fun parseCommands(commands: JsonElement?, profile: CommandProfile): List<Command
     fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull.orEmpty()
     fun flag(k: String) = (o[k] as? JsonPrimitive)?.booleanOrNull
     val id = str("id")
-    if (id.isEmpty() || (profile.foreignPrefix.isNotEmpty() && id.startsWith(profile.foreignPrefix))) return@mapNotNull null
+    val foreign = profile.foreignPrefix.isNotEmpty() && id.startsWith(profile.foreignPrefix) && profile.ownPrefixes.none { id.startsWith(it) }
+    if (id.isEmpty() || foreign) return@mapNotNull null
     val params = profile.paramDocs[id] ?: str("params")
     // `menu` is a list of names, or (FigCraft, SoundCraft) one path with slashes: "Edit/Copy as".
     val menu = when (val m = o["menu"]) {

@@ -441,7 +441,7 @@ private fun BoxScope.CropHandles(frame: ObjectFrame, crop: List<Float>, pxPerPt:
             Modifier
                 .offset { IntOffset(at.x.roundToInt() - target / 2, at.y.roundToInt() - target / 2) }
                 .size(TOUCH_TARGET)
-                .semantics { contentDescription = "Crop from the ${h.name.lowercase()}" }
+                .semantics { contentDescription = trf("Crop from the {side}", "side" to tr(h.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase())) }
                 .handleDrag(
                     h,
                     onMove = { total -> preview = resizeFrame(latestFrame.rect(), h, total.x / latestScale, total.y / latestScale, keepAspect = false) },

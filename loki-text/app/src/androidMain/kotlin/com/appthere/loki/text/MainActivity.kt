@@ -167,10 +167,10 @@ actual fun printJobPath(): String {
 }
 
 actual fun printPdf(path: String, jobName: String): String? {
-    val host = activity ?: return "No window to print from"
+    val host = activity ?: return tr("No window to print from")
     val file = File(path)
-    if (!file.isFile) return "The document was not exported for printing"
-    val manager = host.getSystemService(PrintManager::class.java) ?: return "This device has no print service"
+    if (!file.isFile) return tr("The document was not exported for printing")
+    val manager = host.getSystemService(PrintManager::class.java) ?: return tr("This device has no print service")
     host.runOnUiThread { manager.print(jobName, PdfPrintAdapter(file, jobName), null) }
     return null
 }
@@ -212,6 +212,12 @@ private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
  * brings another document's task to the front; full screen hides the system bars. Placing windows is the system's.
  */
 private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
+    // Light icons over the dark theme, dark ones over the light, on the status bar and the navigation bar alike.
+    override fun setDark(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
+
     private val tasks get() = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
 
     @Suppress("DEPRECATION")
@@ -238,9 +244,9 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     @Suppress("DEPRECATION")
     override fun setTitle(title: String) { runCatching { activity.setTaskDescription(android.app.ActivityManager.TaskDescription(title)) } }
 
-    override fun arrangeAll(): String = "Android arranges the windows: use its split screen or Recents"
+    override fun arrangeAll(): String = tr("Android arranges the windows: use its split screen or Recents")
 
-    override fun sideBySide(other: Int, on: Boolean): String = "Android places the windows: put the two documents in its split screen"
+    override fun sideBySide(other: Int, on: Boolean): String = tr("Android places the windows: put the two documents in its split screen")
 
     override fun setSyncScroll(on: Boolean) {}
 
@@ -255,8 +261,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         activity = this
-        // Edge to edge with a pale top bar: dark status-bar icons so the clock stays readable.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
+        // Edge to edge, the system bars' icons by the system's theme until the app says which theme it draws
+        // (AndroidWindowHost.setDark), which can change without the activity being recreated.
+        enableEdgeToEdge()
         // A document opened from another window arrives as a path in app storage.
         val initial = intent?.getStringExtra(EXTRA_PATH)
         setContent {

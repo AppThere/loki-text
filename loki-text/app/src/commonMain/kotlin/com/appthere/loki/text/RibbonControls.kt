@@ -380,7 +380,7 @@ fun ColorDialog(initial: Color, onPick: (String) -> Unit, onDismiss: () -> Unit)
     fun channels(nr: Int, ng: Int, nb: Int) { r = nr; g = ng; b = nb; hex = hexOf(nr, ng, nb) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("More Colors") },
+        title = { Text(tr("More Colors")) },
         text = {
             Column {
                 Box(Modifier.fillMaxWidth().height(40.dp).background(Color(r, g, b), RoundedCornerShape(6.dp)))
@@ -398,13 +398,13 @@ fun ColorDialog(initial: Color, onPick: (String) -> Unit, onDismiss: () -> Unit)
                         hex = t.take(7)
                         parseHexColor(hex)?.let { (nr, ng, nb) -> r = nr; g = ng; b = nb }
                     },
-                    label = { Text("Hex") },
+                    label = { Text(tr("Hex")) },
                     singleLine = true,
                     isError = parseHexColor(hex) == null,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(hexOf(r, g, b)) }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPick(hexOf(r, g, b)) }) { Text(tr("OK")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

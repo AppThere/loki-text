@@ -63,6 +63,6 @@ fun Modifier.titleBarArea(config: TitleBarConfig, hits: TitleBarHits): Modifier 
 
 /** The text in the title bar: the document's file name (or Untitled), a mark when it has unsaved changes, and the app. */
 internal fun windowTitle(path: String?, unsaved: Boolean): String {
-    val name = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() } ?: "Untitled"
+    val name = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() } ?: tr("Untitled")
     return (if (unsaved) "● " else "") + "$name — $APP_NAME"
 }

@@ -56,30 +56,30 @@ internal fun StartScreen(
 ) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
-            Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { contentDescription = "$APP_NAME start" })
+            Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { contentDescription = trf("{app} start", "app" to APP_NAME) })
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onNew) { Text("New document") }
-                OutlinedButton(onClick = onOpen) { Text("Open…") }
+                Button(onClick = onNew) { Text(tr("New document")) }
+                OutlinedButton(onClick = onOpen) { Text(tr("Open…")) }
             }
             if (recoveryCopies.isNotEmpty()) {
                 Spacer(Modifier.height(24.dp))
-                Text("Unsaved documents", style = MaterialTheme.typography.titleMedium)
-                Text("These were being edited when the app last stopped.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Unsaved documents"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("These were being edited when the app last stopped."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 RecoveryList(recoveryCopies, onRestore, onDiscard)
             }
             Spacer(Modifier.height(24.dp))
-            Text("Templates", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Templates"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             TemplateGallery(personalTemplates, onTemplate, onBrowseTemplate, limit = 4, onMore = onMoreTemplates)
             Spacer(Modifier.height(24.dp))
-            Text("Recent", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Recent"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             if (recents.isEmpty()) {
                 Text(
-                    "Documents you open or save will be listed here.",
+                    tr("Documents you open or save will be listed here."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -94,10 +94,10 @@ internal fun StartScreen(
                             Column(Modifier.weight(1f)) {
                                 val dim = if (present) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                                 Text(r.name, style = MaterialTheme.typography.bodyLarge, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val detail = if (present) listOf(r.folder, ageLabel(r.openedAt, now)).filter { it.isNotEmpty() }.joinToString("  ·  ") else "File not found"
+                                val detail = if (present) listOf(r.folder, ageLabel(r.openedAt, now)).filter { it.isNotEmpty() }.joinToString("  ·  ") else tr("File not found")
                                 if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            TextButton(onClick = { onForget(r) }) { Text("Remove") }
+                            TextButton(onClick = { onForget(r) }) { Text(tr("Remove")) }
                         }
                         HorizontalDivider()
                     }

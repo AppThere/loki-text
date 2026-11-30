@@ -214,8 +214,16 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   size (File menu; the pages keep the screen's density), the SmartArt Text Pane (`ShapePanes.kt`) and a
   Format Shape pane (fill, line colour and width, size and position), and interface language
   (`I18n.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
-  command labels, tabs, groups, the File menu, the kit's dialog words and the page counter; File ›
-  Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
+  command labels, tabs, groups, the File menu, the kit's dialog words, the app's own dialogs, panes, bars,
+  messages and context menu, and counted strings by each language's plural rules (`Plurals.kt`;
+  `loki.pluralTable` asks `craft-i18n` which form a count takes). A string the catalogs don't have shows in
+  English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
+  straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
+  a variable, a list or a helper of the app's own. Still English: many labels and menu choices of the ribbon's own controls, colour names,
+  the About box's license and third-party names, the iOS print messages, the kit's form validation messages, and what
+  the engine and the kit's result dialogs report. The pinned catalogs have no `@plural` rows for the app's counts in
+  the two files it loads, so counts show in English until craft-i18n adds them.
+  File › Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
@@ -226,13 +234,41 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. Not done: Zotero, update checks, counted strings
-  (plurals) and most of the app's own dialog text, which still show in English. The Format Shape pane
+  the small ribbons' group, More and Styles buttons have keytips too. The Format Shape pane
   has not been tried on a device.
+* **Zotero** (the Citations tab; [`../../docs/zotero.md`](../../docs/zotero.md)): the desktop (JVM) app talks to a
+  running Zotero through `crates/zotero` behind `loki-ffi` (`ffi/src/zotero.rs`, `Zotero.kt`), with the egui app's
+  `ui.zotero.*` ids, including `status` and `answer`. `loki-ffi` adds the six actions to `engine.commands`. A command
+  runs on a thread of its own; the app answers Zotero's calls with `loki.zoteroPoll` while it runs, shows Zotero's
+  questions as a dialog, and says how it ended: in the status bar, or in a dialog when it failed. On Android and iOS
+  the commands say, in that dialog, that there is no Zotero on the device. Errors from `crates/zotero` still name
+  WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
+  (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
+  against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
+* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): a dialog shows the version and how
+  this platform is updated. The desktop has no updater, so it says the app doesn't check, and to build the newer source
+  from the project page. The mobile apps are to be distributed through Google Play and the App Store, which update
+  them, so it names the store.
+  It is only in the interface: unlike the desktop's `help.checkForUpdates`, no command or automation call gives the
+  answer, as it is fixed text and none of this app's own `app.*` entries has one.
+* **Collapse the ribbon**: a button at the end of the tab bar (and Ctrl+F1; Command+Option+R where the app has a Mac's
+  menu bar) leaves only the tab bar, for screens where the keyboard leaves little room, such as a tablet held sideways.
+  The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
+  keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
-  person's ribbon layout and key changes, the interface size and the interface language. Zoom, view
-  mode and the other view state are still per run.
+  person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
+  (`KeptView.kt`): the view mode, zoom or fit, ruler, gridlines, dark pages and the open panes, put back into each new
+  window's engine before its document opens. A document saved with a zoom still opens at it, and that zoom is not kept.
+  Only what a window changes is kept, so the last change wins and an older window doesn't undo it. A page area too
+  narrow for the whole page (at the zoom, or at 100% when zoomed in) shows Print Layout as Web Layout, and goes back
+  when widened; a Page Width or other fit keeps the pages, and a chosen Draft, Outline or Read Mode stays. This switch
+  is not kept. It is looked at when the area's width or the document changes, so zooming, or a wider section further
+  down, doesn't switch; side panes narrow the area.
+  A pane the app opens itself (Comments, after adding one) is kept as open. A change drawn together with a new document
+  path, such as one made during a first Save, is not. Not kept: Focus,
+  the full screen views, Split, the Draw tool, Show/Hide ¶ and the Styles pane's position. Pane widths and positions
+  aren't settings here. Not tried by quitting and relaunching on a device or the desktop.
 * **System fonts**: the engine's font database scans the platform's font folders (on Android
   `/system/fonts`, `/product/fonts` and the font APEX), and `font.loadSystem` loads them into the
   font list.
@@ -251,14 +287,10 @@ Roughly largest first. Do not assume any of these are solved without checking.
    a built-in key for a command whose keys were all taken away.
    The print preview may show a far page as only its number.
 3. **Item 7 remainders.**
-   * Zotero: the desktop talks to a running Zotero; nothing here yet (on the desktop it would need the
-     `zotero` crate behind `loki-ffi`; Android has no Zotero to talk to).
-   * Update checks: none. Android gets updates from its store or by sideloading; desktop builds are
-     not packaged for an updater.
-   * Translation: counted strings (plurals, "5 words") and most of the app's own dialog text still
-     show in English.
-4. **Smaller gaps.** Zoom, view mode and the other view state are not saved. Alignment guides snap
-   to the page, not to other objects. Untitled windows are all listed as "Untitled".
+   * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
+     packaged for an updater.
+4. **Smaller gaps.** Alignment guides snap to the page, not to other objects. Untitled windows are all listed as
+   "Untitled".
 5. **Platforms and testing.**
    * iOS: builds for devices and the simulator and opens on the simulator's start screen. Not tried yet:
      opening and saving through the document picker (Save asks for the place first, then writes back

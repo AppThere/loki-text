@@ -69,7 +69,7 @@ private val MENU_SPEC: List<Pair<String, List<MenuSpec>>> = listOf(
         menuCmd("table.selectTable"), menuCmd("table.sort", "Sort…"), menuCmd("table.formula", "Formula…"), menuCmd("table.toText", "Convert to Text…"),
     ),
     "Window" to listOf(menuCmd(MENU_MINIMIZE, "Minimize", key = "Mod+M"), menuCmd(MENU_ZOOM, "Zoom")),
-    "Help" to listOf(menuCmd("app.commands", "Search All Commands…"), menuCmd("app.about", "About Loki Text")),
+    "Help" to listOf(menuCmd("app.commands", "Search All Commands…"), menuCmd("app.updates", "Check for Updates…"), menuCmd("app.about", "About Loki Text")),
 )
 
 /** The menu bar for [catalog] (the engine's commands by id): this app's layout, built by the kit. */

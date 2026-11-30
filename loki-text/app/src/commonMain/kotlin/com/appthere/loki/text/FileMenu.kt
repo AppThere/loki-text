@@ -26,7 +26,7 @@ internal class FileMenuItem(val id: String, val label: String, val shortcut: Str
 /**
  * The File menu's entries in order; a null is a divider. `file.*` and `review.*` ids are engine
  * commands (the ones that write a file ask where first; the rest report, or open their form);
- * `app.*` ids are this app's own: the theme, the all-commands list, About.
+ * `app.*` ids are this app's own: the theme, the all-commands list, updates, About.
  */
 internal val FILE_MENU: List<FileMenuItem?> = listOf(
     FileMenuItem("file.new", "New", "Ctrl+N"),
@@ -57,6 +57,7 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
     FileMenuItem("app.uiSize.larger", "Interface Size: Larger"),
     null,
     FileMenuItem("app.commands", "All Commands…"),
+    FileMenuItem("app.updates", "Check for Updates…"),
     FileMenuItem("app.about", "About $APP_NAME"),
 )
 
@@ -67,7 +68,7 @@ internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> =
     var open by remember { mutableStateOf(false) }
     KeytipTarget(tr("File"), { open = true }, fixed = FILE_KEYTIP, opensMenu = true) {
         IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
-            Icon(Lucide.Menu, contentDescription = "Menu", modifier = Modifier.size(18.dp))
+            Icon(Lucide.Menu, contentDescription = tr("Menu"), modifier = Modifier.size(18.dp))
             KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 for (item in FILE_MENU) {
                     if (item == null) { HorizontalDivider(); continue }

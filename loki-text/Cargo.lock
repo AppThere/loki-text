@@ -1966,6 +1966,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 name = "loki-ffi"
 version = "0.1.0"
 dependencies = [
+ "craft",
  "kurbo",
  "serde_json",
  "wordcraft-doc",
@@ -1974,6 +1975,7 @@ dependencies = [
  "wordcraft-layout",
  "wordcraft-mcp",
  "wordcraft-render",
+ "wordcraft-zotero",
 ]
 
 [[package]]
@@ -3586,6 +3588,18 @@ dependencies = [
  "wordcraft-fonts",
  "wordcraft-geom",
  "wordcraft-layout",
+]
+
+[[package]]
+name = "wordcraft-zotero"
+version = "0.18.1"
+dependencies = [
+ "log",
+ "serde_json",
+ "thiserror",
+ "wordcraft-doc",
+ "wordcraft-engine",
+ "wordcraft-formats",
 ]
 
 [[package]]

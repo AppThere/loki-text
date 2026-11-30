@@ -88,9 +88,9 @@ internal fun goParams(s: FindState): JsonObject? {
 internal fun matchText(result: JsonElement?): String {
     val o = result as? JsonObject ?: return ""
     val count = (o["count"] as? JsonPrimitive)?.intOrNull ?: return ""
-    if (count == 0) return "No matches"
+    if (count == 0) return tr("No matches")
     val index = (o["index"] as? JsonPrimitive)?.intOrNull
-    return if (index != null) "${index + 1} of $count" else if (count == 1) "1 match" else "$count matches"
+    return if (index != null) trf("{index} of {count}", "index" to index + 1, "count" to count) else trn(count, "{n} match", "{n} matches")
 }
 
 /**
@@ -119,18 +119,18 @@ internal fun FindBar(
         }
         delay(200)
         val r = run("edit.advancedFind", findParams(state).let { p -> JsonObject(p + ("highlight" to JsonPrimitive(true))) })
-        message = r.fold({ matchText(it) }, { it.message ?: "Search failed" })
+        message = r.fold({ matchText(it) }, { it.message ?: tr("Search failed") })
     }
 
     fun step(forward: Boolean) = scope.launch {
         if (state.query.isEmpty()) return@launch
         message = run(if (forward) "edit.findNext" else "edit.findPrevious", findParams(state))
-            .fold({ matchText(it) }, { if (it.message?.contains("no matches") == true) "No matches" else it.message ?: "Search failed" })
+            .fold({ matchText(it) }, { if (it.message?.contains("no matches") == true) tr("No matches") else it.message ?: tr("Search failed") })
     }
 
     fun go() = scope.launch {
-        val p = goParams(state) ?: run { message = "Enter a number"; return@launch }
-        message = run("edit.goto", p).fold({ "" }, { it.message ?: "Not found" })
+        val p = goParams(state) ?: run { message = tr("Enter a number"); return@launch }
+        message = run("edit.goto", p).fold({ "" }, { it.message ?: tr("Not found") })
     }
 
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
@@ -142,60 +142,60 @@ internal fun FindBar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((m, label) in listOf(FindMode.Find to "Find", FindMode.Replace to "Replace", FindMode.GoTo to "Go To")) {
-                    FilterChip(state.mode == m, { onState(state.copy(mode = m)) }, label = { Text(label) })
+                    FilterChip(state.mode == m, { onState(state.copy(mode = m)) }, label = { Text(tr(label)) })
                 }
                 Text(message, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = "Close", modifier = Modifier.size(18.dp)) }
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close"), modifier = Modifier.size(18.dp)) }
             }
             if (state.mode == FindMode.GoTo) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((id, label) in listOf("page" to "Page", "paragraph" to "Paragraph", "bookmark" to "Bookmark")) {
-                        FilterChip(state.goTarget == id, { onState(state.copy(goTarget = id)) }, label = { Text(label) })
+                        FilterChip(state.goTarget == id, { onState(state.copy(goTarget = id)) }, label = { Text(tr(label)) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(
                         state.goValue, { onState(state.copy(goValue = it)) }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
-                        label = { Text(if (state.goTarget == "bookmark") "Bookmark name" else "Number") },
+                        label = { Text(if (state.goTarget == "bookmark") tr("Bookmark name") else tr("Number")) },
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
                     )
-                    TextButton(onClick = { go() }) { Text("Go") }
+                    TextButton(onClick = { go() }) { Text(tr("Go")) }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     OutlinedTextField(
-                        state.query, { onState(state.copy(query = it)) }, singleLine = true, label = { Text("Find") },
+                        state.query, { onState(state.copy(query = it)) }, singleLine = true, label = { Text(tr("Find")) },
                         modifier = Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent { e ->
                             if (e.type == KeyEventType.KeyDown && e.key == Key.Enter) { step(!e.isShiftPressed); true } else false
                         },
                     )
-                    IconButton(onClick = { step(false) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronUp, contentDescription = "Previous match") }
-                    IconButton(onClick = { step(true) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronDown, contentDescription = "Next match") }
+                    IconButton(onClick = { step(false) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronUp, contentDescription = tr("Previous match")) }
+                    IconButton(onClick = { step(true) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronDown, contentDescription = tr("Next match")) }
                 }
                 if (state.mode == FindMode.Replace) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(state.with, { onState(state.copy(with = it)) }, singleLine = true, label = { Text("Replace with") }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(state.with, { onState(state.copy(with = it)) }, singleLine = true, label = { Text(tr("Replace with")) }, modifier = Modifier.weight(1f))
                         TextButton(enabled = state.query.isNotEmpty(), onClick = {
                             scope.launch {
                                 message = run("edit.replace", findParams(state, true))
-                                    .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> "${(r as? JsonPrimitive)?.intOrNull ?: 0} left" } ?: "" }, { it.message ?: "Replace failed" })
+                                    .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> trn((r as? JsonPrimitive)?.intOrNull ?: 0, "{n} left", "{n} left") } ?: "" }, { it.message ?: tr("Replace failed") })
                             }
-                        }) { Text("Replace") }
+                        }) { Text(tr("Replace")) }
                         TextButton(enabled = state.query.isNotEmpty(), onClick = {
                             scope.launch {
                                 message = run("edit.replaceAll", findParams(state, true)).fold(
-                                    { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; if (n == 1) "1 replacement" else "$n replacements" },
-                                    { it.message ?: "Replace failed" },
+                                    { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; trn(n, "{n} replacement", "{n} replacements") },
+                                    { it.message ?: tr("Replace failed") },
                                 )
                             }
-                        }) { Text("All") }
+                        }) { Text(tr("All")) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(state.matchCase, { onState(state.copy(matchCase = !state.matchCase)) }, label = { Text("Match case") })
-                    FilterChip(state.wholeWord, { onState(state.copy(wholeWord = !state.wholeWord)) }, label = { Text("Whole word") })
-                    FilterChip(state.regex, { onState(state.copy(regex = !state.regex)) }, label = { Text("Regex") })
+                    FilterChip(state.matchCase, { onState(state.copy(matchCase = !state.matchCase)) }, label = { Text(tr("Match case")) })
+                    FilterChip(state.wholeWord, { onState(state.copy(wholeWord = !state.wholeWord)) }, label = { Text(tr("Whole word")) })
+                    FilterChip(state.regex, { onState(state.copy(regex = !state.regex)) }, label = { Text(tr("Regex")) })
                 }
             }
         }

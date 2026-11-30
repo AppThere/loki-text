@@ -49,8 +49,9 @@ data class RecentDocument(val path: String, val openedAt: Long, val uri: String?
 }
 
 /**
- * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, and the
- * person's key changes and ribbon layout (as the engine reports them; null while they have changed nothing).
+ * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
+ * documents are shown, and the person's key changes and ribbon layout (as the engine reports them; null while they
+ * have changed nothing).
  */
 data class Settings(
     val theme: String = "system",
@@ -62,6 +63,10 @@ data class Settings(
     val uiScale: Float = 1f,
     /** Interface language: "auto" (the system's) or a catalog's code. */
     val language: String = "auto",
+    /** The view mode, zoom, ruler, panes and the like as last chosen; null while nothing was. */
+    val view: KeptView? = null,
+    /** The ribbon shows only its tab bar, leaving more of the screen to the page. */
+    val ribbonCollapsed: Boolean = false,
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
@@ -82,6 +87,8 @@ data class Settings(
         ribbon?.let { put("ribbon", it) }
         if (uiScale != 1f) put("uiScale", uiScale)
         if (language != "auto") put("language", language)
+        view?.let { put("view", it.toJson()) }
+        if (ribbonCollapsed) put("ribbonCollapsed", true)
     }.toString()
 
     companion object {
@@ -106,6 +113,8 @@ data class Settings(
                 recents = recents,
                 keys = o["keys"] as? JsonArray,
                 ribbon = o["ribbon"] as? JsonObject,
+                view = KeptView.parse(o["view"]),
+                ribbonCollapsed = (o["ribbonCollapsed"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
                 language = str("language")?.takeIf { it.matches(Regex("auto|[a-z]{2,3}(-[a-z0-9]{2,8})?")) } ?: "auto",
                 uiScale = (o["uiScale"] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { s -> UI_SIZES.any { it.second == s } } ?: 1f,
             )
@@ -132,16 +141,28 @@ internal fun ageLabel(openedAt: Long, now: Long): String {
     if (openedAt <= 0L) return ""
     val days = ((now - openedAt) / 86_400_000L).toInt()
     return when {
-        days < 1 -> "Today"
-        days == 1 -> "Yesterday"
-        days < 30 -> "$days days ago"
-        days < 365 -> "${days / 30} ${if (days / 30 == 1) "month" else "months"} ago"
-        else -> "${days / 365} ${if (days / 365 == 1) "year" else "years"} ago"
+        days < 1 -> tr("Today")
+        days == 1 -> tr("Yesterday")
+        // craft-i18n words these for its other apps in the same English, so a catalog row copied for this one fits.
+        days < 30 -> trn(days, "{n} day ago", "{n} days ago")
+        days < 365 -> trn(days / 30, "{n} month ago", "{n} months ago")
+        else -> trn(days / 365, "{n} year ago", "{n} years ago")
     }
 }
 
 /** The interface sizes File offers: a name and how much larger than the system's size. */
 internal val UI_SIZES = listOf("small" to 0.85f, "normal" to 1f, "large" to 1.15f, "larger" to 1.3f)
+
+/** Whether every window's ribbon is down to its tab bar, kept in the settings file. */
+object RibbonCollapse {
+    var collapsed by androidx.compose.runtime.mutableStateOf(AppSettings.value.ribbonCollapsed)
+        private set
+
+    fun set(on: Boolean) {
+        collapsed = on
+        AppSettings.update { it.copy(ribbonCollapsed = on) }
+    }
+}
 
 /** The interface size every window draws at, kept in the settings file; changing it redraws them all. */
 object UiSize {
