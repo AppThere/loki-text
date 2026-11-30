@@ -19,6 +19,9 @@ internal enum class CopyFailure { EarlierVersionKept, FileMayBeDamaged }
 /** In a file's backup folder: its contents as they were before the first save that didn't work. */
 private const val LAST_GOOD = "last-good.bak"
 
+/** Is [backups] keeping a good version, because the file it is of may be damaged? */
+internal fun mayBeDamaged(backups: File): Boolean = File(backups, LAST_GOOD).isFile
+
 /**
  * Copies [source] over [target], and answers null only once the target reads back as [source]. A provider can't
  * replace a file in one step, so what it holds is first set aside in [backups], a folder of this file's own, and put
@@ -27,14 +30,16 @@ private const val LAST_GOOD = "last-good.bak"
  * the file is as it was.
  */
 internal fun safeCopy(source: File, target: CopyTarget, backups: File): CopyFailure? {
-    if (!source.isFile) return CopyFailure.EarlierVersionKept
     val good = File(backups, LAST_GOOD)
-    // The file may already be damaged: what it holds now is only what this try has to put back.
-    val damagedBefore = good.isFile
+    // The file may already be damaged: what it holds now is only what this try has to put back, and no way out of here
+    // may then say the file is as it was.
+    val damagedBefore = mayBeDamaged(backups)
+    val nothingWritten = if (damagedBefore) CopyFailure.FileMayBeDamaged else CopyFailure.EarlierVersionKept
+    if (!source.isFile) return nothingWritten
     val aside = File(backups, if (damagedBefore) "attempt.bak" else "$LAST_GOOD.part")
-    if (!setAside(target, aside)) return CopyFailure.EarlierVersionKept
+    if (!setAside(target, aside)) return nothingWritten
     // Named as the good version only once all of it is here.
-    val before = if (damagedBefore) aside else good.takeIf { aside.renameTo(it) } ?: return CopyFailure.EarlierVersionKept
+    val before = if (damagedBefore) aside else good.takeIf { aside.renameTo(it) } ?: return nothingWritten
     if (write(source, target) == Wrote.All && holds(target, source)) {
         backups.deleteRecursively()
         return null

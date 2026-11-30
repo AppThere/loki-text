@@ -77,6 +77,8 @@ actual fun preparePublish(path: String): (() -> Unit)? = {}
 
 actual fun discardUnpublished(path: String) {}
 
+actual fun reopenedCopy(path: String): String? = path
+
 actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
 
 actual fun printPdf(path: String, jobName: String): String? {

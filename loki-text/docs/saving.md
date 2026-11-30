@@ -1,0 +1,53 @@
+# Saving on Android and iOS: the rules
+
+Android and iOS hand out documents, not paths. The engine reads and writes a copy in the app's storage, and that copy is
+then sent to the user's file, which can fail, be cut off, or take a long time. These are the rules that keep work from
+being lost on the way. On Android `Staging.kt` (with `SafeCopy.kt`) is the one place that applies the rules for copies,
+and `SaveFlow.kt` the one for what counts as saved. iOS follows only part of them (see the end). The desktop writes the
+user's file itself.
+
+## What there is, for each of the user's files
+
+- **Working copies.** What the engine reads and writes. Every opening and every Save As gets a **new** one. Nothing
+  but the engine in the window that asked for it writes to it, so no later action can overwrite what another holds.
+- **The unsent version.** At most one: what was last saved in the app and may not be in the user's file. It is a
+  separate file, taken from a working copy once the engine has written it. It belongs to the working copy it came from,
+  or to the one last opened from it.
+- **The good version.** What the user's file held before the first save to it that didn't work. While it exists, the
+  file **may be damaged**.
+- **Set-aside versions.** An unsent version that another window's newer save replaced.
+
+## Rules
+
+1. **An unsent version goes only three ways:** the user's file reads back as it; its owner gives it up ("Don't save");
+   or another working copy's save replaces it, and then it is set aside, not deleted. Opening, choosing Save As, a save
+   the engine refuses and a rename do none of these.
+2. **Opening** gives a new working copy of the unsent version when there is one, shown as unsaved. Otherwise it is
+   fetched from the user's file. When that can't be had, opening **fails**: no older copy stands in for it.
+3. **Before the engine writes** a working copy, that is recorded. If the app ends before the copy is sent, the next
+   opening sees whether the engine's write happened; if it did, that is the unsent version.
+4. **Sending** takes the unsent version from the working copy first, and sends that file, which nothing rewrites.
+5. **A file that can't be read isn't written over.** After a failed write the earlier contents are put back.
+6. **While a good version exists,** no failure of any kind says the file is as it was, and the good version is neither
+   replaced nor deleted. Only a save that reads back clears it.
+7. **"Don't save"** removes the owner's unsent version and its working copy, so given-up text can't come back. It leaves
+   the good version.
+8. **Saved** means the user's file holds all of the document. From before the copy starts the window shows the
+   document as unsaved. It is shown as saved only if nothing changed on the way (text, styles, password).
+9. **While a save is on its way,** the window doesn't close, or replace its document.
+10. **A window brought back** after the app was ended opens its document by rule 2, and offers any recovery copies,
+    which may be newer than anything saved.
+
+## Limits
+
+- Nothing in the app shows the good or set-aside versions.
+- The unsent version passes to the copy last opened from it, even if that opening is then abandoned. "Don't save" in
+  the copy that had it before leaves it, and the next opening shows it again, as unsaved.
+- A file changed elsewhere after it was opened is overwritten with no warning.
+- A recovery copy is first made about ten seconds after a change; documents with a password get none. Back and
+  swipe-away don't ask (#84).
+- Only the latest few working copies of a file are kept. A window still holding an older one is told its link is lost.
+- A provider that doesn't read back at once what was written makes a good save look failed.
+- **iOS** refuses to write over a file it can't read, puts earlier contents back from memory, and remembers a possibly
+  damaged file only while it runs. It keeps no unsent version: rules 1–4, 6, 7 and 10 are not met after a restart. It
+  is not compiled.

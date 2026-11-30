@@ -180,20 +180,31 @@ private fun pickSave(suggestedName: String): String? {
     return path
 }
 
+/** The files a failed save may have damaged, while the app runs: until a save to one works, none says it is as it was. */
+private val damaged = mutableSetOf<String>()
+
 /** Copies a document the engine wrote to a staged path over to the file the user picked, and checks that it got there. */
 actual fun publishFile(path: String): String? {
     val dest = withSources { this[path] }
         // A staged copy whose link has gone (the app was ended) must say so; any other path is the file itself.
         ?: return if (listOf("open/", "save/").any { path.startsWith(NSTemporaryDirectory() + it) }) fileLinkLost() else null
-    val data = NSData.dataWithContentsOfFile(path) ?: return fileKeptAsItWas()
+    val key = dest.absoluteString ?: path
+    fun untouched() = if (key in damaged) fileMayBeDamaged() else fileKeptAsItWas()
+    val data = NSData.dataWithContentsOfFile(path) ?: return untouched()
     return scoped(dest) {
         fun holds(bytes: NSData) = NSData.dataWithContentsOfURL(dest)?.isEqualToData(bytes) == true
-        // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
         // A file whose contents can't be kept isn't written over.
-        val earlier = NSData.dataWithContentsOfURL(dest) ?: return@scoped fileKeptAsItWas()
-        if (data.writeToURL(dest, atomically = false) && holds(data)) null
-        else if (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier))) fileKeptAsItWas()
-        else fileMayBeDamaged()
+        val earlier = NSData.dataWithContentsOfURL(dest) ?: return@scoped untouched()
+        // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
+        if (data.writeToURL(dest, atomically = false) && holds(data)) {
+            damaged.remove(key)
+            null
+        } else if (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier))) {
+            untouched()
+        } else {
+            damaged.add(key)
+            fileMayBeDamaged()
+        }
     }
 }
 
@@ -203,6 +214,9 @@ actual fun hasUnpublishedChanges(path: String): Boolean = false
 actual fun preparePublish(path: String): (() -> Unit)? = {}
 
 actual fun discardUnpublished(path: String) {}
+
+// iOS brings no window back on a staged path.
+actual fun reopenedCopy(path: String): String? = path
 
 /** The document the staged [path] came from, or null when the path is the document. */
 internal fun pickedSource(path: String): NSURL? = withSources { this[path] }

@@ -7,13 +7,18 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The app's own copies of the user's files, through reopening, failing saves and the app being ended. */
+/** The rules of `docs/saving.md` for the app's copies, followed through sequences of actions. Numbers are the rules'. */
 class StagingTest {
     private val dir = Files.createTempDirectory("loki-staging").toFile()
     private val roots = File(dir, "documents")
@@ -21,111 +26,251 @@ class StagingTest {
     private val backups = File(dir, "backups")
 
     /** As a later run of the app makes it: nothing is carried over but what is on disk. */
-    private fun staging() = Staging(roots, listOf(cache), backups)
+    private fun staging(keep: Int = 10) = Staging(roots, listOf(cache), backups, keep)
 
     @AfterTest fun clean() { dir.deleteRecursively() }
 
-    /** The user's file. [writable] false: every opening to write is refused. */
-    private class UsersFile(var holds: String, var writable: Boolean = true) : CopyTarget {
-        override fun read(): InputStream = ByteArrayInputStream(holds.toByteArray())
+    /** The user's file, which can be offline (unreadable and unwritable) or break part way through a write. */
+    private class UsersFile(var holds: String) : CopyTarget {
+        var offline = false
+        var writable = true
+        /** The next openings to write: each lets this many bytes through, then breaks. */
+        val breaks = ArrayDeque<Int>()
+        override fun read(): InputStream? = if (offline) null else ByteArrayInputStream(holds.toByteArray())
         override fun overwrite(): OutputStream {
-            if (!writable) throw IOException("read-only")
-            return object : ByteArrayOutputStream() { override fun close() { holds = toByteArray().decodeToString() } }
+            if (offline || !writable) throw IOException("can't write")
+            val limit = breaks.removeFirstOrNull()
+            holds = ""
+            return object : ByteArrayOutputStream() {
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    if (limit != null && size() + len > limit) {
+                        super.write(b, off, limit - size()); holds = toByteArray().decodeToString()
+                        throw IOException("lost")
+                    }
+                    super.write(b, off, len); holds = toByteArray().decodeToString()
+                }
+            }
         }
     }
 
     private val source = "content://docs/report"
-    private fun Staging.openFrom(file: UsersFile, at: String = source) = open(at, "report.docx") { file.read() }!!
+    private fun Staging.openFrom(file: UsersFile, name: String = "report.docx", at: String = source) = open(at, name) { file.read() }
 
-    /** A save that doesn't reach [file]: the engine has written the staged copy, and the copy to the file fails. */
-    private fun Staging.failedSave(staged: File, text: String, file: UsersFile) {
-        prepare(staged.path)!!
-        staged.writeText(text)
+    /** A save as the app does it: marked, written by the engine, then sent. */
+    private fun Staging.save(path: File, text: String, file: UsersFile): PublishResult {
+        assertNotNull(prepare(path.path))
+        path.writeText(text)
+        return publish(path.path) { file }
+    }
+
+    private fun Staging.failedSave(path: File, text: String, file: UsersFile) {
         file.writable = false
-        assertEquals(PublishResult.EarlierVersionKept, publish(staged.path) { file })
+        assertEquals(PublishResult.EarlierVersionKept, save(path, text, file))
         file.writable = true
     }
 
-    @Test fun reopeningNeverReplacesWhatDidntReachTheFile() {
+    private fun kept(text: String) = dir.walk().any { it.isFile && it.readText() == text }
+
+    // 1, 2
+    @Test fun openingAfterAFailedSaveGivesTheUnsentVersionEveryTime() {
         val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        staging().failedSave(staged, "my new words", file)
-        // From Recents or the picker, in a later run.
-        val again = staging().openFrom(file)
-        assertEquals(staged, again)
-        assertEquals("my new words", again.readText())
-        assertTrue(staging().isUnsent(again.path))
+        val first = staging().openFrom(file)!!
+        staging().failedSave(first, "my new words", file)
+        for (turn in 1..3) {
+            val again = staging().openFrom(file)!!
+            assertEquals("my new words", again.readText(), "turn $turn")
+            assertTrue(staging().isUnsent(again.path))
+            assertNotEquals(first, again, "every opening has a copy of its own")
+        }
     }
 
-    @Test fun onceItIsThereReopeningFetchesTheFileAfresh() {
+    // 2: even with the file out of reach, and then with nothing unsent there is nothing to stand in for it.
+    @Test fun openingGivesNoOlderCopyInPlaceOfAFileThatCantBeRead() {
         val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        staging().failedSave(staged, "mine", file)
-        assertEquals(PublishResult.Done, staging().publish(staged.path) { file })
-        file.holds = "changed elsewhere"
-        assertEquals("changed elsewhere", staging().openFrom(file).readText())
-    }
-
-    // Marked before the engine writes: ended right after that write, the copy is still known not to have got there.
-    @Test fun aRunEndedBeforeTheCopyStartedLosesNothing() {
-        val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        staging().prepare(staged.path)!!
-        staged.writeText("written by the engine, never copied")
-        assertEquals("written by the engine, never copied", staging().openFrom(file).readText())
-    }
-
-    @Test fun aMarkTakenBackLeavesNoneButKeepsAnEarlierOne() {
-        val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        staging().prepare(staged.path)!!.invoke()
-        assertTrue(!staging().isUnsent(staged.path))
-        staging().failedSave(staged, "mine", file)
-        staging().prepare(staged.path)!!.invoke()
-        assertTrue(staging().isUnsent(staged.path), "the earlier failure still stands")
-    }
-
-    @Test fun afterAFailedSaveAsOpeningThatFileGivesTheNewVersion() {
-        val file = UsersFile("")
-        val staged = staging().forSave(source, "report.docx")!!
-        staging().failedSave(staged, "saved as, never arrived", file)
-        assertEquals("saved as, never arrived", staging().openFrom(file).readText())
-    }
-
-    // Saving another document over the same file must not be what throws the unsent version away.
-    @Test fun savingOverAFileWithAnUnsentVersionSetsThatAside() {
-        val file = UsersFile("old")
-        val staged = staging().openFrom(file)
+        val staged = staging().openFrom(file)!!
+        file.offline = true
+        assertNull(staging().openFrom(file))
+        file.offline = false
         staging().failedSave(staged, "unsent", file)
-        val next = staging().forSave(source, "report.docx")!!
-        next.writeText("another document")
-        assertTrue(dir.walk().any { it.isFile && it.readText() == "unsent" })
-        assertEquals(PublishResult.Done, staging().publish(next.path) { file })
-        assertTrue(dir.walk().any { it.isFile && it.readText() == "unsent" }, "and keeps it after the next save works")
+        file.offline = true
+        assertEquals("unsent", staging().openFrom(file)!!.readText(), "the unsent version needs no file")
     }
 
-    @Test fun givingTheChangesUpFetchesTheFileAgain() {
+    @Test fun onceItIsSentOpeningFetchesTheFileAfresh() {
         val file = UsersFile("old")
-        val staged = staging().openFrom(file)
+        val staged = staging().openFrom(file)!!
         staging().failedSave(staged, "mine", file)
-        staging().discard(staged.path)
-        assertEquals("old", staging().openFrom(file).readText())
+        assertEquals(PublishResult.Done, staging().save(staged, "mine", file))
+        file.holds = "changed elsewhere"
+        val again = staging().openFrom(file)!!
+        assertEquals("changed elsewhere", again.readText())
+        assertTrue(!staging().isUnsent(again.path))
     }
 
-    @Test fun aDownloadThatBreaksLeavesTheAppsCopyAsItWas() {
-        val staged = staging().openFrom(UsersFile("whole"))
+    // 3: ended after the engine's write and before the copy, and ended before the engine wrote anything.
+    @Test fun aRunEndedBetweenTheWriteAndTheCopyLosesNothing() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().prepare(staged.path)!!
+        staged.writeText("written by the engine, never sent")
+        assertEquals("written by the engine, never sent", staging().openFrom(file)!!.readText())
+    }
+
+    @Test fun aRunEndedBeforeTheEngineWroteLeavesNothingUnsent() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().prepare(staged.path)!!
+        file.holds = "changed elsewhere"
+        val again = staging().openFrom(file)!!
+        assertEquals("changed elsewhere", again.readText())
+        assertTrue(!staging().isUnsent(again.path))
+    }
+
+    // A crashed write must be taken up before a later save, or it would come back over that newer one.
+    @Test fun aWriteLeftByACrashDoesNotComeBackOverANewerSave() {
+        val file = UsersFile("old")
+        val crashed = staging().openFrom(file)!!
+        staging().prepare(crashed.path)!!
+        crashed.writeText("from the run that ended")
+        val next = staging().forSave(source, "report.docx")!!
+        assertEquals(PublishResult.Done, staging().save(next, "newer", file))
+        assertEquals("newer", staging().openFrom(file)!!.readText())
+        assertTrue(kept("from the run that ended"), "and is set aside")
+    }
+
+    // 1: choosing Save As, and a save that then never happens, change nothing.
+    @Test fun savingAsOverAFileDoesNotTouchItsUnsentVersionUntilSomethingIsSent() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().failedSave(staged, "unsent", file)
+        val chosen = staging().forSave(source, "report.docx")!!
+        assertEquals("unsent", staging().openFrom(file)!!.readText(), "chosen, nothing written")
+        // The engine refuses.
+        staging().prepare(chosen.path)!!.invoke()
+        assertEquals("unsent", staging().openFrom(file)!!.readText(), "refused")
+    }
+
+    @Test fun anotherWindowsSaveToTheSameFileSetsTheEarlierUnsentVersionAside() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().failedSave(staged, "first unsent", file)
+        val other = staging().forSave(source, "report.docx")!!
+        staging().failedSave(other, "second unsent", file)
+        assertEquals("second unsent", staging().openFrom(file)!!.readText())
+        assertTrue(kept("first unsent"))
+    }
+
+    // 1: only the owner gives it up. A provider may rename the file between two openings.
+    @Test fun oneCopyCannotGiveUpOrUnmarkAnothersUnsentVersion() {
+        val file = UsersFile("old")
+        val a = staging().openFrom(file, "a.docx")!!
+        val b = staging().openFrom(file, "b.docx")!!
+        staging().failedSave(b, "b's words", file)
+        staging().prepare(a.path)!!.invoke()
+        staging().discard(a.path)
+        assertTrue(staging().isUnsent(b.path))
+        assertEquals("b's words", staging().openFrom(file)!!.readText())
+    }
+
+    // 7: given up text must not come back, also when the file can't be reached.
+    @Test fun givenUpTextNeverComesBack() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().failedSave(staged, "given up", file)
+        staging().discard(staged.path)
+        assertTrue(!kept("given up"))
+        file.offline = true
+        assertNull(staging().openFrom(file))
+        file.offline = false
+        assertEquals("old", staging().openFrom(file)!!.readText())
+    }
+
+    // The window that opened the unsent version owns it now, so it can give it up.
+    @Test fun whoOpenedTheUnsentVersionCanGiveItUp() {
+        val file = UsersFile("old")
+        staging().failedSave(staging().openFrom(file)!!, "unsent", file)
+        val again = staging().openFrom(file)!!
+        staging().discard(again.path)
+        assertEquals("old", staging().openFrom(file)!!.readText())
+    }
+
+    // 4: another window opening the file between the engine's write and the copy changes nothing that is sent.
+    @Test fun openingDuringASaveDoesNotChangeWhatIsSent() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        staging().prepare(staged.path)!!
+        staged.writeText("being saved")
+        staging().openFrom(file)
+        assertEquals(PublishResult.Done, staging().publish(staged.path) { file })
+        assertEquals("being saved", file.holds)
+    }
+
+    // A slow provider in one window must not hold up saving in another.
+    @Test fun aDownloadUnderWayHoldsUpNothing() {
+        val one = staging()
+        val staged = one.openFrom(UsersFile("x"), at = "content://docs/other")!!
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = thread {
+            one.open(source, "slow.docx") {
+                object : InputStream() {
+                    override fun read(): Int { started.countDown(); release.await(); return -1 }
+                }
+            }
+        }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        val saved = CountDownLatch(1)
+        val saving = thread { one.prepare(staged.path); one.forSave(source, "slow.docx"); saved.countDown() }
+        val inTime = saved.await(5, TimeUnit.SECONDS)
+        release.countDown()
+        slow.join(); saving.join()
+        assertTrue(inTime)
+    }
+
+    @Test fun aDownloadThatBreaksGivesNothing() {
         val broken = staging().open(source, "report.docx") {
             object : InputStream() {
                 var sent = false
                 override fun read(): Int = if (sent) throw IOException("lost") else 'x'.code.also { sent = true }
             }
         }
-        assertEquals(null, broken)
-        assertEquals("whole", staged.readText())
+        assertNull(broken)
+        assertTrue(dir.walk().none { it.isFile && it.name == "report.docx" })
     }
 
-    @Test fun twoFilesOfOneNameNeverShareACopy() {
-        assertNotEquals(staging().openFrom(UsersFile("a")), staging().openFrom(UsersFile("b"), "content://docs/elsewhere/report"))
+    // 6: every way a later save can fail, after one that left the file damaged.
+    @Test fun afterDamageNoFailureSaysTheFileIsAsItWas() {
+        val file = UsersFile("the good version")
+        val staged = staging().openFrom(file)!!
+        file.breaks.addAll(listOf(3, 2))
+        assertEquals(PublishResult.FileMayBeDamaged, staging().save(staged, "new text, quite long", file))
+        fun stillDamaged(how: String, result: PublishResult) {
+            assertEquals(PublishResult.FileMayBeDamaged, result, how)
+            assertTrue(kept("the good version"), how)
+        }
+        file.offline = true
+        stillDamaged("offline", staging().save(staged, "again", file))
+        file.offline = false
+        file.writable = false
+        stillDamaged("refused", staging().save(staged, "again", file))
+        file.writable = true
+        staged.delete()
+        stillDamaged("nothing to send", staging().publish(staged.path) { file })
+        staging().discard(staged.path)
+        val next = staging().forSave(source, "report.docx")!!
+        file.offline = true
+        stillDamaged("after giving up and saving as", staging().save(next, "other", file))
+        file.offline = false
+        assertEquals(PublishResult.Done, staging().save(next, "finally", file))
+        assertTrue(!kept("the good version"), "a save that reads back clears it")
+    }
+
+    @Test fun whenTheWriteCantBeRecordedNothingIsSent() {
+        val file = UsersFile("old")
+        val staged = staging().openFrom(file)!!
+        // Where the record goes there is a folder, so it can't be written.
+        File(staged.parentFile, ".writing").mkdirs()
+        assertNull(staging().prepare(staged.path))
     }
 
     @Test fun aCopyThatHasLostItsLinkSaysSoAndOtherFilesAreLeftAlone() {
@@ -135,26 +280,15 @@ class StagingTest {
         assertEquals(PublishResult.Done, staging().publish(own.path) { error("it is the file itself") })
     }
 
-    // The app may be ended while the file is being written: the mark has to be there already.
-    @Test fun theMarkIsThereWhileTheCopyIsUnderWay() {
+    @Test fun oldWorkingCopiesGoButNeverOneThatStillMatters() {
         val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        staged.writeText("new")
-        var marked = false
-        val watched = object : CopyTarget {
-            override fun read() = file.read()
-            override fun overwrite(): OutputStream { marked = staging().isUnsent(staged.path); return file.overwrite() }
-        }
-        assertEquals(PublishResult.Done, staging().publish(staged.path) { watched })
-        assertTrue(marked && !staging().isUnsent(staged.path))
-    }
-
-    @Test fun whenTheMarkCantBeMadeNothingIsCopied() {
-        val file = UsersFile("old")
-        val staged = staging().openFrom(file)
-        // Where the mark goes there is a folder, so it can't be written.
-        File(staged.parentFile, ".loki-unpublished").mkdirs()
-        assertEquals(null, staging().prepare(staged.path))
-        assertEquals(PublishResult.EarlierVersionKept, staging().publish(staged.path) { error("nothing may be written") })
+        val unsentOwner = staging(keep = 2).openFrom(file)!!
+        staging(keep = 2).failedSave(unsentOwner, "unsent", file)
+        val writing = staging(keep = 2).forSave(source, "report.docx")!!
+        staging(keep = 2).prepare(writing.path)!!
+        val made = (1..6).map { staging(keep = 2).forSave(source, "report.docx")!!.apply { writeText("copy $it") } }
+        assertTrue(made.count { it.isFile } < made.size, "the oldest are gone")
+        assertTrue(writing.parentFile.isDirectory, "one with a write under way stays")
+        assertEquals("unsent", staging(keep = 2).openFrom(file)!!.readText())
     }
 }

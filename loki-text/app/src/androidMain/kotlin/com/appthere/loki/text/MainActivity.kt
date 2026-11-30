@@ -103,7 +103,7 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     val uri = try { result.get() } catch (e: Exception) { null } ?: return null
     // Keep access to the document after this run, so it can be reopened from the recent list. Not every provider allows it.
     keepAccess(host, uri, write = true)
-    return stage(host, uri, save, suggestedName)
+    return stage(host.contentResolver, uri, save, suggestedName)
 }
 
 /** Asks Android to keep the grant on [uri] across restarts (read and write; read only when the provider won't give write). */
@@ -117,8 +117,7 @@ private fun keepAccess(host: MainActivity, uri: Uri, write: Boolean) {
  * Puts what [uri] names where the engine can reach it (see [Staging]): for Open the app's copy of the document, and for
  * Save a path to write to that [publishFile] later copies to [uri]. Returns the path, or null when it can't be had.
  */
-private fun stage(host: MainActivity, uri: Uri, save: Boolean, suggestedName: String): String? {
-    val resolver = host.contentResolver
+private fun stage(resolver: ContentResolver, uri: Uri, save: Boolean, suggestedName: String): String? {
     val copies = staging ?: return null
     var name = safeName(runCatching { resolver.displayName(uri) }.getOrNull(), "document.docx")
     // A provider may drop the extension; the engine picks the format from it.
@@ -140,10 +139,10 @@ actual fun recentAvailable(r: RecentDocument): Boolean {
 
 /** A path the engine can open for [r]: a fresh copy of the document where Android still grants it, else the staged file. */
 actual fun materializeRecent(r: RecentDocument): String? {
-    val host = activity
-    val uri = r.uri?.let { runCatching { Uri.parse(it) }.getOrNull() }
-    if (host != null && uri != null) stage(host, uri, save = false, suggestedName = "")?.let { return it }
-    return r.path.takeIf { File(it).isFile }
+    // A document from a provider is fetched, or is its unsent version. An older copy never stands in for it.
+    val uri = r.uri ?: return r.path.takeIf { File(it).isFile }
+    val resolver = app?.contentResolver ?: return null
+    return stage(resolver, Uri.parse(uri), save = false, suggestedName = "")
 }
 
 actual fun hasUnpublishedChanges(path: String): Boolean = staging?.isUnsent(path) == true
@@ -151,6 +150,12 @@ actual fun hasUnpublishedChanges(path: String): Boolean = staging?.isUnsent(path
 actual fun preparePublish(path: String): (() -> Unit)? = staging?.let { it.prepare(path) }
 
 actual fun discardUnpublished(path: String) { staging?.discard(path) }
+
+actual fun reopenedCopy(path: String): String? {
+    val source = staging?.sourceOf(path) ?: return path
+    val resolver = app?.contentResolver ?: return null
+    return stage(resolver, Uri.parse(source), save = false, suggestedName = "")
+}
 
 /** The user's document behind [uri], as [safeCopy] reads and writes it. */
 private class UriTarget(private val resolver: ContentResolver, private val uri: Uri) : CopyTarget {
@@ -222,12 +227,13 @@ actual fun setClipboardText(text: String) {
 
 private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
 
+/** The saved-state key for a window's document. */
+private const val STATE_DOCUMENT = "loki.document"
+
 /**
  * Android's side of View › Window: each document is a task of its own, which Recents and the system place. Switching
  * brings another document's task to the front; full screen hides the system bars. Placing windows is the system's.
  */
-private const val STATE_DOCUMENT = "loki.document"
-
 private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
     override fun setDocument(path: String?) { activity.document = path.orEmpty() }
 
@@ -293,7 +299,7 @@ class MainActivity : ComponentActivity() {
             // A window opened by New (a new document task) or for a file goes straight to the page; a launch shows the start screen.
             // A window that had no file starts on the start screen, where unsaved work is offered back.
             val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
-            App(initialPath = initial, startScreen = fresh, windowHost = windowHost, onNewWindow = { path ->
+            App(initialPath = initial, startScreen = fresh, windowHost = windowHost, restoredWindow = restored != null, onNewWindow = { path ->
                 // Each document gets its own task, so it has its own entry in Recents.
                 val next = Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)

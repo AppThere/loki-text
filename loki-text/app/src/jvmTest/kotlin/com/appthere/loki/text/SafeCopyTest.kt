@@ -124,6 +124,16 @@ class SafeCopyTest {
         assertTrue(leftBackups().isEmpty())
     }
 
+    // The function's own early ways out, once a good version is being kept.
+    @Test fun withADamagedFileNoEarlyWayOutSaysItIsAsItWas() {
+        val provider = Provider().apply { breaks.add(5); breaks.add(2) }
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups))
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(File(dir, "gone.docx"), provider, backups), "nothing to copy")
+        provider.unreadable = true
+        assertEquals(CopyFailure.FileMayBeDamaged, safeCopy(staged, provider, backups), "unreadable")
+        assertContentEquals(old, leftBackups().single().readBytes())
+    }
+
     // Access taken away: it can be neither read nor opened, so nothing was written over.
     @Test fun aFileThatCantBeOpenedAtAllIsNotSaidToBeDamaged() {
         val provider = Provider().apply { unreadable = true; refusesWriting = true }

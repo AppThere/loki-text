@@ -367,6 +367,12 @@ expect fun discardUnpublished(path: String)
  */
 expect fun hasUnpublishedChanges(path: String): Boolean
 
+/**
+ * The copy to open for a window brought back on [path] after the app was ended: fetched afresh, or the version that never
+ * reached the person's file. [path] itself where it is the file; null when it can't be had.
+ */
+expect fun reopenedCopy(path: String): String?
+
 /** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
 expect fun printJobPath(): String
 
@@ -403,6 +409,8 @@ fun App(
     menuBridge: MenuBridge? = null,
     startScreen: Boolean = false,
     windowHost: WindowHost? = null,
+    /** The system ended the app and has brought this window back on [initialPath]. */
+    restoredWindow: Boolean = false,
 ) {
     // Interface size (File menu): the controls, bars and dialogs drawn larger or smaller; the pages keep the screen's own
     // density, since they have a zoom of their own.
@@ -414,7 +422,7 @@ fun App(
         if (I18n.version == 0) I18n.load(AppSettings.value.language)
     }
     CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale)) {
-        AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device)
+        AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device, restoredWindow)
     }
 }
 
@@ -436,6 +444,7 @@ private fun AppContent(
     windowHost: WindowHost? = null,
     /** The screen's own density, which the pages are drawn at whatever the interface size. */
     pageDensity: Density,
+    restoredWindow: Boolean,
 ) = AppTheme(AppSettings.value.theme) { themeChoice, setThemeChoice, darkTheme ->
     // The choice is kept for the next launch.
     val setTheme: (String) -> Unit = { c -> setThemeChoice(c); AppSettings.update { it.copy(theme = c) } }
@@ -875,17 +884,24 @@ private fun AppContent(
     }
 
     var saveFailure by remember { mutableStateOf<String?>(null) }
+    var openFailure by remember { mutableStateOf<String?>(null) }
+    val usersFiles = LocalUsersFiles.current
+    // How many saves are on their way to the person's file. The window doesn't close or change documents meanwhile.
+    var savesUnderWay by remember { mutableStateOf(0) }
     // Set when the last save worked but left the document unsaved (it changed on the way).
     var savedBehind by remember { mutableStateOf(false) }
 
     // Runs a command that writes a file, through to the person's own. Null when the engine refused it (the status says
     // why). A copy that failed is shown in a dialog. [requests] false: the caller answers the engine's questions itself.
     suspend fun writeFile(command: String, params: JsonObject, requests: Boolean = true): SaveOutcome? {
+        savesUnderWay++
         val outcome = try {
-            saveToUsersFile(engine, engineLock, command, params, ::preparePublish, ::publishFile)
+            saveToUsersFile(engine, engineLock, command, params, usersFiles::prepare, onHeld = { unsaved = true; revision++ }, usersFiles::publish)
         } catch (e: EngineException) {
             status = e.message ?: "error"
             return null
+        } finally {
+            savesUnderWay--
         }
         status = ""
         savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate
@@ -1005,8 +1021,13 @@ private fun AppContent(
             perform { execute(id, params) }
             stylesRevision++
         } else if (initialPath != null) {
-            perform { openFile(initialPath) }
-            if (hasUnpublishedChanges(initialPath)) saveFailure = neverReachedTheFile()
+            val path = if (restoredWindow) withContext(Dispatchers.Default) { usersFiles.currentCopy(initialPath) } else initialPath
+            if (path == null) {
+                openFailure = tr("The document this window had couldn't be read. Open it again when it is available.")
+            } else {
+                perform { openFile(path, usersFiles) }
+                if (status.isEmpty() && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+            }
             stylesRevision++
         }
         viewRestored = true
@@ -1218,7 +1239,11 @@ private fun AppContent(
     }
 
     // Runs [action] now, or after the user has chosen what to do with unsaved changes.
-    fun guarded(action: () -> Unit) { if (unsaved) pendingAction = action else action() }
+    // Not while a save is on its way: it could yet fail, with the window or the document gone.
+    fun guarded(action: () -> Unit) {
+        if (savesUnderWay > 0) status = tr("Wait for the save to finish, then try again.")
+        else if (unsaved) pendingAction = action else action()
+    }
 
     LaunchedEffect(closeRequest) { if (closeRequest > 0) guarded(onClose) }
     // A document is blank when nothing was typed and it has no file; opening another then reuses this window.
@@ -1261,8 +1286,8 @@ private fun AppContent(
     }
 
     suspend fun openHere(path: String) {
-        perform { openFile(path) }
-        if (status.isEmpty() && hasUnpublishedChanges(path)) saveFailure = neverReachedTheFile()
+        perform { openFile(path, usersFiles) }
+        if (status.isEmpty() && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
         stylesRevision++
     }
 
@@ -1542,6 +1567,14 @@ private fun AppContent(
         AppSettings.update { it.copy(language = code) }
         scope.launch { I18n.load(code) }
     }) { languageDialog = false }
+    var recoveryOffered by remember { mutableStateOf(false) }
+    LaunchedEffect(recovery.copies.isNotEmpty()) {
+        if (restoredWindow && !recoveryOffered && recovery.copies.isNotEmpty()) {
+            recoveryOffered = true
+            // The start screen lists them itself.
+            if (!start) recoverDialog = true
+        }
+    }
     if (recoverDialog) RecoveryDialog(recovery, ::restoreCopy, ::discardCopy) { recoverDialog = false }
     if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
     showCommands?.let { section ->
@@ -1584,6 +1617,7 @@ private fun AppContent(
     }
     zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
     saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
+    openFailure?.let { SaveFailureDialog(it, tr("Couldn't open")) { openFailure = null } }
     pasteSpecial?.let { req ->
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })
     }
@@ -1692,7 +1726,7 @@ private fun AppContent(
                         // The changes are given up, so their recovery copy goes too.
                         scope.launch {
                             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
-                            docPath?.let { withContext(Dispatchers.Default) { discardUnpublished(it) } }
+                            docPath?.let { withContext(Dispatchers.Default) { usersFiles.discard(it) } }
                             action()
                         }
                     }) { Text(tr("Don't save")) }
@@ -2240,7 +2274,7 @@ private fun AppContent(
         }
         if (chrome) StatusBar(
             // A Zotero command in flight is said whenever there is nothing newer to say.
-            status = status.ifEmpty { if (zoteroBusy) tr("Waiting for Zotero…") else "" },
+            status = status.ifEmpty { if (savesUnderWay > 0) tr("Saving…") else if (zoteroBusy) tr("Waiting for Zotero…") else "" },
             page = selection.caret?.page?.plus(1),
             counts = counts,
             selected = selection.rects.isNotEmpty(),
@@ -2271,7 +2305,12 @@ private fun AppContent(
         onOpenRecent = { r ->
             scope.launch {
                 val path = withContext(Dispatchers.Default) { materializeRecent(r) }
-                if (path == null) { AppSettings.update { it.withoutRecent(r) }; recentsRevision++; return@launch }
+                if (path == null) {
+                    // Out of reach for now is not gone: it stays listed.
+                    if (recentAvailable(r)) openFailure = tr("That file couldn't be read just now. Try again when it is available.")
+                    else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
+                    return@launch
+                }
                 start = false
                 openHere(path)
             }

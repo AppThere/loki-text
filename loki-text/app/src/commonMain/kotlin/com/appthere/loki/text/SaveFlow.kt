@@ -4,6 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -41,18 +42,34 @@ internal fun neverReachedTheFile(): String =
 internal fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a record of the save. Free some storage and try again.")
 internal fun fileLinkLost(): String = tr("Loki Text no longer knows which file this is a copy of. Use Save As to choose the file again.")
 
-/** Opens [path]; a staged copy that never got to the person's file is shown as unsaved. */
-internal fun Engine.openFile(path: String) {
-    execute("file.open", JsonObject(mapOf("path" to JsonPrimitive(path))))
-    if (hasUnpublishedChanges(path)) call("loki.holdUnsaved")
+/**
+ * What the app does with the person's files, by the platform's means (see [publishFile] and its neighbours). A test
+ * provides its own in [LocalUsersFiles], to hold a save open or make it fail inside the running app.
+ */
+internal interface UsersFiles {
+    fun prepare(path: String): (() -> Unit)? = preparePublish(path)
+    fun publish(path: String): String? = publishFile(path)
+    fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
+    fun discard(path: String) = discardUnpublished(path)
+    fun currentCopy(path: String): String? = reopenedCopy(path)
 }
 
-/** Says that a file didn't get to where the person put it: a dialog, which can't be missed or cut short. */
+internal object PlatformFiles : UsersFiles
+
+internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { PlatformFiles }
+
+/** Opens [path]; a staged copy that never got to the person's file is shown as unsaved. */
+internal fun Engine.openFile(path: String, files: UsersFiles) {
+    execute("file.open", JsonObject(mapOf("path" to JsonPrimitive(path))))
+    if (files.isUnsent(path)) call("loki.holdUnsaved")
+}
+
+/** Says that a file didn't get to or from where the person has it: a dialog, which can't be missed or cut short. */
 @Composable
-internal fun SaveFailureDialog(message: String, onDismiss: () -> Unit) {
+internal fun SaveFailureDialog(message: String, title: String = tr("Not saved"), onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("Not saved")) },
+        title = { Text(title) },
         text = { Text(message) },
         confirmButton = { TextButton(onDismiss) { Text(tr("OK")) } },
     )
@@ -74,6 +91,7 @@ internal suspend fun saveToUsersFile(
     command: String,
     params: JsonObject,
     prepare: (String) -> (() -> Unit)?,
+    onHeld: () -> Unit = {},
     publish: (String) -> String?,
 ): SaveOutcome = saveLock.withLock {
     class Written(val result: JsonElement?, val path: String?, val held: JsonElement?, val requests: List<JsonObject>)
@@ -103,6 +121,8 @@ internal suspend fun saveToUsersFile(
     }
     if (written == null) return@withLock SaveOutcome.CopyFailed(fileNotPrepared(), emptyList())
     val path = written.path ?: return@withLock SaveOutcome.NotSaved(written.result, written.requests)
+    // The document counts as unsaved from here: the window must know before the copy, which may take long.
+    if (written.held != null) onHeld()
     val why = withContext(Dispatchers.Default) {
         // What became of the file after a crash in the copy isn't known.
         runCatching { publish(path) }.getOrElse { println("copying $path failed: $it"); fileMayBeDamaged() }
