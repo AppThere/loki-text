@@ -1000,10 +1000,11 @@ private fun AppContent(
     // for the start screen, or before the document a window was opened for has arrived.
     var untitledNumber by remember { mutableStateOf<Int?>(null) }
     val document = commandState.document
-    // A window opened for a file first shows the blank document that file replaces: that one is never named.
+    // A window opened for a file first shows the blank document that file replaces: that one is never named. (One opened
+    // for a template keeps the number its blank document took: the template's replaces it.)
     var placeholder by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(document, docPath, start, viewRestored, opening) {
-        if (initialPath != null && placeholder == null && document != null) placeholder = document
+        if (initialPath != null && templateOfRequest(initialPath) == null && placeholder == null && document != null) placeholder = document
         if (docPath != null) untitledNumber = null
         else if (untitledNumber == null && document != null && document != placeholder && !start && viewRestored && !opening) {
             untitledNumber = UntitledNumbers.next()
@@ -1299,7 +1300,9 @@ private fun AppContent(
             val first = writeFile("file.save", JsonObject(emptyMap()), requests = false)
             if (first !is SaveOutcome.NotSaved) return first
         }
-        val name = if (asWord) (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: tr("Document")) + ".docx" else ""
+        // The document's own name, or its untitled one: the picker suggests it.
+        val stem = docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: shownNumber?.let(::untitledName)
+        val name = if (asWord) (stem ?: tr("Document")) + ".docx" else stem?.let { "$it.docx" } ?: ""
         val target = withContext(Dispatchers.IO) { usersFiles.pick(save = true, suggestedName = name, failed = pickFailed) } ?: return null
         return writeFile("file.saveAs", buildJsonObject { put("path", target) })
     }

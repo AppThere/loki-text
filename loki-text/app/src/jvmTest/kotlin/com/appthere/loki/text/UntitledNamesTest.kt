@@ -33,22 +33,25 @@ class UntitledNamesTest {
         val file = File.createTempFile("loki-named-", ".docx").apply { delete(); deleteOnExit() }
         Engine().use { it.execute("file.saveAs", buildJsonObject { put("path", file.path) }) }
         val (first, second, start, named) = List(4) { TitledHost() }
+        val fromTemplate = TitledHost()
         setContent {
             Column {
                 Box(Modifier.size(1000.dp, 200.dp)) { App(windowHost = first) }
                 Box(Modifier.size(1000.dp, 200.dp)) { App(windowHost = second) }
                 Box(Modifier.size(1000.dp, 200.dp)) { App(windowHost = start, startScreen = true) }
                 Box(Modifier.size(1000.dp, 200.dp)) { App(windowHost = named, initialPath = file.path) }
+                Box(Modifier.size(1000.dp, 200.dp)) { App(windowHost = fromTemplate, initialPath = TemplateChoice.Builtin("letter", "Letter").asRequest()) }
             }
         }
         waitUntil("every window's title", 40_000) {
-            untitled.containsMatchIn(first.told) && untitled.containsMatchIn(second.told) && file.nameWithoutExtension in named.told
+            listOf(first, second, fromTemplate).all { untitled.containsMatchIn(it.told) } && file.nameWithoutExtension in named.told
         }
         waitForIdle()
         assertNotEquals(first.told, second.told, "two new documents are told apart")
-        val numbers = listOf(first, second).map { untitled.find(it.told)!!.groupValues[1].toInt() }
-        // Only these two have an untitled document to show: no number goes to another window, unseen.
-        assertTrue(kotlin.math.abs(numbers[0] - numbers[1]) == 1, "numbers taken in between: $numbers")
+        val numbers = listOf(first, second, fromTemplate).map { untitled.find(it.told)!!.groupValues[1].toInt() }
+        // Only these three have an untitled document to show: no number goes to another window, unseen.
+        assertEquals(numbers.size, numbers.toSet().size, "numbers given twice: $numbers")
+        assertEquals(numbers.size - 1, numbers.max() - numbers.min(), "numbers taken in between: $numbers")
         assertTrue(untitled.find(start.told) == null, "a window on the start screen has no document to name: ${start.told}")
         assertTrue(untitled.find(named.told) == null, "a document with a file is named by it: ${named.told}")
 

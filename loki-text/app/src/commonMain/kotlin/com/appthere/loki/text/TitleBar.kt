@@ -62,10 +62,6 @@ fun Modifier.titleBarArea(config: TitleBarConfig, hits: TitleBarHits): Modifier 
 }
 
 /**
- * The text in the title bar: the document's file name, or for a document with no file its [untitled] number (Document1,
- * Document2…; Untitled when it has none), a mark when it has unsaved changes, and the app.
- */
-/**
  * The numbers of untitled documents, across every window while the app runs, so two windows' new documents are told
  * apart. Taken on the main thread only, which every window's app runs on.
  */
@@ -74,8 +70,21 @@ internal object UntitledNumbers {
     fun next(): Int = ++last
 }
 
+/**
+ * Untitled document [n]'s name in the interface language: the translation of `Document1`, which the WordCraft catalogs
+ * already have, with [n] in place of its number.
+ */
+internal fun untitledName(n: Int): String {
+    val one = tr("Document1")
+    return one.removeSuffix("1").takeIf { it != one }?.let { "$it$n" } ?: if (n == 1) one else "$one ($n)"
+}
+
+/**
+ * The text in the title bar: the document's file name, or for a document with no file its [untitled] number (Document1,
+ * Document2…; Untitled when it has none), a mark when it has unsaved changes, and the app.
+ */
 internal fun windowTitle(path: String?, unsaved: Boolean, untitled: Int? = null): String {
     val name = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() }
-        ?: untitled?.let { trf("Document{number}", "number" to it) } ?: tr("Untitled")
+        ?: untitled?.let(::untitledName) ?: tr("Untitled")
     return (if (unsaved) "● " else "") + "$name — $APP_NAME"
 }
