@@ -369,6 +369,18 @@ class StagingTest {
         assertTrue(dir.walk().none { it.path.contains("sending") }, "nothing is left from sending")
     }
 
+    // An export that got to the file is reported as done even when the version it replaced can't be set aside; that
+    // version then stays unsent rather than go.
+    @Test fun anExportThatGotThereIsDoneEvenWhenWhatItReplacedCantBeSetAside() {
+        val file = UsersFile("old")
+        staging().failedSave(staging().openFrom(file)!!, "unsent work", file)
+        backups.mkdirs()
+        File(backups, "set-aside").writeText("not a folder")
+        assertEquals(PublishResult.Done, staging().export("a picture of the pages", file))
+        assertEquals("a picture of the pages", file.holds)
+        assertEquals("unsent work", staging().openFrom(file)!!.readText())
+    }
+
     // A window reopening a file must not, even for a moment, take away which file the other windows' copies are of.
     @Test fun theLinkCanBeReadWhileTheFileIsOpenedAgain() {
         val one = staging()

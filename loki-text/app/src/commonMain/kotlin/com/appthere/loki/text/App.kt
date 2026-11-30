@@ -33,6 +33,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Arrangement
+import com.appthere.loki.kit.announces
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.Column
@@ -543,6 +549,10 @@ private fun AppContent(
     // The file the document is saved to, or null for one that has none yet.
     var docPath by remember { mutableStateOf<String?>(null) }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // The save from that question kept only part of the document (plain text, say): asked again, about that.
+    var pendingKeptLess by remember { mutableStateOf(false) }
+    // A recovery copy is on its way into the window: nothing is typed meanwhile.
+    var restoreLoading by remember { mutableStateOf(false) }
     // How the engine says the document is shown (view, zoom, dark pages, ruler, panes); refreshed with every render.
     var viewState by remember { mutableStateOf(ViewState.DEFAULT) }
     val flat = viewState.flat
@@ -924,10 +934,12 @@ private fun AppContent(
             savesUnderWay--
         }
         status = ""
-        savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate
+        val keptLess = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.keepsAll
+        savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate && !keptLess
         // Known now; the next picture of the engine is a moment off, and a close in that moment shouldn't ask.
         if (savesDocument(command) && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
         if (savedBehind) status = tr("Saved, but the document has changes that are not in the file yet.")
+        if (keptLess) status = keptLessThanAll()
         if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
         if (outcome is SaveOutcome.CopyFailed) {
             saveFailure = if (savesDocument(command)) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
@@ -1263,20 +1275,24 @@ private fun AppContent(
     }
     DisposableEffect(Unit) { onDispose { speech?.stop() } }
 
-    // Save, or Save As for a document that has no file yet. True only once the person's file holds all of the document,
-    // so what comes next (closing, opening another) may go ahead.
-    suspend fun saveDocument(): Boolean {
-        fun done(o: SaveOutcome?) = o is SaveOutcome.Saved && o.upToDate
-        // Save asks for a place itself, so the engine's request for one is not also acted on.
-        val first = writeFile("file.save", JsonObject(emptyMap()), requests = false)
-        if (first !is SaveOutcome.NotSaved) return done(first)
-        val target = withContext(Dispatchers.IO) { pickFile(save = true, failed = pickFailed) } ?: return false
-        return done(writeFile("file.saveAs", buildJsonObject { put("path", target) }))
+    // Save, or Save As for a document that has no file yet; [asWord] asks for a place for a Word document whatever file
+    // it has. What came of the last write, null when there was none. Only once the person's file holds all of the
+    // document (saved, and up to date) may what comes next (closing, opening another) go ahead.
+    suspend fun saveDocument(asWord: Boolean = false): SaveOutcome? {
+        if (!asWord) {
+            // Save asks for a place itself, so the engine's request for one is not also acted on.
+            val first = writeFile("file.save", JsonObject(emptyMap()), requests = false)
+            if (first !is SaveOutcome.NotSaved) return first
+        }
+        val name = if (asWord) (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: tr("Document")) + ".docx" else ""
+        val target = withContext(Dispatchers.IO) { usersFiles.pick(save = true, suggestedName = name, failed = pickFailed) } ?: return null
+        return writeFile("file.saveAs", buildJsonObject { put("path", target) })
     }
 
     // Runs [action] now, or after the user has chosen what to do with unsaved changes.
     // Not while a save is on its way: it could yet fail, with the window or the document gone.
     fun guarded(action: () -> Unit) {
+        pendingKeptLess = false
         if (savesUnderWay > 0) status = tr("Wait for the save to finish, then try again.")
         else if (unsaved) pendingAction = action else action()
     }
@@ -1332,6 +1348,7 @@ private fun AppContent(
     // opening is. The engine is held until the copy has arrived, so nothing is typed or saved in between.
     fun restoreCopy(c: RecoveryCopy) = guarded {
         scope.launch {
+            restoreLoading = true
             status = try {
                 engineLock.withLock { withContext(Dispatchers.Default) { engine.restoreAndWait(c.id) } }
                 restoring = c.id
@@ -1339,6 +1356,8 @@ private fun AppContent(
                 ""
             } catch (e: EngineException) {
                 e.message ?: "error"
+            } finally {
+                restoreLoading = false
             }
         }
     }
@@ -1499,13 +1518,20 @@ private fun AppContent(
                 unreached = null
                 scope.launch { perform { execute("file.new") }; stylesRevision++ }
             }
-            "file.open" -> {
-                val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return
-                if (onNewWindow != null && !isBlank()) onNewWindow(path) else guarded { scope.launch { openHere(path) } }
+            // With one window, unsaved work is asked about before the file is fetched: a save from that question to
+            // the file being opened must be in what opens.
+            "file.open" -> if (onNewWindow == null) guarded {
+                scope.launch {
+                    val path = withContext(Dispatchers.IO) { usersFiles.pick(save = false, failed = pickFailed) } ?: return@launch
+                    openHere(path)
+                }
+            } else {
+                val path = withContext(Dispatchers.IO) { usersFiles.pick(save = false, failed = pickFailed) } ?: return
+                if (!isBlank()) onNewWindow(path) else guarded { scope.launch { openHere(path) } }
             }
             "file.save" -> saveDocument()
             "file.saveAs" -> {
-                val path = withContext(Dispatchers.IO) { pickFile(save = true, failed = pickFailed) } ?: return
+                val path = withContext(Dispatchers.IO) { usersFiles.pick(save = true, failed = pickFailed) } ?: return
                 writeFile("file.saveAs", buildJsonObject { put("path", path) })
             }
             // The Print dialog collects the pages and options; printing itself is [printWith].
@@ -1760,17 +1786,39 @@ private fun AppContent(
             if (changes.isNotEmpty()) scope.launch { runCommand("format.set", buildJsonObject { put("props", changes) }) }
         }, onDismiss = { fontDialog = null })
     }
+    if (restoreLoading) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
+            Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator()
+                Text(tr("Opening the recovery copy…"), Modifier.announces())
+            }
+        }
+    }
     pendingAction?.let { action ->
+        val keptLess = pendingKeptLess
         AlertDialog(
             onDismissRequest = { pendingAction = null },
-            title = { Text(tr("Save changes?")) },
-            text = { Text(tr("This document has changes that are not saved. If you don't save them, they will be lost.")) },
+            title = { Text(if (keptLess) tr("Not all of it was saved") else tr("Save changes?")) },
+            text = {
+                Text(
+                    if (keptLess) tr("The format you saved in doesn't keep everything in this document, so it still has changes that are not saved. Save it as a Word document to keep all of it.")
+                    else tr("This document has changes that are not saved. If you don't save them, they will be lost."),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingAction = null
-                    // Saved, but changed meanwhile: asked again, with what is unsaved now.
-                    scope.launch { if (saveDocument()) action() else if (savedBehind) pendingAction = action }
-                }) { Text(tr("Save")) }
+                    scope.launch {
+                        val outcome = saveDocument(asWord = keptLess)
+                        pendingKeptLess = outcome is SaveOutcome.Saved && !outcome.keepsAll
+                        when {
+                            outcome is SaveOutcome.Saved && outcome.upToDate -> action()
+                            // Saved, but changed meanwhile, or as a copy that keeps less: asked again, about what is
+                            // unsaved now.
+                            pendingKeptLess || savedBehind -> pendingAction = action
+                        }
+                    }
+                }) { Text(if (keptLess) tr("Save as Word Document") else tr("Save")) }
             },
             dismissButton = {
                 Row {

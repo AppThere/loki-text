@@ -120,9 +120,12 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** Keeps a set-aside copy of [version], an unsent version of [folder]'s file that something newer replaces. */
+    /**
+     * Keeps a set-aside copy of [version], an unsent version of [folder]'s file that something newer replaces. In a folder
+     * of its own, so its name is the file's and no longer.
+     */
     private fun setAside(folder: File, version: Unsent) {
-        version.file.copyTo(File(backups, "set-aside/${folder.name}-${fresh()}-${version.file.name}"))
+        version.file.copyTo(File(backups, "set-aside/${folder.name}/${fresh()}/${version.file.name}"))
     }
 
     private fun forget(folder: File, version: Unsent) {
@@ -134,18 +137,22 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
      * Makes a copy of [file] the unsent version, belonging to the working copy [owner]; false when it can't be kept,
      * with any earlier unsent version still the one. Another copy's version is set aside (rule 1).
      */
-    private fun keep(folder: File, file: File, owner: String): Boolean = runCatching {
+    private fun keep(folder: File, file: File, owner: String): Boolean {
         if (!file.isFile) return false
         val before = unsent(folder)
         val generation = fresh()
-        val at = File(folder, "$UNSENT/$generation").apply { mkdirs() }
-        file.copyTo(File(at, "$DOCUMENT/${file.name}"))
-        File(at, OWNER).writeText(owner)
-        if (before != null && before.owner != owner) setAside(folder, before)
-        replace(folder, File(folder, "$UNSENT/$CURRENT"), generation)
-        before?.folder?.deleteRecursively()
-        true
-    }.getOrDefault(false)
+        val at = File(folder, "$UNSENT/$generation")
+        return runCatching {
+            at.mkdirs()
+            file.copyTo(File(at, "$DOCUMENT/${file.name}"))
+            File(at, OWNER).writeText(owner)
+            if (before != null && before.owner != owner) setAside(folder, before)
+            replace(folder, File(folder, "$UNSENT/$CURRENT"), generation)
+        }.onSuccess { before?.folder?.deleteRecursively() }.onFailure {
+            // Not the one: what it holds is in the working copy still, so it needn't take up room that is short.
+            at.deleteRecursively()
+        }.isSuccess
+    }
 
     /** [keep]s what the engine wrote in the working copy [working], which ends the record of that write. */
     private fun take(folder: File, working: File): Boolean =
@@ -273,8 +280,15 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
                     .filter { (it.name.startsWith(INCOMING) || it.name.startsWith(SENDING)) && it.lastModified() < now - CUT_OFF_AFTER }
                     .forEach { it.deleteRecursively() }
                 takeUpWrites(folder)
-                // Named but unreadable counts as there.
-                if (File(folder, "$UNSENT/$CURRENT").exists()) return@runCatching
+                // Named but unreadable counts as there, with every version beside it.
+                if (File(folder, "$UNSENT/$CURRENT").exists()) {
+                    val current = unsent(folder)?.folder ?: return@runCatching
+                    // Left by a keep that a run ended part way; one that failed cleans up after itself.
+                    File(folder, UNSENT).listFiles().orEmpty()
+                        .filter { it.isDirectory && it != current && it.lastModified() < now - CUT_OFF_AFTER }
+                        .forEach { it.deleteRecursively() }
+                    return@runCatching
+                }
                 val work = File(folder, WORK)
                 if (work.walk().all { it.lastModified() < now - KEPT_FOR }) {
                     work.deleteRecursively()
@@ -311,9 +325,9 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
             synchronized(lock) {
                 val now = unsent(folder)
                 if (failure == null) {
-                    // Gone to the file, the version there was is done with; after an export it is set aside first.
-                    if (now != null && now.file == send.version) {
-                        if (!document) setAside(folder, now)
+                    // Gone to the file, the version there was is done with; after an export it is set aside first, and
+                    // stays unsent if that can't be done. Either way the export got there.
+                    if (now != null && now.file == send.version && (document || runCatching { setAside(folder, now) }.isSuccess)) {
                         forget(folder, now)
                     }
                 } else if (document && now == null) {

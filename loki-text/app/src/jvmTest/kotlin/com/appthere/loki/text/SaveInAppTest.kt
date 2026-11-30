@@ -31,6 +31,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Saving as the app's own screens drive it, with the user's files stood in for. */
 @OptIn(ExperimentalTestApi::class)
@@ -63,6 +64,13 @@ class SaveInAppTest {
             return path.takeIf { !gone }
         }
         override fun destination(path: String) = path
+        /** What the picker answers, in turn; and the names it was given to suggest. */
+        val picks = ArrayDeque<String>()
+        val suggested = mutableListOf<String>()
+        override fun pick(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
+            suggested += suggestedName
+            return picks.removeFirstOrNull()
+        }
     }
 
     private fun ComposeUiTest.shows(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -213,6 +221,30 @@ class SaveInAppTest {
             waitForIdle()
             window.closeRequests++
             waitForText("Save changes?")
+        }
+    }
+
+    // A copy in a format that keeps less is not taken for a change made on the way: the question says what happened, and
+    // offers a format that keeps everything.
+    @Test fun closingAfterSavingAsPlainTextOffersAWordDocument() = runComposeUiTest {
+        withARecoveryCopy {
+            fun place(extension: String) = File.createTempFile("loki-inapp-", extension).apply { delete(); deleteOnExit() }.path
+            val files = Files().apply { picks.addAll(listOf(place(".txt"), place(".docx"))) }
+            val window = Window(files, document().path)
+            open(window, restored = true)
+            waitForText("Recover unsaved documents")
+            onNodeWithText("Restore").performClick()
+            waitForText("4 words")
+            onNodeWithText("Close").performClick()
+            waitForIdle()
+            window.closeRequests++
+            waitForText("Save changes?")
+            onAllNodes(hasText("Save") and hasClickAction()).onFirst().performClick()
+            waitForText("Save as Word Document")
+            assertEquals(false, window.closed)
+            onNodeWithText("Save as Word Document").performClick()
+            waitUntil("closed", 20_000) { window.closed }
+            assertTrue(files.suggested.last().endsWith(".docx"), "${files.suggested}")
         }
     }
 

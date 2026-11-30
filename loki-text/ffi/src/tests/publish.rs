@@ -44,6 +44,7 @@ fn done(s: *mut LokiSession, path: std::path::PathBuf) {
 fn a_held_save_is_unsaved_until_it_is_confirmed() {
     let (s, path) = saved_to_staging("held.docx");
     let held = hold(s);
+    assert_eq!(held["keepsAll"], true, "{held}");
     assert!(dirty(s), "not saved until the user's file holds it");
     confirm(s, &held);
     assert!(!dirty(s));
@@ -61,6 +62,7 @@ fn an_edit_made_while_copying_is_not_taken_as_saved() {
 }
 
 /// Saving plain text over a document that isn't one is a copy: the engine leaves it unsaved, and so must confirming.
+/// The hold says so, so that the app can tell it from a change made on the way.
 #[test]
 fn confirming_a_copy_in_a_lossy_format_does_not_mark_the_document_saved() {
     let (s, path) = saved_to_staging("lossy.docx");
@@ -68,6 +70,7 @@ fn confirming_a_copy_in_a_lossy_format_does_not_mark_the_document_saved() {
     let copy = path.with_extension("txt");
     run(s, "file.save", json!({"path": copy.to_str().unwrap()}));
     let held = hold(s);
+    assert_eq!(held["keepsAll"], false, "{held}");
     confirm(s, &held);
     assert!(dirty(s));
     let _ = std::fs::remove_file(copy);

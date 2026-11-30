@@ -25,8 +25,9 @@ pub(crate) struct Held {
     written: Option<Written>,
 }
 
-/// Marks the active document unsaved, and answers `{token}` for `loki.confirmSaved`. Only a document the engine had
-/// as saved can be confirmed: a copy in a format that keeps less leaves it unsaved.
+/// Marks the active document unsaved, and answers `{token, keepsAll}`: the token for `loki.confirmSaved`, and whether
+/// the engine had the document as saved. Only then can it be confirmed: a copy in a format that keeps less (plain text,
+/// a page image) leaves it unsaved, and `keepsAll` false tells that apart from a change made while copying.
 pub(crate) fn hold(held: &mut Held, session: &mut Session) -> Value {
     held.next = held.next.wrapping_add(1);
     let clean = !session.dirty;
@@ -38,7 +39,7 @@ pub(crate) fn hold(held: &mut Held, session: &mut Session) -> Value {
         content: session.doc.clone(),
         password: session.password.clone(),
     });
-    json!({"token": held.next})
+    json!({"token": held.next, "keepsAll": clean})
 }
 
 /// Marks the held document saved again: only if it is the one on screen and nothing has changed it since. Answers

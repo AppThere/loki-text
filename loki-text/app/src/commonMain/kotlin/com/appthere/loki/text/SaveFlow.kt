@@ -19,8 +19,6 @@ import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,9 +35,11 @@ internal sealed class SaveOutcome(val requests: List<JsonObject>) {
 
     /**
      * The file is where the person put it. [upToDate] is false for a document that still counts as unsaved: it changed
-     * while the copy was on its way, or was saved as a copy that doesn't keep everything.
+     * while the copy was on its way, or [keepsAll] is false: it was saved in a format that doesn't keep everything (plain
+     * text, say), as a copy.
      */
-    class Saved(val result: JsonElement?, requests: List<JsonObject>, val upToDate: Boolean) : SaveOutcome(requests)
+    class Saved(val result: JsonElement?, requests: List<JsonObject>, val upToDate: Boolean, val keepsAll: Boolean = true) :
+        SaveOutcome(requests)
 
     /** The engine wrote the app's copy, and it did not get from there to the person's file; [why] says what to tell them. */
     class CopyFailed(val why: String, requests: List<JsonObject>) : SaveOutcome(requests)
@@ -50,6 +50,8 @@ internal fun savesDocument(command: String): Boolean = command == "file.save" ||
 
 /** What to tell the person when a platform's copy to their file fails. */
 internal fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
+internal fun keptLessThanAll(): String =
+    tr("Saved as a copy: that format doesn't keep everything in the document, so it still counts as unsaved. To keep all of it, save it as a Word document.")
 internal fun fileKeptAsItWas(): String = tr("The file couldn't be written. It still holds what it held before. Try again, or save to somewhere else.")
 internal fun neverReachedTheFile(): String =
     tr("This is your version that never reached your file, so it is not saved. Save to write it there.")
@@ -61,6 +63,7 @@ internal fun fileLinkLost(): String = tr("Loki Text no longer knows which file t
  * provides its own in [LocalUsersFiles], to hold a save open or make it fail inside the running app.
  */
 internal interface UsersFiles {
+    fun pick(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String? = pickFile(save, suggestedName, failed)
     fun prepare(path: String): (() -> Unit)? = preparePublish(path)
     fun publish(path: String, document: Boolean): String? = publishFile(path, document)
     fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
@@ -80,17 +83,15 @@ internal fun Engine.openFile(path: String, files: UsersFiles) {
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
 
-/** The longest a recovery copy, a file of the app's own, is waited for. */
-private val RESTORE_LIMIT = 30.seconds
-
 /**
  * Restores the recovery copy [id] and waits until it has been loaded and opened. Recovery does one thing at a time and
- * refuses a restore while at its own work, so that is waited out first.
+ * refuses a restore while at its own work, so that is waited out first. There is no time limit: a restore can't be
+ * called off, and a copy that arrived after the wait was given up would replace what the window shows by then. The
+ * copies are files of the app's own.
  */
 internal suspend fun Engine.restoreAndWait(id: String) {
-    val started = TimeSource.Monotonic.markNow()
     suspend fun waitUntilIdle() {
-        while (parseRecoveryState(execute("file.recover")).busy && started.elapsedNow() < RESTORE_LIMIT) {
+        while (parseRecoveryState(execute("file.recover")).busy) {
             delay(20)
             call("loki.recoveryTick")
         }
@@ -224,5 +225,6 @@ private suspend fun writeAndSend(
     val upToDate = held == null || engineLock.withLock {
         withContext(Dispatchers.Default) { ((engine.call("loki.confirmSaved", held) as? JsonObject)?.get("saved") as? JsonPrimitive)?.booleanOrNull == true }
     }
-    return SaveOutcome.Saved(written.result, written.requests, upToDate)
+    val keepsAll = (held?.get("keepsAll") as? JsonPrimitive)?.booleanOrNull != false
+    return SaveOutcome.Saved(written.result, written.requests, upToDate, keepsAll)
 }

@@ -39,7 +39,9 @@ user's file itself.
 7. **"Don't save"** removes the owner's unsent version and its working copy, so given-up text can't come back. It leaves
    the good version.
 8. **Saved** means the user's file holds all of the document. From before the copy starts the window shows the
-   document as unsaved. It is shown as saved only if nothing changed on the way (text, styles, password).
+   document as unsaved. It is shown as saved only if nothing changed on the way (text, styles, password). A save in a
+   format that doesn't keep everything (plain text, a page image) is a copy: the document stays unsaved, the window
+   says why, and when closing or opening another asks, it offers to save as a Word document.
 9. **While a save is on its way,** the window doesn't close, or replace its document. Saves to one file take turns;
    saves to different files don't wait on each other, and a provider that stalls doesn't take the threads editing runs
    on. Restoring a recovery copy replaces what the window shows, so it is refused during a save, and asks first over
@@ -66,6 +68,8 @@ user's file itself.
 - The unsent version passes to the copy last opened from it, even if that opening is then abandoned. "Don't save" in
   the copy that had it before leaves it, and the next opening shows it again, as unsaved.
 - A file changed elsewhere after it was opened is overwritten with no warning.
+- Restoring a recovery copy waits for it, however long that takes: a restore can't be called off, and a copy arriving
+  later would replace what the window shows by then.
 - A recovery copy is first made about ten seconds after a change; documents with a password get none. Back and
   swipe-away don't ask (#84).
 - Only the latest few working copies of a file are kept besides those that still matter.
