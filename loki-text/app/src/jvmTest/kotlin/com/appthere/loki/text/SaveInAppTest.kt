@@ -52,7 +52,14 @@ class SaveInAppTest {
         }
         override fun isUnsent(path: String) = unsent
         override fun discard(path: String) { discarded += path }
-        override fun currentCopy(path: String): String = path
+        /** Fetching the document for a restored window: held until counted down, and unreachable if [gone]. */
+        var fetching: CountDownLatch? = null
+        var gone = false
+        override fun currentCopy(path: String): String? {
+            fetching?.await(30, TimeUnit.SECONDS)
+            return path.takeIf { !gone }
+        }
+        override fun destination(path: String) = path
     }
 
     private fun ComposeUiTest.shows(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -64,7 +71,7 @@ class SaveInAppTest {
         onAllNodes(hasText("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
     }
 
-    private class Window(val files: Files, val path: String) {
+    private class Window(val files: Files, val path: String, val host: WindowHost? = null) {
         var closeRequests by mutableStateOf(0)
         var closed = false
     }
@@ -72,7 +79,10 @@ class SaveInAppTest {
     private fun ComposeUiTest.open(window: Window, restored: Boolean = false) = setContent {
         CompositionLocalProvider(LocalUsersFiles provides window.files) {
             Box(Modifier.size(1200.dp, 800.dp)) {
-                App(closeRequest = window.closeRequests, onClose = { window.closed = true }, initialPath = window.path, restoredWindow = restored)
+                App(
+                    closeRequest = window.closeRequests, onClose = { window.closed = true }, initialPath = window.path,
+                    windowHost = window.host, restoredWindow = restored,
+                )
             }
         }
     }
@@ -132,6 +142,48 @@ class SaveInAppTest {
         // The status bar says why it failed, in place of the page count: so the open was tried, and did fail.
         assertEquals(false, shows("Page 1 of 1"))
         assertEquals(false, shows("never reached your file"))
+    }
+
+    private fun ComposeUiTest.hasMenu() = onAllNodesWithContentDescription("Menu").fetchSemanticsNodes().isNotEmpty()
+
+    // A page to type on while the document is on its way would take text that its arrival then hides.
+    @Test fun nothingCanBeTypedWhileARestoredWindowFetchesItsDocument() = runComposeUiTest {
+        val files = Files().apply { fetching = CountDownLatch(1) }
+        open(Window(files, document().path), restored = true)
+        waitForText("Opening your document…")
+        assertEquals(false, hasMenu())
+        assertEquals(false, shows("Page 1 of 1"))
+        files.fetching!!.countDown()
+        waitForText("Page 1 of 1")
+        assertEquals(false, shows("Opening your document…"))
+    }
+
+    @Test fun aFetchThatHangsCanBeLeftBehind() = runComposeUiTest {
+        val files = Files().apply { fetching = CountDownLatch(1) }
+        val host = RestoredDocumentTest.Window()
+        val window = Window(files, document().path, host)
+        try {
+            open(window, restored = true)
+            waitForText("Opening your document…")
+            onNodeWithText("Stop waiting").performClick()
+            waitForText("couldn't be read")
+            waitUntil("the app", 20_000) { hasMenu() }
+            waitForIdle()
+            assertEquals(window.path, host.told.lastOrNull(), "it is tried again next time")
+        } finally {
+            files.fetching!!.countDown()
+        }
+    }
+
+    // Offline, say: ended again, the window must still know which document it is to fetch.
+    @Test fun aWindowThatCantReadItsDocumentKeepsWhichOneItHad() = runComposeUiTest {
+        val host = RestoredDocumentTest.Window()
+        val window = Window(Files().apply { gone = true }, document().path, host)
+        open(window, restored = true)
+        waitForText("couldn't be read")
+        waitUntil("told", 20_000) { host.told.isNotEmpty() }
+        waitForIdle()
+        assertEquals(listOf<String?>(window.path), host.told.distinct())
     }
 
     // The app was ended with work only recovery has: a window brought back offers it, over the older saved document.

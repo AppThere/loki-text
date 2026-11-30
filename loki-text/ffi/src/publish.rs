@@ -17,7 +17,8 @@ struct Written {
     password: Option<wordcraft_engine::Password>,
 }
 
-/// A session's held save. One at a time: the front end saves one thing at a time.
+/// A session's latest held save. Saves to different files can be under way together; a newer hold replaces the older
+/// one, whose confirmation then leaves the document unsaved.
 #[derive(Default)]
 pub(crate) struct Held {
     next: u64,

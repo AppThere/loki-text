@@ -50,7 +50,8 @@ private fun resolve(r: RecentDocument): NSURL? {
     return NSURL.URLByResolvingBookmarkData(mark, options = 0u, relativeToURL = null, bookmarkDataIsStale = null, error = null)
 }
 
-actual fun recentAvailable(r: RecentDocument): Boolean = resolve(r) != null || NSFileManager.defaultManager.fileExistsAtPath(r.path)
+actual fun recentAvailable(r: RecentDocument): Boolean =
+    if (r.uri != null) resolve(r) != null else NSFileManager.defaultManager.fileExistsAtPath(r.path)
 
 /**
  * A fresh copy of [r]'s document, where its bookmark still resolves (so Save writes back to it). A document picked from

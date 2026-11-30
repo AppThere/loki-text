@@ -24,7 +24,7 @@ class RestoredDocumentTest {
         assertNull(restoredDocument(null, null))
     }
 
-    private class Window : WindowHost {
+    internal class Window : WindowHost {
         val told = mutableListOf<String?>()
         override fun setDocument(path: String?) { told += path }
         override fun setFullScreen(on: Boolean) {}

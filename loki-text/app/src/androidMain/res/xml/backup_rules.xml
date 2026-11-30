@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. The app's copies of documents are private and large: they stay out of backups. -->
+<full-backup-content>
+    <exclude domain="file" path="documents/" />
+    <exclude domain="file" path="save-backups/" />
+    <exclude domain="file" path="recovery/" />
+</full-backup-content>

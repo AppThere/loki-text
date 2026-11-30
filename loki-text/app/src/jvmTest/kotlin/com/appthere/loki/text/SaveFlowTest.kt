@@ -5,7 +5,15 @@ import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import com.appthere.loki.text.engine.EngineException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -68,6 +76,33 @@ class SaveFlowTest {
     // An exception's own words mean nothing to the person, and don't say what became of the file.
     @Test fun aThrownCopyIsExplainedByWhatBecameOfTheFile() = saving({ _, _ -> throw IllegalStateException("EIO 5 at 0x7f") }) { _, outcome ->
         assertEquals(fileMayBeDamaged(), assertIs<SaveOutcome.CopyFailed>(outcome).why)
+    }
+
+    // One provider that stops answering must not stop every window from saving. Two saves to one file still take turns.
+    @Test fun anUploadThatHangsHoldsUpOnlySavesToTheSameFile() = runBlocking<Unit> {
+        val engines = List(3) { Engine().apply { insertText("Words.") } }
+        val files = List(3) { File.createTempFile("loki-turns-", ".docx").apply { delete(); deleteOnExit() } }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fun save(n: Int, destination: String, publish: () -> Unit = {}) = async {
+            saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }, destination = { destination }) { publish(); null }
+        }
+        try {
+            val hung = save(0, "one") { started.countDown(); release.await(30, TimeUnit.SECONDS) }
+            withContext(Dispatchers.IO) { assertTrue(started.await(10, TimeUnit.SECONDS)) }
+            assertIs<SaveOutcome.Saved>(withTimeout(10_000) { save(1, "two").await() })
+            val second = save(2, "one")
+            delay(500)
+            assertFalse(second.isCompleted, "it waits for the first to the same file")
+            assertFalse(files[2].exists(), "and the engine writes nothing meanwhile")
+            release.countDown()
+            assertIs<SaveOutcome.Saved>(hung.await())
+            assertIs<SaveOutcome.Saved>(second.await())
+        } finally {
+            release.countDown()
+            coroutineContext.cancelChildren()
+            engines.forEach { it.close() }
+        }
     }
 
     private class Marks {

@@ -1,6 +1,16 @@
 package com.appthere.loki.text
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.appthere.loki.kit.announces
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +61,8 @@ internal interface UsersFiles {
     fun publish(path: String): String? = publishFile(path)
     fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
     fun discard(path: String) = discardUnpublished(path)
+    /** What [path] is sent to: saves to one destination take turns. */
+    fun destination(path: String): String = documentSource(path) ?: path
     fun currentCopy(path: String): String? = reopenedCopy(path)
 }
 
@@ -64,6 +76,20 @@ internal fun Engine.openFile(path: String, files: UsersFiles) {
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
 
+/** Stands in for the editor while a window brought back fetches its document: there is nothing to type on yet. */
+@Composable
+internal fun OpeningDocument(onStopWaiting: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Text(tr("Opening your document…"), Modifier.announces(), color = MaterialTheme.colorScheme.onBackground)
+        TextButton(onStopWaiting) { Text(tr("Stop waiting")) }
+    }
+}
+
 /** Says that a file didn't get to or from where the person has it: a dialog, which can't be missed or cut short. */
 @Composable
 internal fun SaveFailureDialog(message: String, title: String = tr("Not saved"), onDismiss: () -> Unit) {
@@ -75,8 +101,14 @@ internal fun SaveFailureDialog(message: String, title: String = tr("Not saved"),
     )
 }
 
-// One at a time, in every window: a second save would rewrite the app's copy while the first is still reading it.
-private val saveLock = Mutex()
+/**
+ * Saves to one destination take turns, in every window: they write the same file, and keep the same copies of what it
+ * held. Saves to different destinations don't wait on each other, so a provider that stops answering holds up no others.
+ */
+private val turns = mutableMapOf<String, Mutex>()
+private val turnsLock = Mutex()
+
+private suspend fun turnFor(destination: String): Mutex = turnsLock.withLock { turns.getOrPut(destination) { Mutex() } }
 
 /**
  * Runs [command], which writes a file, and gets that file to the person's own with [publish] (which answers null, or
@@ -91,19 +123,45 @@ internal suspend fun saveToUsersFile(
     command: String,
     params: JsonObject,
     prepare: (String) -> (() -> Unit)?,
+    destination: (String) -> String = { it },
     onHeld: () -> Unit = {},
     publish: (String) -> String?,
-): SaveOutcome = saveLock.withLock {
+): SaveOutcome {
+    fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    // Where the command will write, as far as can be told beforehand. A plain Save names no path: it writes the
+    // document's own, if it has one. Asked with the engine held.
+    fun aim(): String? = path(params) ?: if (savesDocument(command)) path(engine.execute("file.info") as? JsonObject) else null
+    while (true) {
+        val target = engineLock.withLock { withContext(Dispatchers.Default) { aim() } }
+        val turn = turnFor(withContext(Dispatchers.Default) { target?.let(destination).orEmpty() })
+        // Null: the document was given another file while this waited its turn, so it waits for that one's instead.
+        val outcome = turn.withLock { writeAndSend(engine, engineLock, command, params, target, ::aim, prepare, onHeld, publish) }
+        if (outcome != null) return outcome
+    }
+}
+
+private suspend fun writeAndSend(
+    engine: Engine,
+    engineLock: Mutex,
+    command: String,
+    params: JsonObject,
+    target: String?,
+    aim: () -> String?,
+    prepare: (String) -> (() -> Unit)?,
+    onHeld: () -> Unit,
+    publish: (String) -> String?,
+): SaveOutcome? {
     class Written(val result: JsonElement?, val path: String?, val held: JsonElement?, val requests: List<JsonObject>)
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    var moved = false
     val written: Written? = engineLock.withLock {
         withContext(Dispatchers.Default) {
-            var abandon: () -> Unit = {}
-            if (savesDocument(command)) {
-                // A plain Save names no path: it writes the document's own, if it has one.
-                val target = path(params) ?: path(engine.execute("file.info") as? JsonObject)
-                if (target != null) abandon = prepare(target) ?: return@withContext null
+            if (aim() != target) {
+                moved = true
+                return@withContext null
             }
+            var abandon: () -> Unit = {}
+            if (savesDocument(command) && target != null) abandon = prepare(target) ?: return@withContext null
             val result = try {
                 engine.execute(command, params)
             } catch (e: Throwable) {
@@ -119,18 +177,19 @@ internal suspend fun saveToUsersFile(
             Written(result, to, held, runCatching { engine.uiRequests() }.getOrDefault(emptyList()))
         }
     }
-    if (written == null) return@withLock SaveOutcome.CopyFailed(fileNotPrepared(), emptyList())
-    val path = written.path ?: return@withLock SaveOutcome.NotSaved(written.result, written.requests)
+    if (moved) return null
+    if (written == null) return SaveOutcome.CopyFailed(fileNotPrepared(), emptyList())
+    val path = written.path ?: return SaveOutcome.NotSaved(written.result, written.requests)
     // The document counts as unsaved from here: the window must know before the copy, which may take long.
     if (written.held != null) onHeld()
     val why = withContext(Dispatchers.Default) {
         // What became of the file after a crash in the copy isn't known.
         runCatching { publish(path) }.getOrElse { println("copying $path failed: $it"); fileMayBeDamaged() }
     }
-    if (why != null) return@withLock SaveOutcome.CopyFailed(why, written.requests)
+    if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
     val held = written.held as? JsonObject
     val upToDate = held == null || engineLock.withLock {
         withContext(Dispatchers.Default) { ((engine.call("loki.confirmSaved", held) as? JsonObject)?.get("saved") as? JsonPrimitive)?.booleanOrNull == true }
     }
-    SaveOutcome.Saved(written.result, written.requests, upToDate)
+    return SaveOutcome.Saved(written.result, written.requests, upToDate)
 }

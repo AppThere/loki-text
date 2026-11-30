@@ -280,6 +280,72 @@ class StagingTest {
         assertEquals(PublishResult.Done, staging().publish(own.path) { error("it is the file itself") })
     }
 
+    // 1: the app ended while the unsent version was passing to a new copy, leaving a half-made file beside its record.
+    @Test fun aRecordLeftHalfMadeLosesNoUnsentVersion() {
+        val file = UsersFile("old")
+        staging().failedSave(staging().openFrom(file)!!, "unsent", file)
+        val records = dir.walk().filter { it.isFile && it.name == ".owner" }.toList()
+        assertTrue(records.isNotEmpty())
+        records.forEach { File(it.parentFile, ".owner.part").writeText("half") }
+        val again = staging().openFrom(file)!!
+        assertEquals("unsent", again.readText())
+        assertTrue(staging().isUnsent(again.path))
+    }
+
+    // 3: an export is not recorded beforehand, and must still take up what a crash left, or that comes back over it.
+    @Test fun aWriteLeftByACrashDoesNotComeBackOverANewerExport() {
+        val file = UsersFile("old")
+        val crashed = staging().openFrom(file)!!
+        staging().prepare(crashed.path)!!
+        crashed.writeText("from the run that ended")
+        val export = staging().forSave(source, "report.docx")!!.apply { writeText("exported") }
+        assertEquals(PublishResult.Done, staging().publish(export.path) { file })
+        val again = staging().openFrom(file)!!
+        assertEquals("exported", again.readText())
+        assertTrue(!staging().isUnsent(again.path))
+        assertTrue(kept("from the run that ended"), "and is set aside")
+    }
+
+    @Test fun aWindowWhoseCopyWasLetGoCanStillSave() {
+        val file = UsersFile("old")
+        val held = staging(keep = 2).openFrom(file)!!
+        repeat(5) { staging(keep = 2).forSave(source, "report.docx")!!.writeText("later $it") }
+        assertTrue(!held.parentFile.exists(), "it was let go")
+        assertEquals(PublishResult.Done, staging(keep = 2).save(held, "from the old window", file))
+        assertEquals("from the old window", file.holds)
+    }
+
+    private val monthsLater get() = System.currentTimeMillis() + TimeUnit.DAYS.toMillis(90)
+
+    // Documents don't stay in the app for good, but a window or a recent entry still finds its file.
+    @Test fun tidyingLetsOldCopiesGoAndKeepsTheLink() {
+        val file = UsersFile("private words")
+        val staged = staging().openFrom(file)!!
+        File(staged.parentFile.parentFile.parentFile, "incoming-cut-off").writeText("half a download")
+        staging().tidy(System.currentTimeMillis())
+        assertTrue(staged.isFile, "recent ones stay")
+        staging().tidy(monthsLater)
+        assertTrue(!kept("private words") && !kept("half a download"))
+        assertEquals(source, staging().sourceOf(staged.path))
+        assertEquals(PublishResult.Done, staging().save(staged, "saved by a window still open", file))
+    }
+
+    @Test fun tidyingNeverLetsGoOfWhatIsUnsentOrMightRepairAFile() {
+        val file = UsersFile("the good version")
+        val staged = staging().openFrom(file)!!
+        file.breaks.addAll(listOf(3, 2))
+        assertEquals(PublishResult.FileMayBeDamaged, staging().save(staged, "unsent and long enough to break", file))
+        val other = "content://docs/other"
+        val crashed = staging().openFrom(UsersFile("x"), at = other)!!
+        staging().prepare(crashed.path)!!
+        crashed.writeText("written before a crash")
+        staging().tidy(monthsLater)
+        assertTrue(kept("the good version"))
+        assertEquals("unsent and long enough to break", staging().openFrom(file)!!.readText())
+        assertEquals("written before a crash", staging().openFrom(UsersFile("x"), at = other)!!.readText())
+        assertTrue(staging().hasUnsent(source))
+    }
+
     @Test fun oldWorkingCopiesGoButNeverOneThatStillMatters() {
         val file = UsersFile("old")
         val unsentOwner = staging(keep = 2).openFrom(file)!!

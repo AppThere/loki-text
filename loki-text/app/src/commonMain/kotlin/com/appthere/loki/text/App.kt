@@ -86,6 +86,9 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.ui.layout.onSizeChanged
@@ -886,6 +889,11 @@ private fun AppContent(
     var saveFailure by remember { mutableStateOf<String?>(null) }
     var openFailure by remember { mutableStateOf<String?>(null) }
     val usersFiles = LocalUsersFiles.current
+    // A window brought back fetches its document before there is anything to type on.
+    var opening by remember { mutableStateOf(restoredWindow && initialPath != null) }
+    val stopWaiting = remember { CompletableDeferred<Unit>() }
+    // The document the window was to have and couldn't open: still the one it has, until it moves to another.
+    var unreached by remember { mutableStateOf<String?>(null) }
     // How many saves are on their way to the person's file. The window doesn't close or change documents meanwhile.
     var savesUnderWay by remember { mutableStateOf(0) }
     // Set when the last save worked but left the document unsaved (it changed on the way).
@@ -896,7 +904,10 @@ private fun AppContent(
     suspend fun writeFile(command: String, params: JsonObject, requests: Boolean = true): SaveOutcome? {
         savesUnderWay++
         val outcome = try {
-            saveToUsersFile(engine, engineLock, command, params, usersFiles::prepare, onHeld = { unsaved = true; revision++ }, usersFiles::publish)
+            saveToUsersFile(
+                engine, engineLock, command, params, usersFiles::prepare, usersFiles::destination,
+                onHeld = { unsaved = true; revision++ }, publish = usersFiles::publish,
+            )
         } catch (e: EngineException) {
             status = e.message ?: "error"
             return null
@@ -905,6 +916,8 @@ private fun AppContent(
         }
         status = ""
         savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate
+        // Known now; the next picture of the engine is a moment off, and a close in that moment shouldn't ask.
+        if (savesDocument(command) && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
         if (savedBehind) status = tr("Saved, but the document has changes that are not in the file yet.")
         if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
         if (outcome is SaveOutcome.CopyFailed) {
@@ -920,10 +933,13 @@ private fun AppContent(
         var result: JsonElement? = null
         if (isReadAloud(c.id)) readAloudRevision++
         var copyFailed = false
+        // After a save that worked, anything in the status is a note about it and not why it failed.
+        var written = false
         if (writesFile(c.id)) {
             val outcome = writeFile(c.id, params)
             result = (outcome as? SaveOutcome.Saved)?.result ?: (outcome as? SaveOutcome.NotSaved)?.result
             copyFailed = outcome is SaveOutcome.CopyFailed
+            written = outcome is SaveOutcome.Saved
         } else {
             customizing(c.id) {
                 perform {
@@ -932,7 +948,7 @@ private fun AppContent(
                 }
             }
         }
-        if (status.isNotEmpty()) return status.also { status = "" }
+        if (!written && status.isNotEmpty()) return status.also { status = "" }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
         // The failure has its dialog; a result beside it would read as success.
         if (showResult && !copyFailed && showsResult(c, result)) commandResult = c to result
@@ -1021,16 +1037,26 @@ private fun AppContent(
             perform { execute(id, params) }
             stylesRevision++
         } else if (initialPath != null) {
-            val path = if (restoredWindow) withContext(Dispatchers.Default) { usersFiles.currentCopy(initialPath) } else initialPath
+            val path = if (restoredWindow) {
+                // On its own, so that it can be left behind: a provider may never answer.
+                val fetch = kotlinx.coroutines.GlobalScope.async(Dispatchers.Default) { usersFiles.currentCopy(initialPath) }
+                select<String?> {
+                    fetch.onAwait { it }
+                    stopWaiting.onAwait { null }
+                }
+            } else initialPath
             if (path == null) {
+                unreached = initialPath
                 openFailure = tr("The document this window had couldn't be read. Open it again when it is available.")
             } else {
                 perform { openFile(path, usersFiles) }
-                if (status.isEmpty() && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+                if (status.isNotEmpty()) unreached = initialPath
+                else if (usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
             }
             stylesRevision++
         }
         viewRestored = true
+        opening = false
         // A picture of the view from here on, which what is kept is compared against.
         revision++
     }
@@ -1158,7 +1184,8 @@ private fun AppContent(
             viewKeeper.saw(KeptView.of(snap.view, localPanes), snap.path)
             // Which document the window has, for a system that may end the app and bring the window back. From a picture
             // taken after the first one opened: before it, "none" would replace the one to come.
-            windowHost?.setDocument(snap.path)
+            if (snap.path != null || snap.dirty) unreached = null
+            windowHost?.setDocument(snap.path ?: unreached)
         }
         snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
         pages = snap.pages
@@ -1269,6 +1296,7 @@ private fun AppContent(
         start = false
         if (onNewWindow != null && !isBlank()) { onNewWindow(t.asRequest()); return }
         guarded {
+            unreached = null
             scope.launch {
                 val (id, params) = t.command()
                 perform { execute(id, params) }
@@ -1451,6 +1479,7 @@ private fun AppContent(
         when (id) {
             // New and Open go to a new window unless this one is blank (Open) or the platform has only one.
             "file.new" -> if (onNewWindow != null) onNewWindow(null) else guarded {
+                unreached = null
                 scope.launch { perform { execute("file.new") }; stylesRevision++ }
             }
             "file.open" -> {
@@ -1539,7 +1568,8 @@ private fun AppContent(
     }
     val quickAccess: @Composable () -> Unit = { fileMenu(); quickCommands() }
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    if (opening) OpeningDocument { stopWaiting.complete(Unit) }
+    else BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     if (showAbout) AboutDialog { showAbout = false }
     if (showUpdates) UpdatesDialog { showUpdates = false }
     if (printDialog) PrintDialog(
@@ -1568,8 +1598,8 @@ private fun AppContent(
         scope.launch { I18n.load(code) }
     }) { languageDialog = false }
     var recoveryOffered by remember { mutableStateOf(false) }
-    LaunchedEffect(recovery.copies.isNotEmpty()) {
-        if (restoredWindow && !recoveryOffered && recovery.copies.isNotEmpty()) {
+    LaunchedEffect(recovery.copies.isNotEmpty(), opening) {
+        if (restoredWindow && !opening && !recoveryOffered && recovery.copies.isNotEmpty()) {
             recoveryOffered = true
             // The start screen lists them itself.
             if (!start) recoverDialog = true
@@ -2307,7 +2337,7 @@ private fun AppContent(
                 val path = withContext(Dispatchers.Default) { materializeRecent(r) }
                 if (path == null) {
                     // Out of reach for now is not gone: it stays listed.
-                    if (recentAvailable(r)) openFailure = tr("That file couldn't be read just now. Try again when it is available.")
+                    if (recentAvailable(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
                     else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
                     return@launch
                 }

@@ -4,6 +4,7 @@ import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /** In a file's folder: which of the user's files it is. */
 private const val SOURCE_FILE = "source"
@@ -15,11 +16,20 @@ private const val WORK = "work"
 private const val UNSENT = "unsent"
 private const val CURRENT = "current"
 
-/** Beside the unsent version: the working copy it belongs to. */
+/** In the unsent version's folder: the one that holds the document, apart from anything else kept there. */
+private const val DOCUMENT = "document"
+
+/** Beside that: the working copy the unsent version belongs to. */
 private const val OWNER = ".owner"
 
 /** Beside a working copy the engine is about to write: its name, and what it held. */
 private const val WRITING = ".writing"
+
+/** How long the working copies of a file with nothing unsent are kept after they last changed. */
+private val KEPT_FOR = TimeUnit.DAYS.toMillis(30)
+
+/** A download older than this was cut off. */
+private val CUT_OFF_AFTER = TimeUnit.DAYS.toMillis(1)
 
 /** How a copy to the user's file ended. [Done] also for a path that is the file itself. */
 internal enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayBeDamaged }
@@ -47,7 +57,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
     // Names sort by when they were made.
     private fun fresh() = "%013d-%s".format(System.currentTimeMillis(), UUID.randomUUID().toString().take(8))
 
-    private fun named(name: String): String = if (name == WRITING || name == OWNER) "_$name" else name
+    private fun named(name: String): String = if (name == WRITING) "_$name" else name
 
     /** The user's file's folder that [path] is a working copy in, if it is one. */
     private fun folderOf(path: String): File? {
@@ -71,13 +81,13 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
 
     private fun unsent(folder: File): Unsent? = runCatching {
         val at = File(folder, "$UNSENT/${File(folder, "$UNSENT/$CURRENT").readText()}")
-        val file = at.listFiles().orEmpty().single { it.name != OWNER }
+        val file = File(at, DOCUMENT).listFiles().orEmpty().single()
         Unsent(at, file, File(at, OWNER).readText())
     }.getOrNull()
 
-    /** Replaces [file]'s text in one step. */
-    private fun replace(file: File, text: String) {
-        val part = File(file.path + ".part").apply { writeText(text) }
+    /** Replaces [file]'s text in one step. What a run that ends part way leaves is in [folder], where nothing reads it. */
+    private fun replace(folder: File, file: File, text: String) {
+        val part = File(folder, "incoming-${fresh()}").apply { writeText(text) }
         check(part.renameTo(file)) { "couldn't replace ${file.name}" }
     }
 
@@ -105,13 +115,13 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         val before = unsent(folder)
         val generation = fresh()
         val at = File(folder, "$UNSENT/$generation").apply { mkdirs() }
-        val file = File(at, working.name)
+        val file = File(at, "$DOCUMENT/${working.name}")
         working.copyTo(file)
         File(at, OWNER).writeText(id)
         if (before != null && before.owner != id) {
             before.file.copyTo(File(backups, "set-aside/${folder.name}-${fresh()}-${before.file.name}"))
         }
-        replace(File(folder, "$UNSENT/$CURRENT"), generation)
+        replace(folder, File(folder, "$UNSENT/$CURRENT"), generation)
         before?.folder?.deleteRecursively()
         File(working.parentFile, WRITING).delete()
         file
@@ -149,7 +159,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         val there = unsent(folder) ?: return null
         val copy = newCopy(folder, there.file.name)
         there.file.copyTo(copy)
-        replace(File(there.folder, OWNER), copy.parentFile.name)
+        replace(folder, File(there.folder, OWNER), copy.parentFile.name)
         prune(folder, copy)
         return copy
     }
@@ -206,6 +216,8 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         runCatching {
             takeUpWrites(folder, except = idOf(path))
             val working = File(path)
+            // A window may hold a copy that has since been let go: it is made again, for the engine to write.
+            check(working.parentFile.isDirectory || working.parentFile.mkdirs())
             val record = File(working.parentFile, WRITING)
             val before = record.takeIf { it.isFile }?.readText()
             record.writeText("${working.name}\n${hash(working)}")
@@ -225,11 +237,41 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         File(path).delete()
     }
 
+    /** Is there a version of [source] that may not be in it? It can be opened without reaching the file. */
+    fun hasUnsent(source: String): Boolean = unsent(folder(source)) != null
+
+    /**
+     * Lets go of documents the app has no more use for, as of [now]: downloads that were cut off, and the working copies
+     * of a file with nothing unsent that haven't changed for [KEPT_FOR]. Which file each folder is of stays, so that a
+     * window or a recent entry still finds it. What is unsent stays, and so does everything in [backups].
+     */
+    fun tidy(now: Long) {
+        for (folder in root.listFiles().orEmpty()) synchronized(lock) {
+            runCatching {
+                folder.listFiles().orEmpty()
+                    .filter { it.name.startsWith("incoming-") && it.lastModified() < now - CUT_OFF_AFTER }
+                    .forEach { it.delete() }
+                takeUpWrites(folder)
+                // Named but unreadable counts as there.
+                if (File(folder, "$UNSENT/$CURRENT").exists()) return@runCatching
+                val work = File(folder, WORK)
+                if (work.walk().all { it.lastModified() < now - KEPT_FOR }) {
+                    work.deleteRecursively()
+                    File(folder, UNSENT).deleteRecursively()
+                }
+            }
+        }
+    }
+
     /** Sends what the engine wrote at [path] to the user's file, which [target] gives for its link (rules 4 to 6). */
     fun publish(path: String, target: (String) -> CopyTarget): PublishResult {
         val source = sourceOf(path) ?: return if (isStaged(path)) PublishResult.LinkLost else PublishResult.Done
         val folder = folder(source)
-        val sending = synchronized(lock) { take(folder, File(path)) }
+        val sending = synchronized(lock) {
+            // What a run left unsent is older than this, and must not come back over it later (exports have no record).
+            takeUpWrites(folder, except = idOf(path))
+            take(folder, File(path))
+        }
         // While a good version is kept, no failure says the file is as it was (rule 6).
         val untouched = if (mayBeDamaged(good(source))) PublishResult.FileMayBeDamaged else PublishResult.EarlierVersionKept
         if (sending == null) return untouched
@@ -238,7 +280,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
                 synchronized(lock) {
                     if (unsent(folder)?.file == sending) {
                         File(folder, "$UNSENT/$CURRENT").delete()
-                        sending.parentFile.deleteRecursively()
+                        sending.parentFile.parentFile.deleteRecursively()
                     }
                 }
                 PublishResult.Done

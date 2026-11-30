@@ -15,7 +15,7 @@ user's file itself.
   or to the one last opened from it.
 - **The good version.** What the user's file held before the first save to it that didn't work. While it exists, the
   file **may be damaged**.
-- **Set-aside versions.** An unsent version that another window's newer save replaced.
+- **Set-aside versions.** An unsent version that a newer save from another working copy replaced.
 
 ## Rules
 
@@ -24,8 +24,9 @@ user's file itself.
    the engine refuses and a rename do none of these.
 2. **Opening** gives a new working copy of the unsent version when there is one, shown as unsaved. Otherwise it is
    fetched from the user's file. When that can't be had, opening **fails**: no older copy stands in for it.
-3. **Before the engine writes** a working copy, that is recorded. If the app ends before the copy is sent, the next
-   opening sees whether the engine's write happened; if it did, that is the unsent version.
+3. **Before the engine writes** a working copy for a save, that is recorded. If the app ends before the copy is sent,
+   whatever next uses the file sees whether the engine's write happened. If it did, that is the unsent version, taken up
+   before anything newer, so that it can't come back over it. An export isn't recorded: it can be made again.
 4. **Sending** takes the unsent version from the working copy first, and sends that file, which nothing rewrites.
 5. **A file that can't be read isn't written over.** After a failed write the earlier contents are put back.
 6. **While a good version exists,** no failure of any kind says the file is as it was, and the good version is neither
@@ -34,19 +35,28 @@ user's file itself.
    the good version.
 8. **Saved** means the user's file holds all of the document. From before the copy starts the window shows the
    document as unsaved. It is shown as saved only if nothing changed on the way (text, styles, password).
-9. **While a save is on its way,** the window doesn't close, or replace its document.
+9. **While a save is on its way,** the window doesn't close, or replace its document. Saves to one file take turns;
+   saves to different files don't wait on each other.
 10. **A window brought back** after the app was ended opens its document by rule 2, and offers any recovery copies,
-    which may be newer than anything saved.
+    which may be newer than anything saved. Until the document has arrived there is nothing to type on; "Stop waiting"
+    gives up. A window that couldn't open it still has it, and tries again if brought back again, until it moves to
+    another document.
+11. **Copies don't stay for good.** A file's working copies go when they haven't changed for 30 days and nothing of it
+    is unsent. A window still holding one can save all the same. Android's backups and device transfers leave out the
+    app's copies, the good and set-aside versions and the recovery copies.
 
 ## Limits
 
-- Nothing in the app shows the good or set-aside versions.
+- Nothing in the app shows the good or set-aside versions, and nothing removes them but a save that reads back (for
+  the good version). They go when the app is uninstalled or its storage cleared, as unsent versions do.
+- A provider that stops answering during a send keeps that window open with its save on the way, and holds up other
+  saves to the same file, until the app is ended.
 - The unsent version passes to the copy last opened from it, even if that opening is then abandoned. "Don't save" in
   the copy that had it before leaves it, and the next opening shows it again, as unsaved.
 - A file changed elsewhere after it was opened is overwritten with no warning.
 - A recovery copy is first made about ten seconds after a change; documents with a password get none. Back and
   swipe-away don't ask (#84).
-- Only the latest few working copies of a file are kept. A window still holding an older one is told its link is lost.
+- Only the latest few working copies of a file are kept besides those that still matter.
 - A provider that doesn't read back at once what was written makes a good save look failed.
 - **iOS** refuses to write over a file it can't read, puts earlier contents back from memory, and remembers a possibly
   damaged file only while it runs. It keeps no unsent version: rules 1–4, 6, 7 and 10 are not met after a restart. It

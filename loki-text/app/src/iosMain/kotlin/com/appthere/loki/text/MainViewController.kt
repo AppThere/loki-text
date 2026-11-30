@@ -182,6 +182,17 @@ private fun pickSave(suggestedName: String): String? {
 
 /** The files a failed save may have damaged, while the app runs: until a save to one works, none says it is as it was. */
 private val damaged = mutableSetOf<String>()
+// Saves to different files run side by side.
+private val damagedLock = NSLock()
+
+private fun <T> withDamaged(block: MutableSet<String>.() -> T): T {
+    damagedLock.lock()
+    try {
+        return damaged.block()
+    } finally {
+        damagedLock.unlock()
+    }
+}
 
 /** Copies a document the engine wrote to a staged path over to the file the user picked, and checks that it got there. */
 actual fun publishFile(path: String): String? {
@@ -189,7 +200,7 @@ actual fun publishFile(path: String): String? {
         // A staged copy whose link has gone (the app was ended) must say so; any other path is the file itself.
         ?: return if (listOf("open/", "save/").any { path.startsWith(NSTemporaryDirectory() + it) }) fileLinkLost() else null
     val key = dest.absoluteString ?: path
-    fun untouched() = if (key in damaged) fileMayBeDamaged() else fileKeptAsItWas()
+    fun untouched() = if (withDamaged { key in this }) fileMayBeDamaged() else fileKeptAsItWas()
     val data = NSData.dataWithContentsOfFile(path) ?: return untouched()
     return scoped(dest) {
         fun holds(bytes: NSData) = NSData.dataWithContentsOfURL(dest)?.isEqualToData(bytes) == true
@@ -197,12 +208,12 @@ actual fun publishFile(path: String): String? {
         val earlier = NSData.dataWithContentsOfURL(dest) ?: return@scoped untouched()
         // Kept to put back: atomic writes need a temporary file beside the destination, which a provider may refuse.
         if (data.writeToURL(dest, atomically = false) && holds(data)) {
-            damaged.remove(key)
+            withDamaged { remove(key) }
             null
         } else if (holds(earlier) || (earlier.writeToURL(dest, atomically = false) && holds(earlier))) {
             untouched()
         } else {
-            damaged.add(key)
+            withDamaged { add(key) }
             fileMayBeDamaged()
         }
     }

@@ -156,3 +156,19 @@ fn recovery_keeps_a_held_save_and_lets_a_confirmed_one_go() {
     assert_eq!(offered(&dirs[1]), 0, "a saved document needs none");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Two saves under way together: the first to arrive says nothing about the document once a later one has started.
+#[test]
+fn confirming_an_earlier_save_does_not_mark_the_document_saved() {
+    let (s, path) = saved_to_staging("two.docx");
+    let first = hold(s);
+    let other = path.with_extension("2.docx");
+    run(s, "file.saveAs", json!({"path": other.to_str().unwrap()}));
+    let second = hold(s);
+    confirm(s, &first);
+    assert!(dirty(s));
+    confirm(s, &second);
+    assert!(!dirty(s), "the later one still counts");
+    let _ = std::fs::remove_file(other);
+    done(s, path);
+}

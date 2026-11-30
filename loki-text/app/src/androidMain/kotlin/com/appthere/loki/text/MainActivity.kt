@@ -10,6 +10,8 @@ import android.provider.OpenableColumns
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.File
 import java.util.concurrent.CompletableFuture
+import kotlin.concurrent.thread
+import java.util.concurrent.ConcurrentHashMap
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -50,8 +52,13 @@ private var app: android.content.Context? = null
 
 /** The copies of the user's files, in files Android doesn't clear away as it may the cache. */
 private val staging: Staging? by lazy {
+    // The folders here are the ones the backup rules (res/xml) leave out.
     app?.let { Staging(File(it.filesDir, "documents"), listOf(File(it.cacheDir, "open"), File(it.cacheDir, "save")), File(it.filesDir, "save-backups")) }
+        ?.also { copies -> thread(name = "loki-tidy", isDaemon = true) { copies.tidy(System.currentTimeMillis()) } }
 }
+
+/** The documents picked in this run: readable now, even from a provider that gives no access that lasts. */
+private val picked: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
 /** The running activity as a context, for services that outlive it (speech); null before it exists. */
 internal fun activityContext(): android.content.Context? = activity
@@ -103,6 +110,7 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     val uri = try { result.get() } catch (e: Exception) { null } ?: return null
     // Keep access to the document after this run, so it can be reopened from the recent list. Not every provider allows it.
     keepAccess(host, uri, write = true)
+    picked += uri.toString()
     return stage(host.contentResolver, uri, save, suggestedName)
 }
 
@@ -129,15 +137,17 @@ private fun stage(resolver: ContentResolver, uri: Uri, save: Boolean, suggestedN
 /** The document a staged [path] came from, as a string a later run can use to find it again. */
 actual fun documentSource(path: String): String? = staging?.sourceOf(path)
 
-/** True while the file is still staged, or while Android still lets this app read the document it came from. */
+/**
+ * True for a file in the app's reach. For a document from a provider that is one with an unsent version here, or that
+ * Android still lets this app read; the app's own copy of it says nothing about that.
+ */
 actual fun recentAvailable(r: RecentDocument): Boolean {
-    if (File(r.path).isFile) return true
-    val uri = r.uri ?: return false
-    val host = activity ?: return false
-    return host.contentResolver.persistedUriPermissions.any { it.uri.toString() == uri && it.isReadPermission }
+    val uri = r.uri ?: return File(r.path).isFile
+    if (uri in picked || staging?.hasUnsent(uri) == true) return true
+    return app?.contentResolver?.persistedUriPermissions.orEmpty().any { it.uri.toString() == uri && it.isReadPermission }
 }
 
-/** A path the engine can open for [r]: a fresh copy of the document where Android still grants it, else the staged file. */
+/** A path the engine can open for [r]: a new copy of its document (see [Staging.open]), or a file of the app's own. */
 actual fun materializeRecent(r: RecentDocument): String? {
     // A document from a provider is fetched, or is its unsent version. An older copy never stands in for it.
     val uri = r.uri ?: return r.path.takeIf { File(it).isFile }
