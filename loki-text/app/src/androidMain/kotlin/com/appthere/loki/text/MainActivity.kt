@@ -93,7 +93,7 @@ private fun safeName(name: String?, fallback: String) =
  * in app storage and [publishFile] copies it to the chosen place once the engine has written it.
  * Blocks until the picker closes; call off the UI thread.
  */
-actual fun pickFile(save: Boolean, suggestedName: String): String? {
+actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
     val host = activity ?: return null
     val result = CompletableFuture<Uri?>()
     host.runOnUiThread {
@@ -111,7 +111,10 @@ actual fun pickFile(save: Boolean, suggestedName: String): String? {
     // Keep access to the document after this run, so it can be reopened from the recent list. Not every provider allows it.
     keepAccess(host, uri, write = true)
     picked += uri.toString()
-    return stage(host.contentResolver, uri, save, suggestedName)
+    return stage(host.contentResolver, uri, save, suggestedName) ?: run {
+        failed(pickedFileNotReady(save))
+        null
+    }
 }
 
 /** Asks Android to keep the grant on [uri] across restarts (read and write; read only when the provider won't give write). */
@@ -176,10 +179,10 @@ private class UriTarget(private val resolver: ContentResolver, private val uri: 
 }
 
 /** Copies a file the engine wrote in app storage over to the file the user picked, and checks that it got there. */
-actual fun publishFile(path: String): String? {
+actual fun publishFile(path: String, document: Boolean): String? {
     val resolver = app?.contentResolver ?: return fileKeptAsItWas()
     val copies = staging ?: return fileKeptAsItWas()
-    return when (copies.publish(path) { UriTarget(resolver, Uri.parse(it)) }) {
+    return when (copies.publish(path, document) { UriTarget(resolver, Uri.parse(it)) }) {
         PublishResult.Done -> null
         PublishResult.LinkLost -> fileLinkLost()
         PublishResult.EarlierVersionKept -> fileKeptAsItWas()

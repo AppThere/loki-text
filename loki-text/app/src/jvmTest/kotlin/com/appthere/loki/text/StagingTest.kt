@@ -36,8 +36,11 @@ class StagingTest {
         var writable = true
         /** The next openings to write: each lets this many bytes through, then breaks. */
         val breaks = ArrayDeque<Int>()
+        /** Run once, with a send under way: its file chosen, and nothing of it written yet. */
+        var duringSend: (() -> Unit)? = null
         override fun read(): InputStream? = if (offline) null else ByteArrayInputStream(holds.toByteArray())
         override fun overwrite(): OutputStream {
+            duringSend?.also { duringSend = null }?.invoke()
             if (offline || !writable) throw IOException("can't write")
             val limit = breaks.removeFirstOrNull()
             holds = ""
@@ -299,11 +302,93 @@ class StagingTest {
         staging().prepare(crashed.path)!!
         crashed.writeText("from the run that ended")
         val export = staging().forSave(source, "report.docx")!!.apply { writeText("exported") }
-        assertEquals(PublishResult.Done, staging().publish(export.path) { file })
+        assertEquals(PublishResult.Done, staging().publish(export.path, document = false) { file })
         val again = staging().openFrom(file)!!
         assertEquals("exported", again.readText())
         assertTrue(!staging().isUnsent(again.path))
         assertTrue(kept("from the run that ended"), "and is set aside")
+    }
+
+    /** As the app sends an export: nothing is marked beforehand. */
+    private fun Staging.export(text: String, file: UsersFile): PublishResult {
+        val path = forSave(source, "report.docx")!!.apply { writeText(text) }
+        return publish(path.path, document = false) { file }
+    }
+
+    // Another window opens the document while it is being sent, and gives it up there.
+    @Test fun givingUpElsewhereDuringASendDoesNotTakeTheFileBeingSent() {
+        val file = UsersFile("old")
+        val one = staging()
+        val staged = one.openFrom(file)!!
+        file.duringSend = { one.discard(one.openFrom(file)!!.path) }
+        assertEquals(PublishResult.Done, one.save(staged, "being saved", file))
+        assertEquals("being saved", file.holds)
+        assertTrue(!one.hasUnsent(source))
+    }
+
+    @Test fun givingUpElsewhereDuringASendThatFailsKeepsWhatWasBeingSaved() {
+        val file = UsersFile("old")
+        val one = staging()
+        val staged = one.openFrom(file)!!
+        file.breaks.add(2)
+        file.duringSend = { one.discard(one.openFrom(file)!!.path) }
+        assertEquals(PublishResult.EarlierVersionKept, one.save(staged, "being saved", file))
+        assertEquals("old", file.holds)
+        assertTrue(one.isUnsent(staged.path))
+        assertEquals("being saved", one.openFrom(file)!!.readText())
+    }
+
+    // A write another run left is taken up while this send is under way.
+    @Test fun aWriteTakenUpDuringASendDoesNotTakeTheFileBeingSent() {
+        val file = UsersFile("old")
+        val one = staging()
+        val staged = one.openFrom(file)!!
+        val other = one.forSave(source, "report.docx")!!
+        file.duringSend = {
+            one.prepare(other.path)!!
+            other.writeText("written meanwhile")
+            one.openFrom(file)
+        }
+        assertEquals(PublishResult.Done, one.save(staged, "being saved", file))
+        assertEquals("being saved", file.holds)
+        assertEquals("written meanwhile", one.openFrom(file)!!.readText())
+    }
+
+    // An export can be made again: a failed one is not unsent work, and leaves what is.
+    @Test fun aFailedExportIsNotKeptAsUnsent() {
+        val file = UsersFile("old").apply { writable = false }
+        assertEquals(PublishResult.EarlierVersionKept, staging().export("a picture of the pages", file))
+        assertTrue(!staging().hasUnsent(source))
+        assertEquals("old", staging().openFrom(file)!!.readText())
+        file.writable = true
+        staging().failedSave(staging().openFrom(file)!!, "unsent work", file)
+        file.writable = false
+        assertEquals(PublishResult.EarlierVersionKept, staging().export("a picture of the pages", file))
+        assertEquals("unsent work", staging().openFrom(file)!!.readText())
+        staging().tidy(System.currentTimeMillis())
+        assertTrue(dir.walk().none { it.path.contains("sending") }, "nothing is left from sending")
+    }
+
+    // A window reopening a file must not, even for a moment, take away which file the other windows' copies are of.
+    @Test fun theLinkCanBeReadWhileTheFileIsOpenedAgain() {
+        val one = staging()
+        val link = "content://docs/" + "a-long-name-".repeat(2000)
+        val held = one.open(link, "long.docx") { "x".byteInputStream() }!!
+        val done = java.util.concurrent.atomic.AtomicBoolean()
+        val reopening = thread { while (!done.get()) { one.forSave(link, "long.docx"); one.forSave(source, "report.docx") } }
+        try {
+            repeat(20_000) { assertEquals(link, one.sourceOf(held.path), "read $it") }
+        } finally {
+            done.set(true)
+            reopening.join()
+        }
+    }
+
+    // Copies made within one millisecond are still let go oldest first.
+    @Test fun theLatestCopiesAreTheOnesKept() {
+        val one = staging(keep = 5)
+        val made = (1..200).map { one.forSave(source, "report.docx")!!.apply { writeText("copy $it") } }
+        assertEquals(made.takeLast(5), made.filter { it.isFile })
     }
 
     @Test fun aWindowWhoseCopyWasLetGoCanStillSave() {

@@ -17,6 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -58,7 +62,7 @@ internal fun fileLinkLost(): String = tr("Loki Text no longer knows which file t
  */
 internal interface UsersFiles {
     fun prepare(path: String): (() -> Unit)? = preparePublish(path)
-    fun publish(path: String): String? = publishFile(path)
+    fun publish(path: String, document: Boolean): String? = publishFile(path, document)
     fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
     fun discard(path: String) = discardUnpublished(path)
     /** What [path] is sent to: saves to one destination take turns. */
@@ -75,6 +79,35 @@ internal fun Engine.openFile(path: String, files: UsersFiles) {
     execute("file.open", JsonObject(mapOf("path" to JsonPrimitive(path))))
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
+
+/** The longest a recovery copy, a file of the app's own, is waited for. */
+private val RESTORE_LIMIT = 30.seconds
+
+/**
+ * Restores the recovery copy [id] and waits until it has been loaded and opened. Recovery does one thing at a time and
+ * refuses a restore while at its own work, so that is waited out first.
+ */
+internal suspend fun Engine.restoreAndWait(id: String) {
+    val started = TimeSource.Monotonic.markNow()
+    suspend fun waitUntilIdle() {
+        while (parseRecoveryState(execute("file.recover")).busy && started.elapsedNow() < RESTORE_LIMIT) {
+            delay(20)
+            call("loki.recoveryTick")
+        }
+    }
+    waitUntilIdle()
+    execute("file.recover", JsonObject(mapOf("restore" to JsonPrimitive(id))))
+    waitUntilIdle()
+    runCatching { uiRequests() }
+}
+
+/** Why a picked file couldn't be got ready: for saving to, or for reading. */
+internal fun pickedFileNotReady(save: Boolean): String =
+    if (save) tr("That file couldn't be got ready, so nothing was saved to it. Free some storage and try again.")
+    else tr("That file couldn't be read. Try again when it is available.")
+
+/** Where [pickFile] says that: the app shows it, so that it isn't taken for a picker the person closed. */
+internal val LocalPickFailed = staticCompositionLocalOf<(String) -> Unit> { { println("a picked file couldn't be used: $it") } }
 
 /** Stands in for the editor while a window brought back fetches its document: there is nothing to type on yet. */
 @Composable
@@ -125,7 +158,7 @@ internal suspend fun saveToUsersFile(
     prepare: (String) -> (() -> Unit)?,
     destination: (String) -> String = { it },
     onHeld: () -> Unit = {},
-    publish: (String) -> String?,
+    publish: (String, Boolean) -> String?,
 ): SaveOutcome {
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     // Where the command will write, as far as can be told beforehand. A plain Save names no path: it writes the
@@ -149,7 +182,7 @@ private suspend fun writeAndSend(
     aim: () -> String?,
     prepare: (String) -> (() -> Unit)?,
     onHeld: () -> Unit,
-    publish: (String) -> String?,
+    publish: (String, Boolean) -> String?,
 ): SaveOutcome? {
     class Written(val result: JsonElement?, val path: String?, val held: JsonElement?, val requests: List<JsonObject>)
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -182,9 +215,9 @@ private suspend fun writeAndSend(
     val path = written.path ?: return SaveOutcome.NotSaved(written.result, written.requests)
     // The document counts as unsaved from here: the window must know before the copy, which may take long.
     if (written.held != null) onHeld()
-    val why = withContext(Dispatchers.Default) {
+    val why = withContext(Dispatchers.IO) {
         // What became of the file after a crash in the copy isn't known.
-        runCatching { publish(path) }.getOrElse { println("copying $path failed: $it"); fileMayBeDamaged() }
+        runCatching { publish(path, savesDocument(command)) }.getOrElse { println("copying $path failed: $it"); fileMayBeDamaged() }
     }
     if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
     val held = written.held as? JsonObject

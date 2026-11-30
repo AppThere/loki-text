@@ -172,3 +172,20 @@ fn confirming_an_earlier_save_does_not_mark_the_document_saved() {
     let _ = std::fs::remove_file(other);
     done(s, path);
 }
+
+/// Markdown Source keeps what is typed apart from the document until the view is left.
+#[test]
+fn markdown_source_typed_while_copying_is_not_taken_as_saved() {
+    let path = std::env::temp_dir().join(format!("loki-publish-{}-source.md", std::process::id()));
+    std::fs::write(&path, "Draft").unwrap();
+    let s = loki_session_new();
+    run(s, "file.open", json!({"path": path.to_str().unwrap()}));
+    run(s, "view.markdownSource", json!({"value": true}));
+    run(s, "file.save", json!({}));
+    assert!(!dirty(s), "the engine has it as saved");
+    let held = hold(s);
+    run(s, "view.markdownSourceText", json!({"text": "Draft, and typed while copying"}));
+    confirm(s, &held);
+    assert!(dirty(s));
+    done(s, path);
+}

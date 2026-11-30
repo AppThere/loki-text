@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /** In a file's folder: which of the user's files it is. */
 private const val SOURCE_FILE = "source"
@@ -25,11 +26,18 @@ private const val OWNER = ".owner"
 /** Beside a working copy the engine is about to write: its name, and what it held. */
 private const val WRITING = ".writing"
 
+/** The start of the name of a file or folder in a file's folder that is only there while something is under way. */
+private const val INCOMING = "incoming-"
+private const val SENDING = "sending-"
+
 /** How long the working copies of a file with nothing unsent are kept after they last changed. */
 private val KEPT_FOR = TimeUnit.DAYS.toMillis(30)
 
-/** A download older than this was cut off. */
+/** A download or a send older than this was cut off. */
 private val CUT_OFF_AFTER = TimeUnit.DAYS.toMillis(1)
+
+/** Counts the names this run has made. */
+private val made = AtomicLong()
 
 /** How a copy to the user's file ended. [Done] also for a path that is the file itself. */
 internal enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayBeDamaged }
@@ -54,8 +62,8 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
     private fun folder(source: String) = File(root, key(source))
     private fun good(source: String) = File(backups, key(source))
 
-    // Names sort by when they were made.
-    private fun fresh() = "%013d-%s".format(System.currentTimeMillis(), UUID.randomUUID().toString().take(8))
+    // Names sort in the order they were made, also within one millisecond.
+    private fun fresh() = "%013d-%09d-%s".format(System.currentTimeMillis(), made.incrementAndGet(), UUID.randomUUID().toString().take(8))
 
     private fun named(name: String): String = if (name == WRITING) "_$name" else name
 
@@ -67,6 +75,12 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
     }
 
     private fun idOf(path: String): String = File(path).parentFile.name
+
+    /** Records which of the user's files [folder] is of. The other windows read it at any moment, so it is never part written. */
+    private fun link(folder: File, source: String) {
+        val file = File(folder, SOURCE_FILE)
+        if (!file.isFile || file.readText() != source) replace(folder, file, source)
+    }
 
     /** The user's file [path] is a working copy of, if that is known. */
     fun sourceOf(path: String): String? =
@@ -87,8 +101,9 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
 
     /** Replaces [file]'s text in one step. What a run that ends part way leaves is in [folder], where nothing reads it. */
     private fun replace(folder: File, file: File, text: String) {
-        val part = File(folder, "incoming-${fresh()}").apply { writeText(text) }
-        check(part.renameTo(file)) { "couldn't replace ${file.name}" }
+        val part = File(folder, "$INCOMING${fresh()}").apply { writeText(text) }
+        // Java's rename may put a file where an empty folder was, which is not replacing a file.
+        check(!file.isDirectory && part.renameTo(file)) { part.delete(); "couldn't replace ${file.name}" }
     }
 
     private fun hash(file: File): String {
@@ -105,27 +120,36 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Keeps a set-aside copy of [version], an unsent version of [folder]'s file that something newer replaces. */
+    private fun setAside(folder: File, version: Unsent) {
+        version.file.copyTo(File(backups, "set-aside/${folder.name}-${fresh()}-${version.file.name}"))
+    }
+
+    private fun forget(folder: File, version: Unsent) {
+        File(folder, "$UNSENT/$CURRENT").delete()
+        version.folder.deleteRecursively()
+    }
+
     /**
-     * Makes the working copy [working] the unsent version, and answers that separate file; null when it can't be kept,
+     * Makes a copy of [file] the unsent version, belonging to the working copy [owner]; false when it can't be kept,
      * with any earlier unsent version still the one. Another copy's version is set aside (rule 1).
      */
-    private fun take(folder: File, working: File): File? = runCatching {
-        if (!working.isFile) return null
-        val id = working.parentFile.name
+    private fun keep(folder: File, file: File, owner: String): Boolean = runCatching {
+        if (!file.isFile) return false
         val before = unsent(folder)
         val generation = fresh()
         val at = File(folder, "$UNSENT/$generation").apply { mkdirs() }
-        val file = File(at, "$DOCUMENT/${working.name}")
-        working.copyTo(file)
-        File(at, OWNER).writeText(id)
-        if (before != null && before.owner != id) {
-            before.file.copyTo(File(backups, "set-aside/${folder.name}-${fresh()}-${before.file.name}"))
-        }
+        file.copyTo(File(at, "$DOCUMENT/${file.name}"))
+        File(at, OWNER).writeText(owner)
+        if (before != null && before.owner != owner) setAside(folder, before)
         replace(folder, File(folder, "$UNSENT/$CURRENT"), generation)
         before?.folder?.deleteRecursively()
-        File(working.parentFile, WRITING).delete()
-        file
-    }.getOrNull()
+        true
+    }.getOrDefault(false)
+
+    /** [keep]s what the engine wrote in the working copy [working], which ends the record of that write. */
+    private fun take(folder: File, working: File): Boolean =
+        keep(folder, working, working.parentFile.name).also { if (it) File(working.parentFile, WRITING).delete() }
 
     /** Takes up the writes a run ended without sending: those the engine did make (rule 3). Leaves [except]'s alone. */
     private fun takeUpWrites(folder: File, except: String? = null) {
@@ -172,11 +196,11 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         val folder = folder(source)
         synchronized(lock) {
             folder.mkdirs()
-            File(folder, SOURCE_FILE).writeText(source)
+            link(folder, source)
             takeUpWrites(folder)
             openUnsent(folder)?.let { return it }
         }
-        val incoming = File(folder, "incoming-${fresh()}")
+        val incoming = File(folder, "$INCOMING${fresh()}")
         try {
             val there = read() ?: return null
             there.use { i -> incoming.outputStream().use { i.copyTo(it) } }
@@ -197,7 +221,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         synchronized(lock) {
             val folder = folder(source)
             folder.mkdirs()
-            File(folder, SOURCE_FILE).writeText(source)
+            link(folder, source)
             newCopy(folder, name).also { prune(folder, it) }
         }
     }.getOrNull()
@@ -220,8 +244,8 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
             check(working.parentFile.isDirectory || working.parentFile.mkdirs())
             val record = File(working.parentFile, WRITING)
             val before = record.takeIf { it.isFile }?.readText()
-            record.writeText("${working.name}\n${hash(working)}")
-            val undo: () -> Unit = { synchronized(lock) { if (before == null) record.delete() else record.writeText(before) } }
+            replace(folder, record, "${working.name}\n${hash(working)}")
+            val undo: () -> Unit = { synchronized(lock) { if (before == null) record.delete() else replace(folder, record, before) } }
             undo
         }.getOrNull()
     }
@@ -229,10 +253,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
     /** The person gave up what the working copy at [path] holds (rule 7). */
     fun discard(path: String): Unit = synchronized(lock) {
         val folder = folderOf(path) ?: return
-        unsent(folder)?.takeIf { it.owner == idOf(path) }?.let {
-            File(folder, "$UNSENT/$CURRENT").delete()
-            it.folder.deleteRecursively()
-        }
+        unsent(folder)?.takeIf { it.owner == idOf(path) }?.let { forget(folder, it) }
         File(File(path).parentFile, WRITING).delete()
         File(path).delete()
     }
@@ -241,7 +262,7 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
     fun hasUnsent(source: String): Boolean = unsent(folder(source)) != null
 
     /**
-     * Lets go of documents the app has no more use for, as of [now]: downloads that were cut off, and the working copies
+     * Lets go of documents the app has no more use for, as of [now]: what cut off downloads and sends left, and the working copies
      * of a file with nothing unsent that haven't changed for [KEPT_FOR]. Which file each folder is of stays, so that a
      * window or a recent entry still finds it. What is unsent stays, and so does everything in [backups].
      */
@@ -249,8 +270,8 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         for (folder in root.listFiles().orEmpty()) synchronized(lock) {
             runCatching {
                 folder.listFiles().orEmpty()
-                    .filter { it.name.startsWith("incoming-") && it.lastModified() < now - CUT_OFF_AFTER }
-                    .forEach { it.delete() }
+                    .filter { (it.name.startsWith(INCOMING) || it.name.startsWith(SENDING)) && it.lastModified() < now - CUT_OFF_AFTER }
+                    .forEach { it.deleteRecursively() }
                 takeUpWrites(folder)
                 // Named but unreadable counts as there.
                 if (File(folder, "$UNSENT/$CURRENT").exists()) return@runCatching
@@ -263,30 +284,50 @@ internal class Staging(private val root: File, private val legacy: List<File>, p
         }
     }
 
-    /** Sends what the engine wrote at [path] to the user's file, which [target] gives for its link (rules 4 to 6). */
-    fun publish(path: String, target: (String) -> CopyTarget): PublishResult {
+    /** What one send works from: a file of its own, and the unsent version there was as it began. */
+    private class Send(val file: File, val version: File?)
+
+    /**
+     * Sends what the engine wrote at [path] to the user's file, which [target] gives for its link (rules 4 to 6). A
+     * [document] is the unsent version until it has got there; anything else is an export, which is not kept if it doesn't.
+     */
+    fun publish(path: String, document: Boolean = true, target: (String) -> CopyTarget): PublishResult {
         val source = sourceOf(path) ?: return if (isStaged(path)) PublishResult.LinkLost else PublishResult.Done
         val folder = folder(source)
-        val sending = synchronized(lock) {
-            // What a run left unsent is older than this, and must not come back over it later (exports have no record).
-            takeUpWrites(folder, except = idOf(path))
-            take(folder, File(path))
-        }
-        // While a good version is kept, no failure says the file is as it was (rule 6).
-        val untouched = if (mayBeDamaged(good(source))) PublishResult.FileMayBeDamaged else PublishResult.EarlierVersionKept
-        if (sending == null) return untouched
-        return when (safeCopy(sending, target(source), good(source))) {
-            null -> {
-                synchronized(lock) {
-                    if (unsent(folder)?.file == sending) {
-                        File(folder, "$UNSENT/$CURRENT").delete()
-                        sending.parentFile.parentFile.deleteRecursively()
-                    }
-                }
-                PublishResult.Done
+        val working = File(path)
+        val own = File(folder, "$SENDING${fresh()}/${working.name}")
+        try {
+            val send = synchronized(lock) {
+                // What a run left unsent is older than this, and must not come back over it later (exports have no record).
+                takeUpWrites(folder, except = idOf(path))
+                if (document && !take(folder, working)) null
+                // A file of this send's own: whatever happens to the others meanwhile, it stays.
+                else runCatching { Send(working.copyTo(own), unsent(folder)?.file) }.getOrNull()
             }
-            CopyFailure.EarlierVersionKept -> PublishResult.EarlierVersionKept
-            CopyFailure.FileMayBeDamaged -> PublishResult.FileMayBeDamaged
+            // While a good version is kept, no failure says the file is as it was (rule 6).
+            val untouched = if (mayBeDamaged(good(source))) PublishResult.FileMayBeDamaged else PublishResult.EarlierVersionKept
+            if (send == null) return untouched
+            val failure = safeCopy(send.file, target(source), good(source))
+            synchronized(lock) {
+                val now = unsent(folder)
+                if (failure == null) {
+                    // Gone to the file, the version there was is done with; after an export it is set aside first.
+                    if (now != null && now.file == send.version) {
+                        if (!document) setAside(folder, now)
+                        forget(folder, now)
+                    }
+                } else if (document && now == null) {
+                    // Given up from another opening while on its way: it never got there, so it is kept after all.
+                    keep(folder, send.file, idOf(path))
+                }
+            }
+            return when (failure) {
+                null -> PublishResult.Done
+                CopyFailure.EarlierVersionKept -> PublishResult.EarlierVersionKept
+                CopyFailure.FileMayBeDamaged -> PublishResult.FileMayBeDamaged
+            }
+        } finally {
+            own.parentFile.deleteRecursively()
         }
     }
 }

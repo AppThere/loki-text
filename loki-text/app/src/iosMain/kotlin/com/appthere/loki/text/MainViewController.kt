@@ -148,11 +148,15 @@ internal fun <T> scoped(url: NSURL, block: () -> T): T {
  * first (a placeholder is moved there), then returns a path that [publishFile] copies to that place once the engine has
  * written it. Blocks until the picker closes; call off the main thread.
  */
-actual fun pickFile(save: Boolean, suggestedName: String): String? = if (save) pickSave(suggestedName) else pickOpen()
+actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? =
+    if (save) pickSave(suggestedName) { failed(pickedFileNotReady(true)) } else pickOpen { failed(pickedFileNotReady(false)) }
 
-private fun pickOpen(): String? {
+private fun pickOpen(failed: () -> Unit): String? {
     val url = present { UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeItem), asCopy = false) } ?: return null
-    return stage(url)
+    return stage(url) ?: run {
+        failed()
+        null
+    }
 }
 
 /** A fresh copy of the document at [url] under the app's temporary directory, remembered as its source; null when unreadable. */
@@ -165,14 +169,19 @@ internal fun stage(url: NSURL): String? {
     return path
 }
 
-private fun pickSave(suggestedName: String): String? {
+/** [failed] is told when there is nowhere to put what is to be saved: not when the person closes the picker. */
+private fun pickSave(suggestedName: String, failed: () -> Unit): String? {
+    fun cannot(): String? {
+        failed()
+        return null
+    }
     val name = safeName(suggestedName, "Untitled.docx")
-    val dir = stagingDir("save") ?: return null
+    val dir = stagingDir("save") ?: return cannot()
     // The export picker moves an existing file, so it is given an empty one of the right name to place.
     val placeholder = "$dir/placeholder/$name"
     val fm = NSFileManager.defaultManager
-    if (!ensureDir("$dir/placeholder")) return null
-    if (!fm.createFileAtPath(placeholder, contents = null, attributes = null)) return null
+    if (!ensureDir("$dir/placeholder")) return cannot()
+    if (!fm.createFileAtPath(placeholder, contents = null, attributes = null)) return cannot()
     val dest = present { UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder)), asCopy = false) }
         ?: return null
     val path = "$dir/" + safeName(dest.lastPathComponent, name)
@@ -195,7 +204,7 @@ private fun <T> withDamaged(block: MutableSet<String>.() -> T): T {
 }
 
 /** Copies a document the engine wrote to a staged path over to the file the user picked, and checks that it got there. */
-actual fun publishFile(path: String): String? {
+actual fun publishFile(path: String, document: Boolean): String? {
     val dest = withSources { this[path] }
         // A staged copy whose link has gone (the app was ended) must say so; any other path is the file itself.
         ?: return if (listOf("open/", "save/").any { path.startsWith(NSTemporaryDirectory() + it) }) fileLinkLost() else null

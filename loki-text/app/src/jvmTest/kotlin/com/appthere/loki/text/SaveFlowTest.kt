@@ -37,7 +37,7 @@ class SaveFlowTest {
         runBlocking {
             Engine().use { engine ->
                 engine.insertText("Words worth keeping.")
-                val outcome = saveToUsersFile(engine, Mutex(), command, params, prepare = { {} }) { publish(engine, it) }
+                val outcome = saveToUsersFile(engine, Mutex(), command, params, prepare = { {} }) { path, _ -> publish(engine, path) }
                 check(engine, outcome)
             }
         }
@@ -85,7 +85,7 @@ class SaveFlowTest {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         fun save(n: Int, destination: String, publish: () -> Unit = {}) = async {
-            saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }, destination = { destination }) { publish(); null }
+            saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }, destination = { destination }) { _, _ -> publish(); null }
         }
         try {
             val hung = save(0, "one") { started.countDown(); release.await(30, TimeUnit.SECONDS) }
@@ -105,6 +105,64 @@ class SaveFlowTest {
         }
     }
 
+    // Providers that stop answering block their threads for good. Those must not be the ones the editor works on.
+    @Test fun stalledProvidersDontTakeTheThreadsEditingRunsOn() = runBlocking<Unit> {
+        val many = Runtime.getRuntime().availableProcessors() + 2
+        val engines = List(many) { Engine().apply { insertText("Words.") } }
+        val files = List(many) { File.createTempFile("loki-stalled-", ".docx").apply { delete(); deleteOnExit() } }
+        val started = CountDownLatch(many)
+        val release = CountDownLatch(1)
+        try {
+            val saves = List(many) { n ->
+                async { saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }) { _, _ -> started.countDown(); release.await(40, TimeUnit.SECONDS); null } }
+            }
+            delay(5_000)
+            val editing = async(Dispatchers.Default) { true }
+            assertTrue(withTimeout(5_000) { editing.await() })
+            release.countDown()
+            saves.forEach { assertIs<SaveOutcome.Saved>(it.await()) }
+            assertEquals(0L, started.count)
+        } finally {
+            release.countDown()
+            coroutineContext.cancelChildren()
+            engines.forEach { it.close() }
+        }
+    }
+
+    // Recovery does one thing at a time, on its own schedule too: asked while at it, the engine refuses a restore.
+    @Test fun aCopyAskedForWhileRecoveryIsBusyIsStillRestored() = runBlocking<Unit> {
+        val dir = java.nio.file.Files.createTempDirectory("loki-restore").toFile()
+        fun Engine.state() = parseRecoveryState(execute("file.recover"))
+        fun Engine.enable() = call("loki.enableRecovery", buildJsonObject { put("dir", dir.path) })
+        fun Engine.tickUntil(done: () -> Boolean) {
+            val until = System.currentTimeMillis() + 20_000
+            while (!done() && System.currentTimeMillis() < until) { call("loki.recoveryTick"); Thread.sleep(20) }
+        }
+        try {
+            Engine().use { ended ->
+                ended.enable()
+                ended.insertText("Typed and never saved.")
+                // The engine makes the first copy ten seconds after a change.
+                val enough = System.currentTimeMillis() + 11_000
+                ended.tickUntil { System.currentTimeMillis() > enough }
+            }
+            Engine().use { engine ->
+                engine.enable()
+                engine.tickUntil { !engine.state().busy }
+                engine.execute("file.recover", buildJsonObject { put("refresh", true) })
+                engine.tickUntil { !engine.state().busy && engine.state().copies.isNotEmpty() }
+                val copy = engine.state().copies.single()
+                engine.execute("file.recover", buildJsonObject { put("refresh", true) })
+                assertTrue(engine.state().busy)
+                engine.restoreAndWait(copy.id)
+                assertEquals(true, engine.unsaved())
+                assertEquals(4, (engine.execute("review.wordCount").jsonObject.getValue("words").jsonPrimitive.content).toInt())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     private class Marks {
         val log = mutableListOf<String>()
         val prepare: (String) -> (() -> Unit)? = { path -> log += "marked, file ${if (File(path).exists()) "there" else "not written"}: $path"; { log += "abandoned" } }
@@ -114,12 +172,12 @@ class SaveFlowTest {
     @Test fun theCopyIsMarkedBeforeTheEngineWritesIt() = runBlocking {
         Engine().use { engine ->
             val marks = Marks()
-            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), marks.prepare) { null }
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), marks.prepare) { _, _ -> null }
             assertEquals(listOf("marked, file not written: ${staged.path}"), marks.log)
             // A plain Save names no path: the document's own is marked.
             marks.log.clear()
             engine.insertText("More.")
-            saveToUsersFile(engine, Mutex(), "file.save", JsonObject(emptyMap()), marks.prepare) { null }
+            saveToUsersFile(engine, Mutex(), "file.save", JsonObject(emptyMap()), marks.prepare) { _, _ -> null }
             assertEquals(listOf("marked, file there: ${staged.path}"), marks.log)
         }
     }
@@ -127,7 +185,7 @@ class SaveFlowTest {
     @Test fun whenTheCopyCantBeMarkedNothingIsWritten() = runBlocking {
         Engine().use { engine ->
             engine.insertText("Words.")
-            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), prepare = { null }) { error("nothing to copy") }
+            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), prepare = { null }) { _, _ -> error("nothing to copy") }
             assertIs<SaveOutcome.CopyFailed>(outcome)
             assertFalse(staged.exists())
             assertEquals(true, engine.unsaved())
@@ -139,7 +197,7 @@ class SaveFlowTest {
             val marks = Marks()
             val nowhere = File(staged.path, "no/such/folder.docx")
             staged.writeText("a file, so nothing can be made under it")
-            assertFailsWith<EngineException> { saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(nowhere), marks.prepare) { null } }
+            assertFailsWith<EngineException> { saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(nowhere), marks.prepare) { _, _ -> null } }
             assertEquals("abandoned", marks.log.last())
         }
     }

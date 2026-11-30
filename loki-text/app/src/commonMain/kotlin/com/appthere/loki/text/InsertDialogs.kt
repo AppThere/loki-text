@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -66,6 +67,7 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
     val values = remember(dialog) { dialog.fields.associate { it.key to it.initial }.toMutableMap() }
     var version by remember(dialog) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    val pickFailed = LocalPickFailed.current
     val params = version.let { dialogParams(dialog, values) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -83,7 +85,7 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
                         )
                         if (f.browse) TextButton({
                             scope.launch {
-                                val p = withContext(Dispatchers.Default) { pickFile(save = false) }
+                                val p = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) }
                                 if (p != null) { values[f.key] = p; version++ }
                             }
                         }) { Text(tr("Browse…")) }

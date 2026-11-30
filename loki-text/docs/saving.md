@@ -15,19 +15,23 @@ user's file itself.
   or to the one last opened from it.
 - **The good version.** What the user's file held before the first save to it that didn't work. While it exists, the
   file **may be damaged**.
-- **Set-aside versions.** An unsent version that a newer save from another working copy replaced.
+- **Set-aside versions.** An unsent version that something newer replaced: another working copy's save, or an export.
 
 ## Rules
 
 1. **An unsent version goes only three ways:** the user's file reads back as it; its owner gives it up ("Don't save");
-   or another working copy's save replaces it, and then it is set aside, not deleted. Opening, choosing Save As, a save
-   the engine refuses and a rename do none of these.
+   or something newer replaces it (another working copy's save, or an export that gets to the file), and then it is
+   set aside, not deleted. Opening, choosing Save As, a save the engine refuses, an export that fails and a rename do
+   none of these.
 2. **Opening** gives a new working copy of the unsent version when there is one, shown as unsaved. Otherwise it is
    fetched from the user's file. When that can't be had, opening **fails**: no older copy stands in for it.
 3. **Before the engine writes** a working copy for a save, that is recorded. If the app ends before the copy is sent,
    whatever next uses the file sees whether the engine's write happened. If it did, that is the unsent version, taken up
-   before anything newer, so that it can't come back over it. An export isn't recorded: it can be made again.
-4. **Sending** takes the unsent version from the working copy first, and sends that file, which nothing rewrites.
+   before anything newer, so that it can't come back over it. An export isn't recorded, and one that fails isn't kept: it
+   can be made again.
+4. **Sending** takes the unsent version from the working copy first. Each send then works from a file of its own, which
+   nothing else changes or removes. If the version is given up in another window while a send that then fails is under
+   way, it is kept after all: it never got to the file.
 5. **A file that can't be read isn't written over.** After a failed write the earlier contents are put back.
 6. **While a good version exists,** no failure of any kind says the file is as it was, and the good version is neither
    replaced nor deleted. Only a save that reads back clears it.
@@ -36,7 +40,9 @@ user's file itself.
 8. **Saved** means the user's file holds all of the document. From before the copy starts the window shows the
    document as unsaved. It is shown as saved only if nothing changed on the way (text, styles, password).
 9. **While a save is on its way,** the window doesn't close, or replace its document. Saves to one file take turns;
-   saves to different files don't wait on each other.
+   saves to different files don't wait on each other, and a provider that stalls doesn't take the threads editing runs
+   on. Restoring a recovery copy replaces what the window shows, so it is refused during a save, and asks first over
+   unsaved work.
 10. **A window brought back** after the app was ended opens its document by rule 2, and offers any recovery copies,
     which may be newer than anything saved. Until the document has arrived there is nothing to type on; "Stop waiting"
     gives up. A window that couldn't open it still has it, and tries again if brought back again, until it moves to
@@ -49,6 +55,9 @@ user's file itself.
 
 - Nothing in the app shows the good or set-aside versions, and nothing removes them but a save that reads back (for
   the good version). They go when the app is uninstalled or its storage cleared, as unsent versions do.
+- "Don't save" in a window that took over an unsent version gives it up for the window that saved it too, once that
+  window's send is over.
+- A restored copy opens beside the document the window had, which the engine keeps and the app no longer shows.
 - A provider that stops answering during a send keeps that window open with its save on the way, and holds up other
   saves to the same file, until the app is ended.
 - The unsent version passes to the copy last opened from it, even if that opening is then abandoned. "Don't save" in

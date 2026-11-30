@@ -45,7 +45,7 @@ class SaveInAppTest {
         @Volatile var copies = 0
         val discarded = mutableListOf<String>()
         override fun prepare(path: String): (() -> Unit) = {}
-        override fun publish(path: String): String? {
+        override fun publish(path: String, document: Boolean): String? {
             copies++
             hold?.await(30, TimeUnit.SECONDS)
             return if (answers.size > 1) answers.removeFirst() else answers.firstOrNull()
@@ -186,8 +186,33 @@ class SaveInAppTest {
         assertEquals(listOf<String?>(window.path), host.told.distinct())
     }
 
-    // The app was ended with work only recovery has: a window brought back offers it, over the older saved document.
-    @Test fun aRestoredWindowOffersTheRecoveryCopies() = runComposeUiTest {
+    // A restored copy opens beside the document there is, which the window then no longer shows or asks about.
+    @Test fun restoringOverUnsavedWorkAsksFirst() = runComposeUiTest {
+        withARecoveryCopy {
+            open(Window(Files().apply { unsent = true }, document().path), restored = true)
+            waitForText("Recover unsaved documents")
+            waitForText("never reached your file")
+            onNodeWithText("Restore").performClick()
+            waitForText("Save changes?")
+        }
+    }
+
+    @Test fun restoringACopyOpensItAsUnsaved() = runComposeUiTest {
+        withARecoveryCopy {
+            val window = Window(Files(), document().path)
+            open(window, restored = true)
+            waitForText("Recover unsaved documents")
+            onNodeWithText("Restore").performClick()
+            waitForText("4 words")
+            onNodeWithText("Close").performClick()
+            waitForIdle()
+            window.closeRequests++
+            waitForText("Save changes?")
+        }
+    }
+
+    /** A recovery copy left by a run that ended, where the app looks for them, while [check] runs. */
+    private fun withARecoveryCopy(check: () -> Unit) {
         val dir = File(profileDir()!!, "recovery").apply { deleteRecursively(); parentFile.mkdirs() }
         Engine().use { ended ->
             ended.call("loki.enableRecovery", buildJsonObject { put("dir", dir.path) })
@@ -197,10 +222,17 @@ class SaveInAppTest {
             while (System.currentTimeMillis() < until) { ended.call("loki.recoveryTick"); Thread.sleep(50) }
         }
         try {
-            open(Window(Files(), document().path), restored = true)
-            waitForText("Recover unsaved documents")
+            check()
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    // The app was ended with work only recovery has: a window brought back offers it, over the older saved document.
+    @Test fun aRestoredWindowOffersTheRecoveryCopies() = runComposeUiTest {
+        withARecoveryCopy {
+            open(Window(Files(), document().path), restored = true)
+            waitForText("Recover unsaved documents")
         }
     }
 }
