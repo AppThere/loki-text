@@ -176,4 +176,14 @@ tasks.withType<Test>().configureEach {
     environment("XDG_CONFIG_HOME", testHome.resolve(".config").path)
     environment("APPDATA", testHome.resolve("AppData").path)
     doFirst { testHome.deleteRecursively() }
+    // A failure names its test and says why on the console, so no one has to read the XML reports for it.
+    // Under -q (quiet) as well.
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        quiet {
+            events("failed")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
 }
