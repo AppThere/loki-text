@@ -218,3 +218,21 @@ fn copying_now_keeps_unsaved_work_without_waiting() {
     assert_eq!(offered(&dirs[1]), 0, "one with a password is not copied");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Changes given up ("Don't save") before their first copy stay given up: closing the window right after, which
+/// copies what is unsaved at once, must not bring them back at the next start.
+#[test]
+fn given_up_changes_are_not_copied_on_leaving() {
+    let dir = std::env::temp_dir().join(format!("loki-publish-given-up-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let s = loki_session_new();
+    let r = call(s, "loki.enableRecovery", Some(&json!({"dir": dir.to_str().unwrap()}).to_string()));
+    assert_eq!(r["ok"], true, "{r}");
+    run(s, "text.insert", json!({"text": "Given up"}));
+    assert_eq!(call(s, "loki.recoveryDiscard", None)["ok"], true);
+    assert_eq!(call(s, "loki.recoveryCopyNow", None)["ok"], true);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+    assert_eq!(offered(&dir), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}

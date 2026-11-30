@@ -189,10 +189,11 @@ impl Session {
     /// when quitting): its recovery copy goes too, and another is made only after a further edit.
     pub fn discard_recovery_copy(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(r) = &mut self.recovery
-            && let Some(id) = self.recovery_slot.id.take()
-        {
-            r.close(id);
+        if let Some(r) = &mut self.recovery {
+            if let Some(id) = self.recovery_slot.id.take() {
+                r.close(id);
+            }
+            // Also before any copy was made: what was given up is never copied after.
             self.recovery_slot.revision = Some(self.rev());
         }
     }

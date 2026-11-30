@@ -11,6 +11,8 @@ A merge with no conflicts can still undo these. Check each against `git diff mai
 - **Community and branding:** the Discord button and its tests stay removed, and so do the ArtCraft links and team
   wording on the About screens. Links there point to this repository. Search the added lines for `discord` and
   `artcraft`.
+- **Engine recovery:** `Session::recovery_copy_now` (`crates/engine/src/recovery.rs`, for Loki Text on Android), and
+  `discard_recovery_copy` marking a document's changes given up even before its first copy.
 - **README:** keep this fork's. Leave out upstream's roadmap, downloads, app list and Discord invitation.
 - **Workflows:** read every new or changed file in `.github/workflows/`. A job that publishes, signs, notifies an
   outside service or takes a secret runs only in upstream: `if: github.repository == 'storytold/wordcraft'`.
