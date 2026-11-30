@@ -1,10 +1,8 @@
 name: Loki Text
 
-# The tests of Loki Text (loki-text/), which `cargo xtask ci` doesn't run, as it is a Cargo workspace of its own: the
-# Rust bridge's (loki-ffi), and `:kit` and `:app` on the JVM, the app's against the real engine, which Gradle builds
-# first (loki-ffi, release). It also compiles the app's Kotlin for Android, which the JVM tests don't. In a file of its
-# own so that syncing ci.yml from upstream never touches it. No paths filter: a change to any engine crate can break
-# these tests.
+# The checks of Loki Text (loki-text/), which `cargo xtask ci` doesn't run, as it is a Cargo workspace of its own:
+# loki-text/scripts/check.sh says what they are. In a file of its own so that syncing ci.yml from upstream never
+# touches it. No paths filter: a change to any engine crate can break these tests.
 on:
   push:
     branches: [main]
@@ -36,10 +34,5 @@ jobs:
       packages: pkg-config libfontconfig1-dev libfontconfig1 libgl1 xvfb xauth
       command: |
         export JAVA_HOME="$JAVA_HOME_21_X64"
-        cd loki-text
-        # A debug build, with its overflow checks and debug assertions: the bridge must turn any failure into an error.
-        cargo test -p loki-ffi --locked
-        xvfb-run --auto-servernum ./gradlew :kit:jvmTest :app:jvmTest :app:compileDebugKotlinAndroid --console=plain
-        # Gradle builds the engine with cargo: a lockfile it had to change is not the one in the repository.
-        git diff --exit-code -- Cargo.lock
+        xvfb-run --auto-servernum loki-text/scripts/check.sh
       timeout-minutes: 45
