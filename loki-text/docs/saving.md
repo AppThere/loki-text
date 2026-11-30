@@ -73,7 +73,8 @@ user's file itself.
 - A recovery copy is first made about ten seconds after a change; documents with a password get none. Back and
   swipe-away don't ask (#84).
 - Only the latest few working copies of a file are kept besides those that still matter.
-- A provider that doesn't read back at once what was written makes a good save look failed.
+- A provider that doesn't read back at once what was written makes a good save look failed, and the file's earlier
+  contents are then put back over it. The work stays unsent, to be saved again.
 - **iOS** refuses to write over a file it can't read, puts earlier contents back from memory, and remembers a possibly
   damaged file only while it runs. It keeps no unsent version: rules 1–4, 6, 7 and 10 are not met after a restart. It
   is not compiled.
