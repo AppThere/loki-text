@@ -263,6 +263,8 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     // Back comes to the app only while closing would ask; otherwise it is Android's, predictive animation and all.
     override fun setCloseAsks(asks: Boolean) { activity.back.isEnabled = asks }
 
+    override fun whenLeaving(copy: (() -> Unit)?) { activity.leaving = copy }
+
     // Light icons over the dark theme, dark ones over the light, on the status bar and the navigation bar alike.
     override fun setDark(dark: Boolean) {
         val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -313,10 +315,10 @@ class MainActivity : ComponentActivity() {
     private var closeRequests by mutableIntStateOf(0)
 
     /**
-     * The window lost the foreground (Home, Recents, another app, a picker), after which Android may end the app
-     * unwarned. Paused, not stopped: Recents only pauses it, and a swipe there ends the app with no stop.
+     * Called as the window loses the foreground (Home, Recents, another app, a picker), after which Android may end the
+     * app unwarned: on pause, and when it stops being the top window, as Recents makes it without pausing it.
      */
-    private var leaves by mutableIntStateOf(0)
+    internal var leaving: (() -> Unit)? = null
 
     internal val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { closeRequests++ }
@@ -341,7 +343,7 @@ class MainActivity : ComponentActivity() {
             val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
             App(
                 // Closed once its document is saved or given up: it leaves Recents, as a closed document does.
-                closeRequest = closeRequests, onClose = { finishAndRemoveTask() }, leaveRequest = leaves,
+                closeRequest = closeRequests, onClose = { finishAndRemoveTask() },
                 initialPath = initial, startScreen = fresh, windowHost = windowHost, restoredWindow = restored != null,
                 onNewWindow = { path ->
                     // Each document gets its own task, so it has its own entry in Recents.
@@ -371,9 +373,16 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    // Recents doesn't pause the window (seen on API 36): another window becomes the top one, and a swipe there ends
+    // the app with no further call. Android 10 and later say so here.
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (!isTopResumedActivity) leaving?.invoke()
+    }
+
     override fun onPause() {
         super.onPause()
-        leaves++
+        leaving?.invoke()
     }
 
     // Pickers register on the visible window, not the one created last.

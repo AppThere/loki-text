@@ -27,6 +27,12 @@ interface WindowHost {
      */
     fun setCloseAsks(asks: Boolean) {}
 
+    /**
+     * What to call as the window loses the foreground, after which a system (Android) may end the app without warning:
+     * [copy] keeps unsaved work for recovery, and returns at once. Null once the app has gone.
+     */
+    fun whenLeaving(copy: (() -> Unit)?) {}
+
     /** Puts this window in or out of full screen. */
     fun setFullScreen(on: Boolean)
 
