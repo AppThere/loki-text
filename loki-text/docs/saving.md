@@ -17,6 +17,17 @@ user's file itself.
   file **may be damaged**.
 - **Set-aside versions.** An unsent version that something newer replaced: another working copy's save, or an export.
 
+## What the rules rest on
+
+Settled facts about the engine, which reviews have otherwise had to find again:
+
+- The engine writes each file to a temporary file beside it, then renames it into place
+  (`crates/engine/src/io/safe_save.rs`). A working copy is never seen half written.
+- It keeps a document's path exactly as it was given, without making it canonical.
+- Holding a document unsaved for a send (`loki.holdUnsaved`) counts as a change: recovery may copy it again during the
+  send, and that copy goes once the save is confirmed.
+- A save in a format that keeps less (plain text, a page image) leaves the document unsaved and its path unchanged.
+
 ## Rules
 
 1. **An unsent version goes only three ways:** the user's file reads back as it; its owner gives it up ("Don't save");
