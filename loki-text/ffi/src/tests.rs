@@ -1186,3 +1186,27 @@ fn each_page_says_whether_the_screen_paper_tint_goes_over_it() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+/// Cargo takes patches only from the workspace being built, so this one repeats the root's. An upstream sync that
+/// moves the root's and not these builds the engine here against another revision, with nothing else saying so.
+#[test]
+fn this_workspaces_patches_are_the_roots() {
+    let patches = |manifest: &str| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(manifest);
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<String> = text
+            .lines()
+            .skip_while(|l| l.trim() != "[patch.crates-io]")
+            .skip(1)
+            .take_while(|l| !l.starts_with('['))
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .map(str::to_string)
+            .collect();
+        assert!(!lines.is_empty(), "no patches in {}", path.display());
+        lines
+    };
+    let root = patches("../../Cargo.toml");
+    for patch in patches("../Cargo.toml") {
+        assert!(root.contains(&patch), "loki-text/Cargo.toml has a patch the root Cargo.toml doesn't: {patch}");
+    }
+}

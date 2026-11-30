@@ -8,6 +8,11 @@ When the code-review-graph MCP tools are present, read `.github/instructions/cod
 
 Start each issue on its own branch from `main`, whatever branch is checked out, so one PR covers one issue.
 
+## Checklists
+
+- Starting an issue, or opening its PR: follow `docs/agents/issue-checklist.md`.
+- Merging upstream WordCraft: follow `docs/agents/upstream-sync.md`.
+
 ## Agent skills
 
 ### Issue tracker
