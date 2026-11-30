@@ -23,6 +23,8 @@ When set to `yes`, PRs run through the same labels and states as issues, using t
 - **Read a PR**: `gh pr view <number> --comments` and `gh pr diff <number>` for the diff.
 - **List external PRs for triage**: `gh api --paginate 'repos/{owner}/{repo}/pulls?state=open' --jq '.[] | select(.author_association | IN("OWNER","MEMBER","COLLABORATOR") | not) | {number, title, author: .user.login, author_association, labels: [.labels[].name]}'`.
 - **Comment / label / close**: `gh pr comment`, `gh pr edit --add-label`/`--remove-label`, `gh pr close`.
+- **Change a PR's description**: `gh pr edit --body-file` fails here on GitHub's deprecated Projects (classic) API; use
+  `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<file>`.
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
