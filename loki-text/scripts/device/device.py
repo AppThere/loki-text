@@ -171,6 +171,29 @@ def end_and_return(task_label):
     time.sleep(4)
 
 
+def swipe_away():
+    """
+    As a user ending the app from Recents: opens Recents and swipes the window in front away. Android pauses the window
+    when Recents opens, then ends the process with no stop.
+    """
+    key('KEYCODE_APP_SWITCH')
+    time.sleep(2)
+    w, h = screen_size()
+    adb('shell', 'input', 'swipe', str(w // 2), str(int(h * 0.5)), str(w // 2), str(int(h * 0.05)), '200')
+    time.sleep(3)
+
+
+def recovery_copies(clear=False):
+    """
+    The app's recovery copies, a folder per document; with [clear], removes them all first. Needs root(): a release
+    build refuses run-as.
+    """
+    folder = f'/data/data/{PKG}/files/recovery'
+    if clear:
+        adb('shell', f'rm -rf {folder}/*')
+    return adb('shell', f'ls {folder} 2>/dev/null').split()
+
+
 def app_files(pattern='documents save-backups recovery'):
     """The app's private copies, as paths under its files folder."""
     return adb('shell', f'cd /data/data/{PKG}/files 2>/dev/null && find {pattern} -type f 2>/dev/null')
