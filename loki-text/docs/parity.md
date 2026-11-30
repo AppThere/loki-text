@@ -183,7 +183,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   screen, and Synchronous Scrolling makes them scroll together; Android places windows itself, so those
   say so. Tried on an Android device: Focus, Esc, Split, a second window and Switch Windows. The
   desktop's tiling, side by side and synchronous scrolling are covered by `DesktopWindowsTest`, not
-  tried on a desktop. Untitled windows are all listed as "Untitled".
+  tried on a desktop. Untitled windows are numbered across the app while it runs: Document1, Document2…
 * **Customize Ribbon / Customize Keyboard / Quick Access Toolbar** now take effect: the app reads the
   engine's layout and key changes after start-up and after each change (`Customization.kt`), shows the
   ribbon in the person's order with hidden tabs left out and their tabs and groups added, takes the
@@ -295,8 +295,7 @@ Roughly largest first. Do not assume any of these are solved without checking.
 3. **Item 7 remainders.**
    * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
      packaged for an updater.
-4. **Smaller gaps.** Alignment guides snap to the page, not to other objects. Untitled windows are all listed as
-   "Untitled".
+4. **Smaller gaps.** Alignment guides snap to the page, not to other objects.
 5. **Platforms and testing.**
    * iOS: builds for devices and the simulator and opens on the simulator's start screen. Not tried yet:
      opening and saving through the document picker (Save asks for the place first, then writes back

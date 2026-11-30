@@ -995,7 +995,23 @@ private fun AppContent(
     // The app's theme, which the File menu can set apart from the system's.
     LaunchedEffect(darkTheme, windowHost) { windowHost?.setDark(darkTheme) }
     LaunchedEffect(selection.obj?.kind, selection.obj?.page) { if (selection.obj?.kind != "image") cropMode = false }
-    LaunchedEffect(docPath, unsaved, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved)) }
+    // An untitled document's number (#46), the window's while its document has no file: kept as one untitled document
+    // replaces another (the blank one under the start screen by a new one, say), given up once there is a file. None
+    // for the start screen, or before the document a window was opened for has arrived.
+    var untitledNumber by remember { mutableStateOf<Int?>(null) }
+    val document = commandState.document
+    // A window opened for a file first shows the blank document that file replaces: that one is never named. (One opened
+    // for a template keeps the number its blank document took: the template's replaces it.)
+    var placeholder by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(document, docPath, start, viewRestored, opening) {
+        if (initialPath != null && templateOfRequest(initialPath) == null && placeholder == null && document != null) placeholder = document
+        if (docPath != null) untitledNumber = null
+        else if (untitledNumber == null && document != null && document != placeholder && !start && viewRestored && !opening) {
+            untitledNumber = UntitledNumbers.next()
+        }
+    }
+    val shownNumber = untitledNumber?.takeIf { docPath == null && !start }
+    LaunchedEffect(docPath, unsaved, shownNumber, I18n.version) { windowHost?.setTitle(windowTitle(docPath, unsaved, shownNumber)) }
     var recipients by remember { mutableStateOf<RecipientTable?>(null) }
     var recipientsError by remember { mutableStateOf<String?>(null) }
     // The current values a command's form starts with: read with the command's reader (see FORM_DEFAULTS), never by running the command.
@@ -1284,7 +1300,9 @@ private fun AppContent(
             val first = writeFile("file.save", JsonObject(emptyMap()), requests = false)
             if (first !is SaveOutcome.NotSaved) return first
         }
-        val name = if (asWord) (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: tr("Document")) + ".docx" else ""
+        // The document's own name, or its untitled one: the picker suggests it.
+        val stem = docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: shownNumber?.let(::untitledName)
+        val name = if (asWord) (stem ?: tr("Document")) + ".docx" else stem?.let { "$it.docx" } ?: ""
         val target = withContext(Dispatchers.IO) { usersFiles.pick(save = true, suggestedName = name, failed = pickFailed) } ?: return null
         return writeFile("file.saveAs", buildJsonObject { put("path", target) })
     }
@@ -1642,7 +1660,7 @@ private fun AppContent(
     keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
     ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
     switchWindows?.let { list ->
-        WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
+        WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved, shownNumber), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
     }
     pickSideBySide?.let { list ->
         WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
@@ -1906,7 +1924,7 @@ private fun AppContent(
             ) {
                 Row(Modifier.titleBarControl(hits)) { quickCommands() }
                 Text(
-                    windowTitle(docPath, unsaved),
+                    windowTitle(docPath, unsaved, shownNumber),
                     style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )

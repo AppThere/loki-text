@@ -131,6 +131,8 @@ class CommandState(
     val styleCharacter: String? = null,
     /** The selected SmartArt graphic's outline, or null when none is selected. */
     val smartArt: List<SmartArtItem>? = null,
+    /** Which document is open: the same through edits, another for each new or opened one. */
+    val document: Long? = null,
     /** Every command that is on or off, on or not: their buttons say which. */
     val toggles: Set<String> = emptySet(),
 ) {
@@ -188,6 +190,7 @@ fun parseCommandState(state: JsonElement): CommandState {
         styleParagraph = ((o["styleAt"] as? JsonObject)?.get("paragraph") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
         styleCharacter = ((o["styleAt"] as? JsonObject)?.get("character") as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull,
         smartArt = parseSmartArt(o["smartArt"]),
+        document = (o["document"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull(),
         toggles = (o["toggles"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.toSet(),
     )
 }
