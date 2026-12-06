@@ -142,6 +142,17 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
             Err(e) => return err(format!("bad params JSON: {e}")),
         },
     };
+    // Checked before any method runs a command: `engine.execute`, the protocol's `command`, a drag's `loki.preview`, and
+    // a command called by its own id all reach the engine.
+    let (command, command_params) = match method {
+        "engine.execute" | "command" | "loki.preview" => {
+            (params.get("command").and_then(Value::as_str).unwrap_or_default(), params.get("params").unwrap_or(&Value::Null))
+        }
+        other => (other, &params),
+    };
+    if let Some(why) = unsupported(command, command_params) {
+        return err(why);
+    }
     if method == "loki.selection" {
         return match catch_unwind(AssertUnwindSafe(|| selection_geometry(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
@@ -340,11 +351,6 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         }
         return reply(json!({"ok": true, "result": null}));
     }
-    if method == "engine.execute"
-        && let Some(why) = unsupported(&params)
-    {
-        return err(why);
-    }
     match catch_unwind(AssertUnwindSafe(|| session.inner.call(method, params))) {
         Ok(Ok(mut result)) => {
             if method == "engine.commands"
@@ -359,12 +365,12 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
     }
 }
 
-/// Why Loki Text refuses an engine command (`engine.execute`'s `{command, params}`) the engine itself would run:
-/// it asks for something this app does not do, and reporting success would hide that.
-pub(crate) fn unsupported(step: &Value) -> Option<&'static str> {
-    let command = step.get("command").and_then(Value::as_str)?;
-    let value = step.get("params").and_then(|p| p.get("value")).and_then(Value::as_str);
-    (command == "view.textSmoothing" && value == Some("subpixel")).then_some(
+/// Why Loki Text refuses a command the engine itself would run (its id and params): it asks for something this app
+/// does not do, and reporting success would hide that.
+pub(crate) fn unsupported(command: &str, params: &Value) -> Option<&'static str> {
+    use wordcraft_engine::cmd::view::TextSmoothing;
+    let smoothing = || params.get("value").cloned().and_then(|v| serde_json::from_value::<TextSmoothing>(v).ok());
+    (command == "view.textSmoothing" && smoothing() == Some(TextSmoothing::Subpixel)).then_some(
         "Loki Text doesn't draw subpixel text: its pages are pictures the screen scales and turns, which would fringe the letters with colour. Choose system or grayscale.",
     )
 }

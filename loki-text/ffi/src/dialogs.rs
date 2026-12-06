@@ -113,7 +113,8 @@ pub(crate) fn run_steps(headless: &mut Headless, params: &Value) -> Result<Value
         return Err(format!("at most {MAX_STEPS} steps"));
     }
     // A step this app refuses refuses them all, before any runs.
-    if let Some(why) = steps.iter().find_map(crate::unsupported) {
+    let unsupported = |step: &Value| crate::unsupported(step.get("command")?.as_str()?, step.get("params").unwrap_or(&Value::Null));
+    if let Some(why) = steps.iter().find_map(unsupported) {
         return Err(why.into());
     }
     headless.session.close_typing();

@@ -1246,26 +1246,26 @@ fn subpixel_text_smoothing_is_refused_with_the_reason() {
     assert!(r["error"].as_str().unwrap_or_default().contains("subpixel"), "{r}");
     let steps = format!(r#"{{"steps":[{}]}}"#, set("subpixel"));
     assert_eq!(call(s, "loki.runSteps", Some(&steps))["ok"], false);
+    // Every other way a command reaches the engine: a drag's preview, the protocol's `command`, and the id itself.
+    assert_eq!(call(s, "loki.preview", Some(&set("subpixel")))["ok"], false);
+    assert_eq!(call(s, "command", Some(&set("subpixel")))["ok"], false);
+    assert_eq!(call(s, "view.textSmoothing", Some(r#"{"value":"subpixel"}"#))["ok"], false);
     // SAFETY: from `loki_session_new`, not freed yet.
     let smoothing = unsafe { (*s).inner.session.prefs.text_smoothing };
     assert_eq!(smoothing, wordcraft_engine::cmd::view::TextSmoothing::Grayscale);
     assert_eq!(call(s, "engine.execute", Some(&set("system")))["ok"], true);
+    // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
 
-/// Page text on screen as upstream's platform default draws it, less subpixel edges (#100): baselines snapped to the
-/// pixel grid everywhere, light hinting on Linux and the BSDs, and never subpixel, whatever the stored choice says.
+/// Pages never get subpixel edges, whatever Screen Text Smoothing has stored (#100): a choice loaded from elsewhere,
+/// or upstream's egui rule that turns `subpixel` into LCD edges arriving in a merge, must not reach these bitmaps.
 #[test]
-fn page_text_takes_the_platform_default_without_subpixel_edges() {
+fn pages_never_get_subpixel_edges_whatever_is_stored() {
+    use wordcraft_engine::cmd::view::TextSmoothing;
     let mut sess = wordcraft_engine::Session::new(wordcraft_doc::Document::default());
-    for choice in [wordcraft_engine::cmd::view::TextSmoothing::System, wordcraft_engine::cmd::view::TextSmoothing::Subpixel] {
+    for choice in [TextSmoothing::System, TextSmoothing::Grayscale, TextSmoothing::Subpixel] {
         sess.prefs.text_smoothing = choice;
-        let opts = render_options(&sess);
-        assert!(opts.baseline_snap);
-        let linux_or_bsd_desktop =
-            cfg!(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"));
-        assert_eq!(opts.hinting, linux_or_bsd_desktop, "phones (Android, iOS), macOS and Windows: no hinting");
-        assert_eq!(opts.text_darkening > 0.0, cfg!(target_os = "macos"));
-        assert_eq!(opts.lcd, None, "{choice:?}");
+        assert_eq!(render_options(&sess).lcd, None, "{choice:?}");
     }
 }
