@@ -1,6 +1,5 @@
 package com.appthere.loki.text
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,8 +37,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Arrangement
 import com.appthere.loki.kit.announces
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,19 +70,14 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -111,10 +102,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.PointerIcon
 import com.appthere.loki.text.engine.SelectionGeometry
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
@@ -122,7 +109,6 @@ import com.appthere.loki.text.engine.Engine
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
-import androidx.compose.ui.input.pointer.isShiftPressed
 import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
 import com.appthere.loki.kit.*
@@ -131,13 +117,9 @@ import com.appthere.loki.text.engine.PageSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.Channel
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.composables.icons.lucide.Search
@@ -156,9 +138,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.math.ceil
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
@@ -245,7 +224,7 @@ private fun zoomRange(density: Float): IntRange = (MIN_ZOOM * 100).roundToInt().
 private const val PAGES_NOT_SHOWN = "The pages could not be shown"
 
 /** The space between two pages in the page area. */
-private val PAGE_GAP = 16.dp
+internal val PAGE_GAP = 16.dp
 
 /** Pixels per point of the print preview's picture, which is small on screen. */
 private const val PREVIEW_SCALE = 0.75f
@@ -286,67 +265,6 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
-
-/** What a screen reader is told about page [i] (from 0), drawn or not. */
-private fun Modifier.pageImage(i: Int): Modifier = semantics { contentDescription = trf("Page {page}", "page" to i + 1); role = Role.Image }
-
-/** Moves the caret to a pixel position on a rendered page; the engine takes points. */
-private fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boolean) {
-    execute("caret.set", buildJsonObject {
-        put("page", page)
-        put("x", o.x / pxPerPt)
-        put("y", o.y / pxPerPt)
-        if (extend) put("extend", true)
-    })
-}
-
-/** The stroke a page tool is drawing: a dashed rectangle (a new table) or a line (a cell border). */
-private fun DrawScope.drawPenStroke(st: PenStroke, pxPerPt: Float, ink: Color) {
-    val a = Offset(st.x0 * pxPerPt, st.y0 * pxPerPt)
-    val b = Offset(st.x1 * pxPerPt, st.y1 * pxPerPt)
-    val dash = Stroke(width = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density)))
-    if (penPreviewIsLine(st)) drawLine(ink, a, b, strokeWidth = dash.width, pathEffect = dash.pathEffect)
-    else drawRect(ink, topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y)), size = Size(kotlin.math.abs(b.x - a.x), kotlin.math.abs(b.y - a.y)), style = dash)
-}
-
-/** The line from a press to the pointer while a table border or move handle is dragged. */
-private fun DrawScope.drawMouseGuide(g: MouseGuide, ink: Color) {
-    drawLine(ink, g.from, g.to, strokeWidth = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density)))
-}
-
-/** The ink being drawn: the pen's own colour and width for a pen, a dashed loop for the lasso. */
-private fun DrawScope.drawInkPreview(tool: InkTool, points: List<Offset>, pxPerPt: Float, accent: Color) {
-    if (points.size < 2 || !tool.draws && tool.name != "lasso") return
-    val path = Path().apply {
-        moveTo(points[0].x, points[0].y)
-        for (pt in points.drop(1)) lineTo(pt.x, pt.y)
-    }
-    if (tool.name == "lasso") {
-        drawPath(path, accent, style = Stroke(width = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density))))
-    } else {
-        val ink = Color(tool.red, tool.green, tool.blue, if (tool.name == "highlighter") 110 else 255)
-        drawPath(path, ink, style = Stroke(width = (tool.width * pxPerPt).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
-}
-
-/** Drawing gridlines over a page (View › Gridlines): a line every eighth of an inch, as the default drawing grid. */
-private fun DrawScope.drawGridlines(pxPerPt: Float, ink: Color) {
-    val step = 9f * pxPerPt
-    if (step < 3f) return
-    var x = step
-    while (x < size.width) { drawLine(ink, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f); x += step }
-    var y = step
-    while (y < size.height) { drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f); y += step }
-}
-
-private fun DrawScope.drawSelection(sel: SelectionGeometry, page: Int, scale: Float, caretColor: Color = Color.Black) {
-    for (r in sel.rects) if (r.page == page) {
-        drawRect(Color(0x557282FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
-    }
-    sel.caret?.takeIf { it.page == page }?.let { c ->
-        drawRect(caretColor, Offset(c.x * scale, c.y * scale), Size(maxOf(c.w * scale, 1.5f), c.h * scale))
-    }
-}
 
 /**
  * Asks the user for a file path: an existing file to open, or (when [save]) a destination.
@@ -512,10 +430,10 @@ private fun AppContent(
     var status by remember { mutableStateOf("") }
     // Draw Table or Eraser while one is on: presses on the page draw instead of moving the caret.
     var tableTool by remember { mutableStateOf<String?>(null) }
-    var penStroke by remember { mutableStateOf<PenStroke?>(null) }
+    val pagePointer = remember { PagePointer() }
     fun setTableTool(tool: String?) {
         tableTool = tool?.takeIf { it in TABLE_TOOLS }
-        penStroke = null
+        pagePointer.penStroke = null
         status = tableTool?.let(::tableToolHint).orEmpty()
     }
     // The Font dialog's starting values while it is open.
@@ -593,30 +511,14 @@ private fun AppContent(
     val viewKeeper = remember { ViewKeeper { change -> AppSettings.update { it.copy(view = change(it.view ?: KeptView())) } } }
     // The panes the app remembers itself change without the engine, so without a new picture of its view.
     LaunchedEffect(localPanes) { if (viewRestored) viewKeeper.panesChanged(KeptView.of(viewState, localPanes)) }
-    // The stroke a Draw tab tool is making on a page, in pixels of that page.
-    var inkPage by remember { mutableStateOf(-1) }
-    val inkPoints = remember { mutableStateListOf<Offset>() }
     // What commands ask of the window (open a picker, change the theme, close), handled in order.
     val uiRequests = remember { Channel<JsonObject>(Channel.UNLIMITED) }
     // While two fingers are down the pages are only scaled on screen; the zoom is applied (and the
     // pages re-rendered sharply) when they lift.
     var pinch by remember { mutableStateOf(1f) }
-    // The last tap on a page, to tell a double tap from two single ones.
+    // How far apart two taps on a page may be and still count together.
     val tapSlopPx = with(LocalDensity.current) { 40.dp.toPx() }
-    val tapCounter = remember { ClickCounter() }
-    val mouseCounter = remember { ClickCounter() }
-    // Set while the engine is asked about a mouse press: the press is a gesture of its own (a table's border, the selection
-    // bar), and the tap that follows must leave the caret alone. Plain, not state: read once the engine has answered.
-    val mousePressOwned = remember { booleanArrayOf(false) }
-    var mouseGuide by remember { mutableStateOf<MouseGuide?>(null) }
-    // Create Link was asked for: the next tap on a text box is the one the selected box's text continues in.
-    var linkMode by remember { mutableStateOf(false) }
-    // The context menu (right-click, or long-press on a selection or a misspelled word), over a page.
-    var ctxMenu by remember { mutableStateOf<ContextMenuData?>(null) }
-    // The page a mouse or pen is held down on: it stays whole, so the drag goes on if it is scrolled far away.
-    var pressedPage by remember { mutableStateOf(-1) }
-    // The floating toolbar hides while a handle or the mouse is moving the selection.
-    var handleDragging by remember { mutableStateOf(false) }
+    // The floating toolbar hides while the mouse is moving the selection (or a handle is: see PagePointer).
     var mouseSelecting by remember { mutableStateOf(false) }
     // Where each page and the page area sit on screen, to place the floating toolbar over the selection.
     val pageOrigin = remember { mutableStateMapOf<Int, Offset>() }
@@ -645,20 +547,6 @@ private fun AppContent(
         }
     }
 
-    // Picks the picture, shape or text box under a press, if any (a press elsewhere is a caret placement).
-    suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
-        val picked = engineLock.withLock {
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    val r = engine.execute("select.objectAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
-                    r?.get("selected")?.jsonPrimitive?.booleanOrNull == true
-                }.getOrDefault(false)
-            }
-        }
-        if (picked) revision++
-        return picked
-    }
-
     // What the mouse gestures of PageMouse.kt ask of the app: the engine, in order, and the state they show.
     val mouseHost = object : MouseHost {
         override suspend fun probe(p: MousePress): Probe = engineLock.withLock {
@@ -666,7 +554,7 @@ private fun AppContent(
                 runCatching { Probe(engine.tableSpot(p.page, p.x, p.y, p.reachPt), engine.hit(p.page, p.x, p.y)) }
                     .getOrDefault(Probe(TableSpot(null, false), PointerHit(null, null, null, null)))
             }
-            mousePressOwned[0] = ownsPress(got, p)
+            pagePointer.pressOwned = ownsPress(got, p)
             got
         }
         override suspend fun hit(page: Int, x: Float, y: Float): PointerHit =
@@ -677,7 +565,7 @@ private fun AppContent(
             return out
         }
         override suspend fun setCaret(page: Int, at: Offset, pxPerPt: Float, extend: Boolean) = perform { setCaret(page, at, pxPerPt, extend) }
-        override fun guide(page: Int, from: Offset?, to: Offset?) { mouseGuide = if (from != null && to != null) MouseGuide(page, from, to) else null }
+        override fun guide(page: Int, from: Offset?, to: Offset?) { pagePointer.mouseGuide = if (from != null && to != null) MouseGuide(page, from, to) else null }
         override fun selecting(on: Boolean) { mouseSelecting = on }
         override suspend fun preview(id: String, params: JsonObject) {
             engineLock.withLock {
@@ -689,33 +577,6 @@ private fun AppContent(
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.endPreview") } } }
             revision++
         }
-    }
-
-    // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
-    suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
-        val entered = engineLock.withLock {
-            withContext(Dispatchers.Default) {
-                runCatching {
-                    val r = engine.execute("hf.enterAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
-                    r?.get("entered")?.jsonPrimitive?.contentOrNull != null
-                }.getOrDefault(false)
-            }
-        }
-        if (entered) revision++
-        return entered
-    }
-
-    // What the engine says about the word at the caret, for the context menu.
-    suspend fun hasIssueAtCaret(): Boolean =
-        engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
-
-    suspend fun openContextMenu(page: Int, at: Offset) {
-        val (issue, synonyms) = engineLock.withLock {
-            withContext(Dispatchers.Default) {
-                parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()) to parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull())
-            }
-        }
-        ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
     }
 
     // The person's ribbon layout and key changes (Customize Ribbon, Customize Keyboard, the Quick Access Toolbar), as the
@@ -1262,14 +1123,68 @@ private fun AppContent(
     // Bumped when the recent list changes so the start screen redraws.
     var recentsRevision by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
-    // The tip on a tracked change under a resting mouse or pen (#106). One holder, so the page drawing captures one value
-    // for it: that lambda is near what Android's verifier takes (#118).
+    // The tip on a tracked change under a resting mouse or pen (#106).
     val changeTips = remember(engine) {
         ChangeTips(scope) { point -> engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.changeAt", point) }.getOrNull() } } }
     }
     // Any change to the document or the view (an edit, an accept, undo, zoom) takes a shown tip away: what it named may be
     // gone. A tip still waiting is left to come: it asks the engine after the change, so it reads what is there then.
     LaunchedEffect(revision) { changeTips.clearShown() }
+    // What the pages (PageView.kt) ask of the app.
+    val pageHost = object : PageHost {
+        override val appScope = scope
+        override val pointer = pagePointer
+        override val mouse = mouseHost
+        override val tips = changeTips
+        override val tapSlop = tapSlopPx
+        override val shownSelection get() = selection
+        override val commands get() = commandState
+        override val section get() = sectionInfo
+        override val cropping get() = cropMode
+        override val tool get() = tableTool
+        override fun say(text: String) { status = text }
+        override fun hintAfterStroke(tool: String) { if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool) }
+        override suspend fun command(command: String, params: JsonObject) = runCommand(command, params)
+        override suspend fun edit(block: Engine.() -> Unit) = perform(block = block)
+        override suspend fun awaitEngine() = engineLock.withLock { }
+        // Picks the picture, shape or text box under a press, if any (a press elsewhere is a caret placement).
+        override suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+            val picked = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val r = engine.execute("select.objectAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
+                        r?.get("selected")?.jsonPrimitive?.booleanOrNull == true
+                    }.getOrDefault(false)
+                }
+            }
+            if (picked) revision++
+            return picked
+        }
+        // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
+        override suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+            val entered = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val r = engine.execute("hf.enterAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
+                        r?.get("entered")?.jsonPrimitive?.contentOrNull != null
+                    }.getOrDefault(false)
+                }
+            }
+            if (entered) revision++
+            return entered
+        }
+        // What the engine says about the word at the caret, for the context menu.
+        override suspend fun hasIssueAtCaret(): Boolean =
+            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
+        override suspend fun openContextMenu(page: Int, at: Offset) {
+            val (issue, synonyms) = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()) to parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull())
+                }
+            }
+            pagePointer.ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
+        }
+    }
     // With a voice of its own the app reads the sentences, and the engine's player only keeps the place.
     LaunchedEffect(Unit) {
         if (speech != null) engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.speechVoice", buildJsonObject { put("own", true) }) } } }
@@ -1547,7 +1462,7 @@ private fun AppContent(
             id == "tools.customizeRibbon" -> openRibbonDialog()
             id == "file.info" || id == "file.properties" -> infoDialog = true
             id == "file.options" -> optionsPane = OptionsPane.General
-            id == "shape.link" -> { linkMode = true; status = tr("Tap the empty text box the text should continue in") }
+            id == "shape.link" -> { pagePointer.linkMode = true; status = tr("Tap the empty text box the text should continue in") }
             c == null || id in APP_DIALOGS || id in LOCAL_PANES || id in CLIPBOARD_COMMANDS || id == "tools.search" -> runCommand(id)
             c.needsInput || (FORM_DEFAULTS[id]?.opensForm == true && c.hasParams) -> commandForm = c
             !c.mutates -> executeFromUi(c, JsonObject(emptyMap()))?.let { status = it }
@@ -2002,7 +1917,6 @@ private fun AppContent(
         // before the first click. On a touch screen that would pop up the on-screen keyboard.
         val inputMode = LocalInputModeManager.current
         LaunchedEffect(pageFocus) { if (inputMode.inputMode == InputMode.Keyboard) runCatching { pageFocus.requestFocus() } }
-        val keyboard = LocalSoftwareKeyboardController.current
         // The Navigation pane follows the engine's View › Navigation Pane toggle: beside the page, or above it in a narrow window.
         val navOpen = "view.navigationPane" in commandState.on
         val navRun: suspend (String, JsonObject) -> Result<kotlinx.serialization.json.JsonElement?> = { cmd, p ->
@@ -2175,7 +2089,6 @@ private fun AppContent(
         ) {
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
             ImeInput(Modifier.focusRequester(areaFocus)) { k -> scope.launch { runCommand(k.command, k.params) } }
-            val penInk = MaterialTheme.colorScheme.primary
             // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
             val tint = pageTint(pages.firstPt, paperColor)
             val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
@@ -2184,10 +2097,13 @@ private fun AppContent(
             val caretColor = if (darkPaper) Color.White else Color.Black
             val gridInk = if (darkPaper) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
             val stripsByPage = pages.strips.entries.groupBy { it.key.page }
+            val area = PageArea(
+                scale, flat, viewState.gridlines, paper, pageFilter, caretColor, gridInk, inkTool, primary, areaFocus, pageGeo, pageOrigin,
+            )
             // Pages kept whole wherever they are: the first (the ruler lines up with it), and those something is going on in.
             val keptPages = setOfNotNull(
-                0, pressedPage, selection.rects.firstOrNull()?.page, selection.rects.lastOrNull()?.page, selection.obj?.page,
-                ctxMenu?.page, penStroke?.page, inkPage,
+                0, pagePointer.pressedPage, selection.rects.firstOrNull()?.page, selection.rects.lastOrNull()?.page, selection.obj?.page,
+                pagePointer.ctxMenu?.page, pagePointer.penStroke?.page, pagePointer.inkPage,
             )
             pages.sizes.forEachIndexed { i, size ->
                 key(i) {
@@ -2197,193 +2113,7 @@ private fun AppContent(
                             PagePlace(size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter, Modifier.pageImage(i).background(paper))
                         }
                     } else {
-                        // Where it was on screen is not where it is once it is a place again.
-                        if (primary) DisposableEffect(Unit) { onDispose { pageOrigin.remove(i) } }
-                        // The points-to-pixels factor is measured from the displayed size rather than assumed.
-                        // Kept per page index, so a new layout doesn't reset it for a frame.
-                        var shown by remember(i) { mutableStateOf(IntSize.Zero) }
-                        val pxPerPt = if (shown.width > 0 && size.w > 0) shown.width * scale / size.w else scale
-                        Box(Modifier.padding(bottom = PAGE_GAP).onGloballyPositioned { pageGeo[i] = it.positionInParent().y to pxPerPt; if (primary) pageOrigin[i] = it.positionInRoot() }) {
-                        // The page's whole place, drawn or not; its strips lie in it, and everything else is drawn over them.
-                        PagePlace(
-                            size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter,
-                            // Full size: a window narrower than the page scrolls sideways instead of shrinking it.
-                            modifier = Modifier
-                                .pageImage(i)
-                                .then(if (flat) Modifier else Modifier.shadow(4.dp, RectangleShape, clip = false))
-                                .background(paper)
-                                .onSizeChanged { shown = it }
-                                .drawWithContent {
-                                    drawContent()
-                                    if (viewState.gridlines && !flat) drawGridlines(pxPerPt, gridInk)
-                                    drawSelection(selection, i, pxPerPt, caretColor)
-                                    mouseGuide?.takeIf { it.page == i }?.let { drawMouseGuide(it, caretColor) }
-                                    penStroke?.takeIf { it.page == i }?.let { drawPenStroke(it, pxPerPt, penInk) }
-                                    if (inkTool != null && inkPage == i) drawInkPreview(inkTool, inkPoints, pxPerPt, penInk)
-                                }
-                                .then(if (inkTool == null || tableTool != null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
-                                    // A Draw tab tool: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put.
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        down.consume()
-                                        inkPage = i
-                                        inkPoints.clear()
-                                        inkPoints.add(down.position)
-                                        drag(down.id) { change ->
-                                            change.consume()
-                                            if (inkPoints.size < MAX_INK_POINTS) inkPoints.add(change.position)
-                                        }
-                                        val cmd = inkCommand(inkTool, i, inkPoints.map { it.x / pxPerPt to it.y / pxPerPt })
-                                        scope.launch {
-                                            if (cmd != null) runCommand(cmd.first, cmd.second)
-                                            // The preview stays until the page with the ink on it is back.
-                                            inkPoints.clear()
-                                            inkPage = -1
-                                        }
-                                    }
-                                })
-                                .then(if (tableTool == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, tableTool) {
-                                    // A page tool: every press is a stroke (a finger's too), and the caret stays put.
-                                    val tool = tableTool ?: return@pointerInput
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        down.consume()
-                                        val x0 = down.position.x / pxPerPt
-                                        val y0 = down.position.y / pxPerPt
-                                        penStroke = PenStroke(i, x0, y0, x0, y0)
-                                        drag(down.id) { change ->
-                                            change.consume()
-                                            penStroke = PenStroke(i, x0, y0, change.position.x / pxPerPt, change.position.y / pxPerPt)
-                                        }
-                                        val done = penStroke
-                                        penStroke = null
-                                        val cmd = done?.let { penCommand(tool, it) } ?: return@awaitEachGesture
-                                        scope.launch {
-                                            runCommand(cmd.first, cmd.second)
-                                            // The hint stays while the tool does; a failed stroke's reason shows instead.
-                                            if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool)
-                                        }
-                                    }
-                                })
-                                .then(if (tableTool != null || inkTool != null) Modifier else Modifier.pointerInput(i, pxPerPt) {
-                                    // Right-click: seen before the tap and drag handlers (Initial pass) and taken, so the
-                                    // selection a click inside it would collapse is still there to be copied.
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                        if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
-                                            down.consume()
-                                            areaFocus.requestFocus()
-                                            scope.launch {
-                                                if (!pointInSelection(selection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) perform { setCaret(i, down.position, pxPerPt, false) }
-                                                openContextMenu(i, down.position)
-                                            }
-                                        }
-                                    }
-                                }.pointerInput(i, pxPerPt) {
-                                    detectTapGestures(
-                                        // Long press selects the word under the finger; the handles then adjust it.
-                                        onLongPress = { o ->
-                                            areaFocus.requestFocus()
-                                            scope.launch {
-                                                // On the selection already: its menu. Elsewhere: select the word, and if it is a
-                                                // misspelling offer its fixes at once (the handles and toolbar cover the rest).
-                                                if (selectObjectAt(i, o, pxPerPt)) {
-                                                    // An object is picked: its frame has the handles.
-                                                } else if (pointInSelection(selection.rects, i, o.x / pxPerPt, o.y / pxPerPt)) {
-                                                    openContextMenu(i, o)
-                                                } else {
-                                                    perform { setCaret(i, o, pxPerPt, false); execute("select.word") }
-                                                    if (hasIssueAtCaret()) openContextMenu(i, o)
-                                                }
-                                            }
-                                        },
-                                    ) { o ->
-                                        areaFocus.requestFocus()
-                                        // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
-                                        val taps = tapCounter.press(o, tapSlopPx)
-                                        val twice = taps == 2
-                                        scope.launch {
-                                            // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
-                                            // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
-                                            engineLock.withLock { }
-                                            if (mousePressOwned[0]) return@launch
-                                            if (linkMode) {
-                                                linkMode = false
-                                                val box = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox }.getOrNull() } }
-                                                if (box == null) status = tr("Not linked: tap a text box")
-                                                else perform { execute("shape.link", buildJsonObject { put("target", box) }) }
-                                                return@launch
-                                            }
-                                            if (twice && enterHeaderFooterAt(i, o, pxPerPt)) return@launch
-                                            if (twice && selection.hf != null) { perform { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }; return@launch }
-                                            // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
-                                            if (taps == 1 && selectObjectAt(i, o, pxPerPt)) keyboard?.hide()
-                                            else {
-                                                keyboard?.show()
-                                                perform { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
-                                            }
-                                        }
-                                    }
-                                }
-                                .pointerInput(i, pxPerPt) {
-                                    // A mouse or pen press: on a table's border, handle or selection area, in the selection bar, a double or
-                                    // triple click, Alt held. The gesture runs in PageMouse.kt, fed the pointer's place as it moves. A finger's
-                                    // drag is left alone so it scrolls, and a move inside the touch slop is still a click.
-                                    val reachPt = 5f * density.density / pxPerPt
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        mousePressOwned[0] = false
-                                        if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
-                                        val mods = currentEvent.keyboardModifiers
-                                        val press = MousePress(i, pxPerPt, down.position, mouseCounter.press(down.position, tapSlopPx), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
-                                        val moves = Channel<Offset>(Channel.CONFLATED)
-                                        scope.launch { with(mouseHost) { mouseGesture(press, moves) } }
-                                        var dragging = false
-                                        pressedPage = i
-                                        while (true) {
-                                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
-                                            if (dragging) { change.consume(); moves.trySend(change.position) }
-                                            if (!change.pressed) break
-                                        }
-                                        moves.close()
-                                        pressedPage = -1
-                                    }
-                                }
-                                .changeTipsOnHover(changeTips, i, pxPerPt)),
-                        )
-                        changeTips.shown?.takeIf { it.page == i }?.let { ChangeTipPopup(it) }
-                        // Selection handles hang below the first and last line; dragging one moves that end.
-                        selectionHandles(if (selection.obj == null) selection.rects else emptyList())?.let { (startPt, endPt) ->
-                            for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {
-                                SelectionHandle(
-                                    end, pt, pxPerPt,
-                                    // The far end stays put; this end follows the finger.
-                                    onEnd = { handleDragging = false },
-                                    onStart = { e -> handleDragging = true; scope.launch { perform { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
-                                    onDrag = { _, pos -> scope.launch { perform { setCaret(i, pos, pxPerPt, true) } } },
-                                )
-                            }
-                        }
-                        // The selected object's frame: move, resize and rotate it.
-                        selection.obj?.takeIf { it.page == i }?.let { o ->
-                            ObjectFrameOverlay(
-                                o, pxPerPt,
-                                crop = if (cropMode && o.kind == "image") commandState.picture?.crop else null,
-                                guides = sectionInfo?.let(::pageGuides),
-                                onDropAt = { x, y, copy -> scope.launch {
-                                    // An object in the text moves (or is copied) to the text position under the drop.
-                                    val to = mouseHost.hit(o.page, x, y).pos
-                                    if (to != null) mouseHost.exec(if (copy) "arrange.copyTo" else "arrange.bounds", buildJsonObject { put("to", to) })
-                                } },
-                            ) { id, p -> scope.launch { runCommand(id, p) } }
-                        }
-                        ctxMenu?.takeIf { it.page == i }?.let { m ->
-                            Box(Modifier.offset { IntOffset(m.x.roundToInt(), m.y.roundToInt()) }) {
-                                ContextMenu(m, commandState, { id, p -> scope.launch { runCommand(id, p) } }, { ctxMenu = null })
-                            }
-                        }
-                        }
+                        PageView(i, size, stripsByPage[i].orEmpty().map { it.key to it.value }, area, pageHost)
                     }
                 }
             }
@@ -2397,7 +2127,7 @@ private fun AppContent(
         }
         // The floating toolbar over a selection: above its first visible line, flipping below when
         // there is no room. Hidden while something else is moving the selection or has the screen.
-        val miniShown = primary && readAloud?.playing != true && selection.rects.isNotEmpty() && selection.obj == null && ctxMenu == null && pinch == 1f && !handleDragging && !mouseSelecting &&
+        val miniShown = primary && readAloud?.playing != true && selection.rects.isNotEmpty() && selection.obj == null && pagePointer.ctxMenu == null && pinch == 1f && !pagePointer.handleDragging && !mouseSelecting &&
             commandState.disabled["format.bold"] == null && fontDialog == null && paraDialog == null &&
             pageDialog == null && !symbolDialog && !dateDialog && columnsDialog == null && dropCapDialog == null && tabsDialog == null && bordersDialog == null && zoomDialog == null && !manageStyles && listLevels == null && listDialog == null && commandForm == null && commandResult == null && showCommands == null && inkTool == null
         if (miniShown) {
