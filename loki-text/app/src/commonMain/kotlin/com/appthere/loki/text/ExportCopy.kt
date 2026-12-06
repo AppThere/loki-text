@@ -18,6 +18,16 @@ internal val COPY_FORMATS = listOf(
     CopyFormat("Rich Text Format", ".rtf"),
 )
 
+/**
+ * The name to suggest for a copy of the document at [docPath] in the format with [extension]: the document's name in
+ * that format, with "(copy)" when that would be the document's own file name, which the save flow refuses for a copy.
+ */
+internal fun copyName(docPath: String?, extension: String): String {
+    val own = docPath?.substringAfterLast('/')?.substringAfterLast('\\')
+    val stem = own?.substringBeforeLast('.') ?: tr("Document")
+    return if (own.equals(stem + extension, ignoreCase = true)) trf("{name} (copy)", "name" to stem) + extension else stem + extension
+}
+
 /** Export a Copy's first question: which format. The place is asked next, with the platform's own picker. */
 @Composable
 internal fun ExportCopyDialog(onPick: (CopyFormat) -> Unit, onDismiss: () -> Unit) {
@@ -30,6 +40,8 @@ internal fun ExportCopyDialog(onPick: (CopyFormat) -> Unit, onDismiss: () -> Uni
                 for (f in COPY_FORMATS) TextButton(onClick = { onPick(f) }) { Text(tr(f.label) + " (" + f.extension + ")") }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
+        // The formats are the choices; the one button only closes.
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

@@ -70,8 +70,8 @@ Text now does the same from `view.state` (`ViewState.kt`):
 * **Draw tab**: with a pen, pencil or highlighter in hand a drag on the page is ink (`draw.stroke`);
   the eraser removes the stroke under a press; the lasso selects the ink inside a loop. Esc puts the
   tool down.
-* **File menu**: Save as Template, Export PDF, Export Page as PNG (each asks where to write, with
-  the right name and type on Android), Info, Properties, Options, the theme, All Commands.
+* **File menu**: Save as Template, Export PDF, Export Page as PNG, Export a Copy (Word, OpenDocument or RTF; the
+  document keeps its own file and unsaved changes) (each asks where to write, with the right name and type on Android), Info, Properties, Options, the theme, All Commands.
 
 ## Pointer gestures
 

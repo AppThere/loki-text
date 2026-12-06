@@ -62,8 +62,14 @@ internal fun savesDocument(command: String, params: JsonObject): Boolean =
 /** Do [params] ask for a copy (`copy: true`), which leaves the document its own file? */
 internal fun isCopy(params: JsonObject): Boolean = (params["copy"] as? JsonPrimitive)?.booleanOrNull == true
 
+/** Whether [a] and [b] are, or may be, one file: the same [destination], or the same file name. */
+internal fun sameFile(a: String, b: String, destination: (String) -> String): Boolean =
+    destination(a) == destination(b) || fileName(a).equals(fileName(b), ignoreCase = true)
+
+private fun fileName(path: String) = path.substringAfterLast('/').substringAfterLast('\\')
+
 /** Why a copy can't go where the document's own file is. */
-internal fun copyOverOwnFile(): String = tr("A copy can't replace this document's own file. Choose another name or place, or use Save.")
+internal fun copyOverOwnFile(): String = tr("A copy can't have the same name as this document's file. Choose another name, or use Save.")
 
 /** What to tell the person when a platform's copy to their file fails. */
 internal fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
@@ -188,13 +194,16 @@ internal suspend fun saveToUsersFile(
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     // Where the command will write, as far as can be told beforehand. A plain Save names no path: it writes the
     // document's own, if it has one. Asked with the engine held.
-    fun aim(): String? = path(params) ?: if (savesDocument(command, params)) path(engine.execute("file.info") as? JsonObject) else null
+    // The document's own file, if it has one. Asked with the engine held.
+    fun ownPath(): String? = path(engine.execute("file.info") as? JsonObject)
+    fun aim(): String? = path(params) ?: if (savesDocument(command, params)) ownPath() else null
     // A copy (Export a Copy) never goes over the document's own file: that would put the unsaved text there while the
-    // document still counts as unsaved. Compared where the files really go, so a staged copy is caught too.
-    if (isCopy(params)) {
-        val own = engineLock.withLock { withContext(Dispatchers.Default) { path(engine.execute("file.info") as? JsonObject) } }
-        val to = path(params)
-        if (own != null && to != null && withContext(Dispatchers.Default) { destination(own) == destination(to) }) return SaveOutcome.Refused(copyOverOwnFile())
+    // document still counts as unsaved. Refused where the files really go (a staged copy is caught too) and, as
+    // upstream does, by name alone, which a path that differs only in case, a link or a relative part can't get past.
+    val copyTo = path(params)
+    if (isCopy(params) && copyTo != null) {
+        val own = engineLock.withLock { withContext(Dispatchers.Default) { ownPath() } }
+        if (own != null && withContext(Dispatchers.Default) { sameFile(own, copyTo, destination) }) return SaveOutcome.Refused(copyOverOwnFile())
     }
     while (true) {
         val target = engineLock.withLock { withContext(Dispatchers.Default) { aim() } }

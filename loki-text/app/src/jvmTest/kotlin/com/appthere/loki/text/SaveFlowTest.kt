@@ -230,15 +230,26 @@ class SaveFlowTest {
             val info = engine.execute("file.info").jsonObject
             assertEquals(own.path, info.getValue("path").jsonPrimitive.content, "the document keeps its own file")
             assertEquals(true, engine.unsaved(), "and its unsaved changes")
+        }
+    }
 
-            // A copy over the document's own file is refused, with the reason, before anything is written or sent: it
-            // would put the unsaved text into the document's file while the document still counts as unsaved.
+    /** A copy over the document's own file is refused, with the reason, before anything is written or sent: it would put
+     *  the unsaved text into the document's file while the document still counts as unsaved. So is a copy with the
+     *  same file name, as upstream refuses it, which a path that differs only in case or by a link can't get past. */
+    @Test fun aCopyOverTheDocumentsOwnFileIsRefused() = runBlocking {
+        Engine().use { engine ->
+            engine.insertText("Words worth keeping.")
+            val own = File.createTempFile("loki-own-", ".docx").apply { delete(); deleteOnExit() }
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(own), prepare = { {} }) { _, _ -> null }
+            engine.insertText(" More, not saved yet.")
             val before = own.readBytes()
-            var sent = false
-            val over = buildJsonObject { put("path", own.path); put("copy", true) }
-            val refused = saveToUsersFile(engine, Mutex(), "file.saveAs", over, prepare = { {} }) { _, _ -> sent = true; null }
-            assertTrue(assertIs<SaveOutcome.Refused>(refused).why.isNotBlank(), "the refusal says why")
-            assertFalse(sent)
+            for (over in listOf(own.path, own.parentFile.resolve(".").resolve(own.name.uppercase()).path)) {
+                var sent = false
+                val params = buildJsonObject { put("path", over); put("copy", true) }
+                val refused = saveToUsersFile(engine, Mutex(), "file.saveAs", params, prepare = { {} }) { _, _ -> sent = true; null }
+                assertTrue(assertIs<SaveOutcome.Refused>(refused).why.isNotBlank(), "the refusal says why: $over")
+                assertFalse(sent, over)
+            }
             assertTrue(before.contentEquals(own.readBytes()), "the document's file is untouched")
         }
     }

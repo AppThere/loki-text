@@ -934,16 +934,17 @@ private fun AppContent(
             savesUnderWay--
         }
         status = ""
-        val keptLess = savesDocument(command, params) && outcome is SaveOutcome.Saved && !outcome.keepsAll
-        savedBehind = savesDocument(command, params) && outcome is SaveOutcome.Saved && !outcome.upToDate && !keptLess
+        val savesIt = savesDocument(command, params)
+        val keptLess = savesIt && outcome is SaveOutcome.Saved && !outcome.keepsAll
+        savedBehind = savesIt && outcome is SaveOutcome.Saved && !outcome.upToDate && !keptLess
         // Known now; the next picture of the engine is a moment off, and a close in that moment shouldn't ask.
-        if (savesDocument(command, params) && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
+        if (savesIt && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
         if (savedBehind) status = tr("Saved, but the document has changes that are not in the file yet.")
         if (keptLess) status = keptLessThanAll()
         if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
         if (outcome is SaveOutcome.Refused) status = outcome.why
         if (outcome is SaveOutcome.CopyFailed) {
-            saveFailure = if (savesDocument(command, params)) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
+            saveFailure = if (savesIt) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
         }
         revision++
         return outcome
@@ -1535,11 +1536,14 @@ private fun AppContent(
         }
     }
 
-    // Asks where to write, then has the engine write there with [params] (Export PDF, Export PNG, Save as Template, and
-    // Export a Copy, which is Save As with `copy`). The suggested name is the document's with [extension].
-    suspend fun exportTo(id: String, extension: String = EXPORT_EXTENSIONS[id].orEmpty(), params: JsonObject = JsonObject(emptyMap())) {
+    // Asks where to write, suggesting [name], then has the engine write there with [params] (Export PDF, Export PNG,
+    // Save as Template, and Export a Copy, which is Save As with `copy`).
+    suspend fun exportTo(
+        id: String,
+        name: String = (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: "Document") + EXPORT_EXTENSIONS[id].orEmpty(),
+        params: JsonObject = JsonObject(emptyMap()),
+    ) {
         val c = catalogById[id] ?: return
-        val name = (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: "Document") + extension
         val path = withContext(Dispatchers.IO) { pickFile(save = true, suggestedName = name, failed = pickFailed) } ?: return
         executeFromUi(c, JsonObject(params + ("path" to JsonPrimitive(path))), showResult = false)?.let { status = it }
     }
@@ -1671,7 +1675,7 @@ private fun AppContent(
     }
     if (exportCopyDialog) ExportCopyDialog(onPick = { format ->
         exportCopyDialog = false
-        scope.launch { exportTo("file.saveAs", format.extension, buildJsonObject { put("copy", true) }) }
+        scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
     }, onDismiss = { exportCopyDialog = false })
     if (languageDialog) LanguageDialog(onPick = { code ->
         languageDialog = false
