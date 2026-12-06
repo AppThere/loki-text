@@ -44,4 +44,17 @@ class PageSetupDialogTest {
         assertTrue(c["landscape"]!!.jsonPrimitive.boolean)
         assertEquals("center", c["valign"]!!.jsonPrimitive.content)
     }
+
+    /** Turning the page turns the margins with it, as Word's dialog and the engine do (#99): an exact (negative) top
+     *  or bottom becomes a plain margin of its size on the side it goes to. */
+    @Test
+    fun turningThePageTurnsTheMargins() {
+        val start = letter.copy(top = -60f, bottom = 72f, left = 54f, right = 90f)
+        val land = start.turned(true)
+        assertEquals(Triple(true, 792f, 612f), Triple(land.landscape, land.width, land.height))
+        assertEquals(listOf(54f, 90f, 72f, 60f), listOf(land.top, land.bottom, land.left, land.right))
+        // Turned back, every margin is where it started; the exact top is now a plain one.
+        assertEquals(start.copy(top = 60f), land.turned(false))
+        assertEquals(start, start.turned(false), "the orientation it already has changes nothing")
+    }
 }

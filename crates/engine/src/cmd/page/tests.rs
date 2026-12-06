@@ -485,3 +485,41 @@ fn exact_margins_survive_margins_and_orientation() {
     sides.sort_by(f32::total_cmp);
     assert_eq!(sides, [40.0, 60.0], "the exact margins' sizes go to the sides");
 }
+
+/// Page Setup's OK keeps an exact (negative) top or bottom margin it was not given (#99).
+#[test]
+fn page_setup_keeps_an_exact_margin_it_was_not_given() {
+    let mut s = doc();
+    s.doc.last_section.margin_top = -60.0;
+    s.doc.last_section.margin_bottom = -40.0;
+    s.run("layout.pageLayout", &json!({"valign": "center"})).unwrap();
+    let x = &s.doc.last_section;
+    assert_eq!((x.margin_top, x.margin_bottom), (-60.0, -40.0));
+}
+
+/// Page Setup measures an exact margin by its size when checking that text has room.
+#[test]
+fn page_setup_measures_an_exact_margin_by_its_size() {
+    let mut s = doc();
+    s.doc.last_section.margin_top = -60.0;
+    s.doc.last_section.margin_bottom = -40.0;
+    let short = json!({"width": 130.0, "height": 130.0, "left": 10.0, "right": 10.0});
+    assert!(s.run("layout.pageLayout", &short).is_err(), "100 pt of exact margins leave no room on a 130 pt page");
+    assert_eq!(s.doc.last_section.page_h, 792.0, "a refused call changes nothing");
+}
+
+/// Turning the page in Page Setup turns the margins it was not given with it, as Word does: each
+/// moves to the side it goes to, an exact one as a plain margin of its size. A margin given is
+/// the finished page's.
+#[test]
+fn page_setup_turns_the_margins_it_was_not_given() {
+    let mut s = doc();
+    let x = &mut s.doc.last_section;
+    (x.margin_top, x.margin_bottom, x.margin_left, x.margin_right) = (-60.0, 72.0, 54.0, 90.0);
+    s.run("layout.pageLayout", &json!({"landscape": true, "top": 20.0})).unwrap();
+    let x = &s.doc.last_section;
+    assert!(x.landscape && x.page_w > x.page_h);
+    // Turned a quarter: the old left becomes the top, the old right the bottom, the old bottom the
+    // left and the old top (60 pt exact) the right.
+    assert_eq!((x.margin_top, x.margin_bottom, x.margin_left, x.margin_right), (20.0, 90.0, 72.0, 60.0));
+}

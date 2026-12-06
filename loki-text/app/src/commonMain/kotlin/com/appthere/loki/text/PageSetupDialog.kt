@@ -84,6 +84,17 @@ internal fun lengthText(pt: Float, unit: LengthUnit): String {
     return if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
 }
 
+/** The form with the page turned to [landscape], margins and all, as Word's dialog and the engine's
+ *  `layout.orientation` turn them: a quarter turn, with an exact (negative) top or bottom becoming a plain margin of
+ *  its size on the side it goes to. */
+internal fun PageForm.turned(landscape: Boolean): PageForm {
+    if (landscape == this.landscape) return this
+    val (t, b) = abs(top) to abs(bottom)
+    val (w, h) = if (landscape) maxOf(width, height) to minOf(width, height) else minOf(width, height) to maxOf(width, height)
+    return if (landscape) copy(landscape = true, width = w, height = h, top = left, bottom = right, left = b, right = t)
+    else copy(landscape = false, width = w, height = h, left = t, right = b, bottom = left, top = right)
+}
+
 /** Points from text typed in [unit]; null when it isn't a finite, non-negative number. */
 internal fun parseLength(text: String, unit: LengthUnit): Float? =
     text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f && it <= 100_000f }?.times(unit.pt)
@@ -117,7 +128,8 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
     // The page's wide side is its width in landscape.
     fun turn(landscape: Boolean, w: Float, h: Float) = if (landscape) maxOf(w, h) to minOf(w, h) else minOf(w, h) to maxOf(w, h)
     val name = paperName(form.width, form.height)
-    val room = form.left + form.right + form.gutter <= form.width - 36f && form.top + form.bottom <= form.height - 36f
+    // An exact (negative) top or bottom takes its size.
+    val room = form.left + form.right + form.gutter <= form.width - 36f && abs(form.top) + abs(form.bottom) <= form.height - 36f
     val invalid = listOf("w", "h", "t", "b", "l", "r", "g").any { bad(it) } || !room
 
     AlertDialog(
@@ -145,10 +157,7 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
                 Text(tr("Orientation"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((land, label) in listOf(false to "Portrait", true to "Landscape")) FilterChip(form.landscape == land, {
-                        if (form.landscape != land) {
-                            val (pw, ph) = turn(land, form.width, form.height)
-                            form = form.copy(landscape = land, width = pw, height = ph); texts = emptyMap()
-                        }
+                        if (form.landscape != land) { form = form.turned(land); texts = emptyMap() }
                     }, label = { Text(tr(label)) })
                 }
                 Text(trf("Margins ({unit})", "unit" to tr(unit.label)), style = MaterialTheme.typography.labelLarge)

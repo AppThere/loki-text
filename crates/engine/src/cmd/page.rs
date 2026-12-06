@@ -602,18 +602,21 @@ fn size(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 /// Page Setup's OK as one command (so one undo step): paper, orientation, margins, gutter,
-/// mirroring and vertical alignment together. Unlike `layout.orientation`, the margins given are
-/// the finished page's, not rotated with the paper; omitted values stay as they are.
+/// mirroring and vertical alignment together. The margins given are the finished page's. One not
+/// given keeps its value, an exact (negative) top or bottom included, except that turning the page
+/// turns it with the paper as `layout.orientation` does (an exact one becomes a plain margin of
+/// its size on the side it goes to); a negative margin given counts as zero.
 fn page_layout(s: &mut Session, v: &Value) -> CmdResult {
-    let c = sect(s);
+    let mut c = sect(s);
     let landscape = p::bool(v, "landscape").unwrap_or(c.landscape);
+    c.set_landscape(landscape);
     let side = |x: f32| x.clamp(MIN_PAGE_SIDE, MAX_PAGE_SIDE);
     let (w, h) = (side(p::f32(v, "width").unwrap_or(c.page_w)), side(p::f32(v, "height").unwrap_or(c.page_h)));
     let page = if landscape { (w.max(h), w.min(h)) } else { (w.min(h), w.max(h)) };
-    let margin = |key: &str, cur: f32| p::f32(v, key).unwrap_or(cur).clamp(0.0, MAX_PAGE_SIDE);
+    let margin = |key: &str, cur: f32| p::f32(v, key).map_or(cur, |m| m.clamp(0.0, MAX_PAGE_SIDE));
     let m = (margin("top", c.margin_top), margin("bottom", c.margin_bottom), margin("left", c.margin_left), margin("right", c.margin_right));
     let gutter = p::f32(v, "gutter").map_or(c.gutter, |g| g.clamp(0.0, MAX_PAGE_SIDE));
-    if !margins_fit(page, m, gutter) {
+    if !margins_fit(page, (m.0.abs(), m.1.abs(), m.2, m.3), gutter) {
         return Err(CmdError::Params(MARGINS_DONT_FIT.into()));
     }
     let valign = p::str(v, "valign").map(wordcraft_doc::section::PageVAlign::parse);
