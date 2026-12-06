@@ -33,13 +33,13 @@ class ChangeTipAppTest {
 
     private fun ComposeUiTest.tipShown() = onAllNodes(hasText("Inserted")).fetchSemanticsNodes().isNotEmpty()
 
-    // A mouse resting on the changed text shows what the change is; moving off the page takes it away.
+    // A mouse resting on the changed text shows what the change is; leaving the page takes it away.
     @Test fun aRestingMouseShowsTheChange() = runComposeUiTest {
         openTracked()
         val page = onAllNodes(hasContentDescription("Page 1")).onFirst()
         page.performMouseInput { moveTo(center) }
         waitUntil("the tip", 10_000) { tipShown() }
-        page.performMouseInput { moveTo(center + androidx.compose.ui.geometry.Offset(3f, 0f)) }
-        waitUntil("the tip to go while the mouse moves", 5_000) { !tipShown() }
+        page.performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(-20f, -20f)) }
+        waitUntil("the tip to go when the mouse leaves the page", 5_000) { !tipShown() }
     }
 }

@@ -612,6 +612,9 @@ private fun AppContent(
     // The tip on a tracked change under a resting mouse or pen (#106), and the wait before it shows.
     var changeTip by remember { mutableStateOf<ChangeTip?>(null) }
     var changeTipWait by remember { mutableStateOf<Job?>(null) }
+    // Any change to the document or the view (an edit, an accept, undo, zoom) takes a shown tip away: what it named may
+    // be gone. A tip still waiting is left to come: it asks the engine after the change, so it reads what is there then.
+    LaunchedEffect(revision) { changeTip = null }
     // Create Link was asked for: the next tap on a text box is the one the selected box's text continues in.
     var linkMode by remember { mutableStateOf(false) }
     // The context menu (right-click, or long-press on a selection or a misspelled word), over a page.

@@ -30,8 +30,8 @@ pub fn change_at(sess: &mut Session, v: &Value) -> Value {
     if !sess.view.show_markup {
         return none;
     }
-    let story = sess.sel.focus.story;
     let l = sess.layout();
+    let story = pointer_story(sess, &l, page, x, y);
     let Some(pos) = l.hit(page, x, y, story) else { return none };
     let (doc, markup) = (&sess.doc, &sess.prefs.markup);
     let Some(para) = doc.para_at(&pos) else { return none };
@@ -57,6 +57,34 @@ pub fn change_at(sess: &mut Session, v: &Value) -> Value {
             hit.then(|| json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc}))
         });
     found.unwrap_or(none)
+}
+
+/// The story under a page point, as a click there takes it: a note or text box over the body, a text box in the header
+/// or footer being edited, else the caret's story. As upstream's `pointer_story` (`crates/ui-egui/src/canvas/input.rs`).
+fn pointer_story(sess: &Session, l: &wordcraft_layout::DocLayout, page: usize, x: f32, y: f32) -> StoryRef {
+    use wordcraft_doc::PartKind;
+    let story = sess.sel.focus.story;
+    let kind = |s: StoryRef| match s {
+        StoryRef::Part(id) => sess.doc.parts.get(&id).map(|p| p.kind),
+        StoryRef::Body => None,
+    };
+    let is_note = |s| matches!(kind(s), Some(PartKind::Footnote | PartKind::Endnote));
+    let is_box = |s| kind(s) == Some(PartKind::TextBox);
+    // With the caret in a text box, the story the box sits in.
+    let host = match story {
+        StoryRef::Part(id) if is_box(story) => l.text_box_story(id, sess.page_hint).unwrap_or(StoryRef::Body),
+        _ => story,
+    };
+    let in_hf = matches!(kind(host), Some(PartKind::Header | PartKind::Footer));
+    let hf_box = if in_hf { l.header_footer_text_box_at(page, x, y).map(StoryRef::Part) } else { None };
+    match (hf_box, l.story_at(page, x, y)) {
+        (Some(b), _) => b,
+        (None, Some(s)) if is_note(s) => s,
+        (None, Some(s)) if is_box(s) && !in_hf => s,
+        (None, Some(StoryRef::Body)) if is_note(story) => StoryRef::Body,
+        _ if is_box(story) => host,
+        _ => story,
+    }
 }
 
 /// `loki.hit`: `{page, x, y, story?}` → `{pos, line, bar, textBox}` (each a position or null):

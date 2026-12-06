@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -47,7 +48,9 @@ internal fun changeTipLines(answer: JsonElement?): List<String>? {
 /** The tip, just below and right of the pointer, in the theme's inverse colours, as a tooltip is drawn. */
 @Composable
 internal fun ChangeTipPopup(tip: ChangeTip) {
-    Popup(offset = IntOffset(tip.at.x.toInt() + 12, tip.at.y.toInt() + 20)) {
+    // Below and right of the pointer, clear of it, so the pointer never rests on the tip itself.
+    val (dx, dy) = with(LocalDensity.current) { 12.dp.roundToPx() to 20.dp.roundToPx() }
+    Popup(offset = IntOffset(tip.at.x.toInt() + dx, tip.at.y.toInt() + dy)) {
         Surface(color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface, shape = MaterialTheme.shapes.small) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 for (line in tip.lines) Text(line, style = MaterialTheme.typography.bodySmall)
