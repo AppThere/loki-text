@@ -79,6 +79,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawWithContent
@@ -142,6 +143,7 @@ import androidx.compose.material3.DropdownMenuItem
 import com.composables.icons.lucide.Search
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -607,6 +609,12 @@ private fun AppContent(
     // bar), and the tap that follows must leave the caret alone. Plain, not state: read once the engine has answered.
     val mousePressOwned = remember { booleanArrayOf(false) }
     var mouseGuide by remember { mutableStateOf<MouseGuide?>(null) }
+    // The tip on a tracked change under a resting mouse or pen (#106), and the wait before it shows.
+    var changeTip by remember { mutableStateOf<ChangeTip?>(null) }
+    var changeTipWait by remember { mutableStateOf<Job?>(null) }
+    // Any change to the document or the view (an edit, an accept, undo, zoom) takes a shown tip away: what it named may
+    // be gone. A tip still waiting is left to come: it asks the engine after the change, so it reads what is there then.
+    LaunchedEffect(revision) { changeTip = null }
     // Create Link was asked for: the next tap on a text box is the one the selected box's text continues in.
     var linkMode by remember { mutableStateOf(false) }
     // The context menu (right-click, or long-press on a selection or a misspelled word), over a page.
@@ -2339,8 +2347,29 @@ private fun AppContent(
                                         moves.close()
                                         pressedPage = -1
                                     }
+                                }
+                                .pointerInput(i, pxPerPt) {
+                                    // A mouse or pen resting on a tracked change shows who made it and when (#106). Only watched,
+                                    // never taken, so taps, drags and selection are untouched; touch has no hover and asks nothing.
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val e = awaitPointerEvent()
+                                            val c = e.changes.firstOrNull() ?: continue
+                                            changeTipWait?.cancel()
+                                            changeTip = null
+                                            if ((e.type != PointerEventType.Move && e.type != PointerEventType.Enter) || c.type == PointerType.Touch || c.pressed) continue
+                                            val at = c.position
+                                            val point = buildJsonObject { put("page", i); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }
+                                            changeTipWait = scope.launch {
+                                                delay(CHANGE_TIP_DELAY_MS)
+                                                val answer = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.changeAt", point) }.getOrNull() } }
+                                                changeTip = changeTipLines(answer)?.let { ChangeTip(i, at, it) }
+                                            }
+                                        }
+                                    }
                                 }),
                         )
+                        changeTip?.takeIf { it.page == i }?.let { ChangeTipPopup(it) }
                         // Selection handles hang below the first and last line; dragging one moves that end.
                         selectionHandles(if (selection.obj == null) selection.rects else emptyList())?.let { (startPt, endPt) ->
                             for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {

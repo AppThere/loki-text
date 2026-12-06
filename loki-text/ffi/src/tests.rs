@@ -1269,3 +1269,55 @@ fn pages_never_get_subpixel_edges_whatever_is_stored() {
         assert_eq!(render_options(&sess).lcd, None, "{choice:?}");
     }
 }
+
+/// `loki.changeAt` (#106): the tracked change under a page point, with its author and date, for the hover tip; nothing
+/// on text that has no change.
+#[test]
+fn change_at_names_the_tracked_change_under_a_point() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+    run("review.trackChanges", r#"{"value":true}"#);
+    run("text.insert", r#"{"text":"alpha"}"#);
+    run("review.trackChanges", r#"{"value":false}"#);
+    run("text.insert", r#"{"text":" plain"}"#);
+    // The point a little right of the caret at [off], halfway down its line: on the character after it.
+    let point_after = |off: u32| {
+        run("caret.set", &format!(r#"{{"pos":{{"story":"body","path":[0],"off":{off}}}}}"#));
+        let c = call(s, "loki.selection", None)["result"]["caret"].clone();
+        let (x, y) = (c["x"].as_f64().unwrap() + 1.5, c["top"].as_f64().unwrap() + c["height"].as_f64().unwrap() / 2.0);
+        call(s, "loki.changeAt", Some(&format!(r#"{{"page":{},"x":{x},"y":{y}}}"#, c["page"])))["result"].clone()
+    };
+    let inserted = point_after(2);
+    assert_eq!(inserted["kind"], "inserted", "{inserted}");
+    assert!(inserted["author"].is_string() && inserted["date"].is_string(), "{inserted}");
+    assert_eq!(point_after(8)["kind"], Value::Null, "plain text has no change");
+    // With markup hidden the page marks nothing, so nothing is named.
+    run("review.showMarkup", "{}");
+    assert_eq!(point_after(2)["kind"], Value::Null, "markup hidden");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// `loki.changeAt` looks in the story under the pointer, as a click there would, not only the caret's: a tracked
+/// insertion in a footnote is named while the caret is in the body.
+#[test]
+fn change_at_looks_in_the_story_under_the_pointer() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)))["result"].clone();
+    run("text.insert", r#"{"text":"Body text"}"#);
+    let id = run("references.footnote", "{}")["id"].as_u64().unwrap();
+    let in_note = |off: u32| format!(r#"{{"pos":{{"story":{{"part":{id}}},"path":[0],"off":{off}}}}}"#);
+    run("caret.set", &in_note(0));
+    run("review.trackChanges", r#"{"value":true}"#);
+    run("text.insert", r#"{"text":"noted"}"#);
+    run("review.trackChanges", r#"{"value":false}"#);
+    // A point on the footnote's second character, found while the caret is there.
+    run("caret.set", &in_note(1));
+    let c = call(s, "loki.selection", None)["result"]["caret"].clone();
+    let (x, y) = (c["x"].as_f64().unwrap() + 1.5, c["top"].as_f64().unwrap() + c["height"].as_f64().unwrap() / 2.0);
+    run("caret.set", r#"{"pos":{"story":"body","path":[0],"off":1}}"#);
+    let at = call(s, "loki.changeAt", Some(&format!(r#"{{"page":{},"x":{x},"y":{y}}}"#, c["page"])))["result"].clone();
+    assert_eq!(at["kind"], "inserted", "{at}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
