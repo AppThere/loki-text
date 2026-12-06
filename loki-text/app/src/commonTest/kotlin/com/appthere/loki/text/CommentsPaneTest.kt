@@ -3,6 +3,9 @@ package com.appthere.loki.text
 import com.appthere.loki.kit.*
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -47,5 +50,35 @@ class CommentsPaneTest {
         assertEquals("2026-11-08 14:30 UTC", commentDate("2026-11-08T14:30:07Z"))
         assertEquals("2026-11-08 14:30", commentDate("2026-11-08T14:30:07"))
         assertEquals("yesterday", commentDate("yesterday"))
+    }
+
+    /** A resolved thread is read-only (#101): its comment offers Reopen and Delete, its replies Delete, none Edit. */
+    @Test
+    fun aResolvedThreadIsReadOnly() {
+        val (open, resolved) = commentThreads(cards).let { it[0] to it[1] }
+        val reply = open.replies[0]
+        assertTrue(CommentAction.Edit in commentActions(open.root, open) && CommentAction.Resolve in commentActions(open.root, open))
+        assertTrue(CommentAction.Edit in commentActions(reply, open), "a reply in an open thread can be edited")
+        val root = commentActions(resolved.root, resolved)
+        assertTrue(CommentAction.Edit !in root && CommentAction.Reopen in root && CommentAction.Delete in root, "$root")
+        val resolvedReply = commentActions(reply, CommentThread(resolved.root, listOf(reply)))
+        assertEquals(setOf(CommentAction.Delete), resolvedReply.toSet(), "a reply in a resolved thread")
+    }
+
+    /** Resolving keeps what was typed (#101): edits in progress are saved and a typed reply posted, then the thread resolved. */
+    @Test
+    fun resolvingWritesWhatWasTypedFirst() {
+        val open = commentThreads(cards)[0]
+        fun ids(steps: List<DialogStep>) = steps.map { it.command }
+        assertEquals(listOf("review.resolveComment"), ids(resolveSteps(open, reply = null, edits = emptyMap())))
+        assertEquals(listOf("review.resolveComment"), ids(resolveSteps(open, reply = "  ", edits = emptyMap())), "a blank reply is nothing typed")
+        val steps = resolveSteps(open, reply = " Done ", edits = mapOf(1 to "Reply, edited", 2 to "another thread's"))
+        assertEquals(listOf("review.editComment", "review.reply", "review.resolveComment"), ids(steps))
+        assertEquals("Reply, edited", steps[0].params["text"]!!.jsonPrimitive.content)
+        assertEquals("Done", steps[1].params["text"]!!.jsonPrimitive.content)
+        assertEquals(0, steps[2].params["id"]!!.jsonPrimitive.int)
+        assertEquals(true, steps[2].params["value"]!!.jsonPrimitive.boolean, "resolves outright, never toggles")
+        // An edit that changed nothing is not a step.
+        assertEquals(listOf("review.resolveComment"), ids(resolveSteps(open, reply = null, edits = mapOf(1 to "Reply"))))
     }
 }
