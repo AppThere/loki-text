@@ -112,6 +112,10 @@ pub(crate) fn run_steps(headless: &mut Headless, params: &Value) -> Result<Value
     if steps.len() > MAX_STEPS {
         return Err(format!("at most {MAX_STEPS} steps"));
     }
+    // A step this app refuses refuses them all, before any runs.
+    if let Some(why) = steps.iter().find_map(crate::unsupported) {
+        return Err(why.into());
+    }
     headless.session.close_typing();
     let snapshot = headless.session.edit_snapshot();
     let start = headless.session.undo_mark();

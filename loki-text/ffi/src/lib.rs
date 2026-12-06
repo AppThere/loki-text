@@ -340,6 +340,11 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         }
         return reply(json!({"ok": true, "result": null}));
     }
+    if method == "engine.execute"
+        && let Some(why) = unsupported(&params)
+    {
+        return err(why);
+    }
     match catch_unwind(AssertUnwindSafe(|| session.inner.call(method, params))) {
         Ok(Ok(mut result)) => {
             if method == "engine.commands"
@@ -352,6 +357,16 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         Ok(Err(e)) => err(e),
         Err(_) => err("internal error (panic caught); the document may have been restored"),
     }
+}
+
+/// Why Loki Text refuses an engine command (`engine.execute`'s `{command, params}`) the engine itself would run:
+/// it asks for something this app does not do, and reporting success would hide that.
+pub(crate) fn unsupported(step: &Value) -> Option<&'static str> {
+    let command = step.get("command").and_then(Value::as_str)?;
+    let value = step.get("params").and_then(|p| p.get("value")).and_then(Value::as_str);
+    (command == "view.textSmoothing" && value == Some("subpixel")).then_some(
+        "Loki Text doesn't draw subpixel text: its pages are pictures the screen scales and turns, which would fringe the letters with colour. Choose system or grayscale.",
+    )
 }
 
 /// Where the caret and selection are drawn, in points from each page's top-left: `caret` is
@@ -417,13 +432,24 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
 
 /// How the session's view draws its pages: formatting marks (Show/Hide ¶ and the always-shown
 /// ones), markup, ink, the dark page and Read Mode's paper, and the body dimmed while a header or
-/// footer is edited. The egui front end builds the same options from the same view state.
+/// footer is edited, built from the same view state as the egui front end builds them.
+///
+/// Page text is drawn the way upstream's `ScreenText::PLATFORM` (`crates/ui-egui/src/screen_text.rs`) draws it:
+/// baselines snapped to the pixel grid, macOS's default smoothing there, light hinting on Linux and the BSDs. Left
+/// out: the system's own text settings, which egui does not read yet either, and subpixel (LCD) edges, whatever
+/// Screen Text Smoothing says: these pages are bitmaps Compose scales and, on phones, turns, which would fringe them
+/// with colour, so `subpixel` is refused (`unsupported`) and `system` and `grayscale` both draw greyscale.
 fn render_options(sess: &wordcraft_engine::Session) -> wordcraft_render::RenderOptions {
     use wordcraft_engine::cmd::view::ReadPageColor;
     let v = &sess.view;
-    // macOS's default text smoothing there, none elsewhere.
-    let text_darkening = if cfg!(target_os = "macos") { 1.0 } else { 0.0 };
-    let mut opts = wordcraft_render::RenderOptions { text_darkening, ..Default::default() };
+    let mut opts = wordcraft_render::RenderOptions {
+        baseline_snap: true,
+        text_darkening: if cfg!(target_os = "macos") { 1.0 } else { 0.0 },
+        // Unix desktops: Android and iOS are Unix too, but phones and tablets don't hint.
+        hinting: cfg!(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))),
+        lcd: None,
+        ..Default::default()
+    };
     opts.display.marks = v.marks;
     opts.display.always = sess.prefs.marks;
     opts.display.placeholders = true;

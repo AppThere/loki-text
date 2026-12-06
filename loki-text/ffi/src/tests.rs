@@ -1233,3 +1233,39 @@ fn this_workspaces_patches_are_the_roots() {
 mod plurals;
 mod publish;
 mod zotero;
+
+/// Loki Text never draws subpixel text (its pages are bitmaps Compose scales and turns), so Screen Text Smoothing's
+/// `subpixel` is refused with the reason, directly and inside a dialog's steps, and the setting stays (#100).
+#[test]
+fn subpixel_text_smoothing_is_refused_with_the_reason() {
+    let s = loki_session_new();
+    let set = |value: &str| format!(r#"{{"command":"view.textSmoothing","params":{{"value":"{value}"}}}}"#);
+    assert_eq!(call(s, "engine.execute", Some(&set("grayscale")))["ok"], true);
+    let r = call(s, "engine.execute", Some(&set("subpixel")));
+    assert_eq!(r["ok"], false);
+    assert!(r["error"].as_str().unwrap_or_default().contains("subpixel"), "{r}");
+    let steps = format!(r#"{{"steps":[{}]}}"#, set("subpixel"));
+    assert_eq!(call(s, "loki.runSteps", Some(&steps))["ok"], false);
+    // SAFETY: from `loki_session_new`, not freed yet.
+    let smoothing = unsafe { (*s).inner.session.prefs.text_smoothing };
+    assert_eq!(smoothing, wordcraft_engine::cmd::view::TextSmoothing::Grayscale);
+    assert_eq!(call(s, "engine.execute", Some(&set("system")))["ok"], true);
+    unsafe { loki_session_free(s) };
+}
+
+/// Page text on screen as upstream's platform default draws it, less subpixel edges (#100): baselines snapped to the
+/// pixel grid everywhere, light hinting on Linux and the BSDs, and never subpixel, whatever the stored choice says.
+#[test]
+fn page_text_takes_the_platform_default_without_subpixel_edges() {
+    let mut sess = wordcraft_engine::Session::new(wordcraft_doc::Document::default());
+    for choice in [wordcraft_engine::cmd::view::TextSmoothing::System, wordcraft_engine::cmd::view::TextSmoothing::Subpixel] {
+        sess.prefs.text_smoothing = choice;
+        let opts = render_options(&sess);
+        assert!(opts.baseline_snap);
+        let linux_or_bsd_desktop =
+            cfg!(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"));
+        assert_eq!(opts.hinting, linux_or_bsd_desktop, "phones (Android, iOS), macOS and Windows: no hinting");
+        assert_eq!(opts.text_darkening > 0.0, cfg!(target_os = "macos"));
+        assert_eq!(opts.lcd, None, "{choice:?}");
+    }
+}
