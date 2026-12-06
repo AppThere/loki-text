@@ -49,6 +49,8 @@ fun contrastFailures(scheme: ColorScheme, name: String): List<String> {
         "onSurfaceVariant on surface" to (scheme.onSurfaceVariant to scheme.surface),
         "onSurfaceVariant on surfaceVariant" to (scheme.onSurfaceVariant to scheme.surfaceVariant),
         "error on surface" to (scheme.error to scheme.surface),
+        // Tooltips, such as the tip on a tracked change.
+        "inverseOnSurface on inverseSurface" to (scheme.inverseOnSurface to scheme.inverseSurface),
     )
     val controls = listOf(
         "outline on surface" to (scheme.outline to scheme.surface),

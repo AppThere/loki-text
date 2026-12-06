@@ -16,6 +16,49 @@ fn point(v: &Value) -> Option<(usize, f32, f32)> {
     Some((page, num("x")?, num("y")?))
 }
 
+/// `loki.changeAt` (#106): `{page, x, y}` → the tracked change under that page point, for the hover tip:
+/// `{kind, author, date, dateUtc}`, `kind` one of `inserted`, `deleted`, `movedTo`, `movedFrom`, `formatted`; or
+/// `{kind: null}`. The front end words and formats it. As upstream's tip (`revision_under` in
+/// `crates/ui-egui/src/canvas/revision_tip.rs`, change the two together): only changes the page marks count (none while
+/// markup is hidden; insertions, deletions and moves while it shows them; formatting while it shows formatting), and
+/// the point must be on a character, not beside it: on the changed character itself, or in the text of a paragraph
+/// whose own formatting changed when the character has no change of its own. A deletion over an insertion is the
+/// deletion.
+pub fn change_at(sess: &mut Session, v: &Value) -> Value {
+    let none = json!({"kind": null});
+    let Some((page, x, y)) = point(v) else { return none };
+    if !sess.view.show_markup {
+        return none;
+    }
+    let story = sess.sel.focus.story;
+    let l = sess.layout();
+    let Some(pos) = l.hit(page, x, y, story) else { return none };
+    let (doc, markup) = (&sess.doc, &sess.prefs.markup);
+    let Some(para) = doc.para_at(&pos) else { return none };
+    let para_change = para.props.fmt_change.as_ref().filter(|_| markup.formatting).map(|c| (c.rev, "formatted"));
+    let at = wordcraft_geom::Point::new(x, y);
+    let is_move = |i: u32| doc.move_name(Some(i)).is_some();
+    // The caret position falls between characters: the one under the point is on either side of it.
+    let found =
+        [(pos.off, para.next_boundary(pos.off)), (para.prev_boundary(pos.off), pos.off)].into_iter().filter(|(a, b)| a < b).find_map(|(a, b)| {
+            let props = para.props_of_char(a);
+            let mark = if markup.insertions_deletions {
+                props
+                    .del
+                    .map(|i| (i, if is_move(i) { "movedFrom" } else { "deleted" }))
+                    .or(props.ins.map(|i| (i, if is_move(i) { "movedTo" } else { "inserted" })))
+            } else {
+                None
+            };
+            let (rev, kind) = mark.or(props.fmt_change.as_ref().filter(|_| markup.formatting).map(|c| (c.rev, "formatted"))).or(para_change)?;
+            let rev = doc.revisions.get(usize::try_from(rev).ok()?)?;
+            let (from, to) = (wordcraft_doc::Pos { off: a, ..pos.clone() }, wordcraft_doc::Pos { off: b, ..pos.clone() });
+            let hit = l.selection_rects(doc, &from, &to, page).into_iter().any(|(pi, r)| pi == page && r.contains(at));
+            hit.then(|| json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc}))
+        });
+    found.unwrap_or(none)
+}
+
 /// `loki.hit`: `{page, x, y, story?}` → `{pos, line, bar, textBox}` (each a position or null):
 /// the nearest text position (in `story`, default the caret's), the body line level with `y`,
 /// the line whose selection bar holds the point, and the text box under it.
