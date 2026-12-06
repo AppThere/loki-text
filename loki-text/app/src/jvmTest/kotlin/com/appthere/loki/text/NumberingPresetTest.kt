@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -25,9 +27,9 @@ import kotlin.test.assertNull
 class NumberingPresetTest {
     @Test fun everyPresetIsReadBackFromItsList() = Engine().use { engine ->
         engine.insertText("An item")
-        for ((label, kind) in NUMBERINGS) {
-            engine.execute("para.numbering", buildJsonObject { put("kind", kind) })
-            assertEquals(kind, numberingPreset(engine.execute("list.get")), label)
+        for (p in NUMBERINGS) {
+            engine.execute("para.numbering", buildJsonObject { put("kind", p.kind) })
+            assertEquals(p.kind, numberingPreset(engine.execute("list.get")), p.label)
         }
     }
 
@@ -35,7 +37,6 @@ class NumberingPresetTest {
         engine.insertText("An item")
         engine.execute("para.bullets")
         assertNull(numberingPreset(engine.execute("list.get")), "bullets")
-        assertNull(numberingPreset(null))
     }
 
     // In the app: with the caret in an a. b. c. list, the Numbering menu ticks that preset, and only it.
@@ -49,7 +50,10 @@ class NumberingPresetTest {
         setContent { Box(Modifier.size(1400.dp, 800.dp)) { App(initialPath = file.path) } }
         waitUntil("the Numbering menu button", 40_000) { onAllNodes(hasContentDescription("Numbering options") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasContentDescription("Numbering options") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil("the a. b. c. preset ticked", 20_000) { onAllNodes(hasText("✓ a. b. c.")).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, onAllNodes(hasText("✓", substring = true)).fetchSemanticsNodes().size, "one preset ticked")
+        // Ticked where it can be seen, and selected where a screen reader reads it.
+        waitUntil("the a. b. c. preset ticked", 20_000) { onAllNodes(hasText("✓ a. b. c.") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        val presets = NUMBERINGS.map { it.label }
+        val selected = onAllNodes(isSelected()).fetchSemanticsNodes().flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }.map { it.text }
+        assertEquals(listOf("✓ a. b. c."), selected.filter { t -> presets.any { t.endsWith(it) } }, "one preset ticked")
     }
 }

@@ -11,9 +11,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 
 /**
- * The character formatting at the selection that the Home tab's controls show: the font and size
- * in their boxes, and (for the colour buttons) what the text has now. From `format.state`; a
- * field is null when the selection mixes values or the engine said nothing.
+ * The formatting at the selection that the Home tab's controls show: the font and size in their boxes, (for the colour
+ * buttons) what the text has now, from `format.state`, and the Numbering preset of the caret's list, from `list.get`.
+ * A field is null when the selection mixes values or the engine said nothing.
  */
 class FormatState(
     val font: String?,
@@ -120,17 +120,21 @@ val BORDER_KINDS = listOf(
 /** The Bullets menu: a glyph is the `kind` `para.bullets` takes. */
 val BULLET_GLYPHS = listOf("•", "○", "▪", "◆", "✓", "–")
 
-/** The Numbering menu: a label as it looks, and the `kind` for `para.numbering`. */
-val NUMBERINGS = listOf(
-    "1. 2. 3." to "numbered", "1) 2) 3)" to "numberedParen", "I. II. III." to "outline",
-    "A. B. C." to "upperLetter", "a) b) c)" to "lowerLetter", "a. b. c." to "lowerLetterDot", "i. ii. iii." to "lowerRoman",
-)
+/**
+ * A Numbering preset: its [label] as it looks, the [kind] `para.numbering` takes, and the first level of the list it makes
+ * ([format] and number [text], as `list.get` shows them), which differs between every preset.
+ */
+class NumberingPreset(val label: String, val kind: String, val format: String, val text: String)
 
-/** Each Numbering preset by the first level of the list it makes (its format and number text), as `list.get` shows it. */
-private val NUMBERING_FIRST_LEVELS = mapOf(
-    ("decimal" to "%1.") to "numbered", ("decimal" to "%1)") to "numberedParen", ("upperRoman" to "%1.") to "outline",
-    ("upperLetter" to "%1.") to "upperLetter", ("lowerLetter" to "%1)") to "lowerLetter", ("lowerLetter" to "%1.") to "lowerLetterDot",
-    ("lowerRoman" to "%1.") to "lowerRoman",
+/** The Numbering menu. */
+val NUMBERINGS = listOf(
+    NumberingPreset("1. 2. 3.", "numbered", "decimal", "%1."),
+    NumberingPreset("1) 2) 3)", "numberedParen", "decimal", "%1)"),
+    NumberingPreset("I. II. III.", "outline", "upperRoman", "%1."),
+    NumberingPreset("A. B. C.", "upperLetter", "upperLetter", "%1."),
+    NumberingPreset("a) b) c)", "lowerLetter", "lowerLetter", "%1)"),
+    NumberingPreset("a. b. c.", "lowerLetterDot", "lowerLetter", "%1."),
+    NumberingPreset("i. ii. iii.", "lowerRoman", "lowerRoman", "%1."),
 )
 
 /**
@@ -139,7 +143,7 @@ private val NUMBERING_FIRST_LEVELS = mapOf(
  */
 internal fun numberingPreset(listGet: JsonElement?): String? {
     val first = ((listGet as? JsonObject)?.get("levels") as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
-    return NUMBERING_FIRST_LEVELS[first["format"].text() to first["text"].text()]
+    return NUMBERINGS.firstOrNull { it.format == first["format"].text() && it.text == first["text"].text() }?.kind
 }
 
 /** The Multilevel List menu: label and `list.multilevelPreset` preset. */

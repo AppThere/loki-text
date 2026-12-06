@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.BorderStroke
@@ -288,11 +289,15 @@ private fun SplitArrow(label: String, disabledReason: String?, onOpen: () -> Uni
     }
 }
 
-/** A line of text in a menu that does something when pressed, reached by keytip under its [name]. */
+/**
+ * A line of text in a menu that does something when pressed, reached by keytip under its [name]. [selected], when not
+ * null, is said to a screen reader as the row's state (a ticked choice), not only drawn as a tick.
+ */
 @Composable
-internal fun MenuTextRow(text: String, name: String = text, onClick: () -> Unit) {
+internal fun MenuTextRow(text: String, name: String = text, selected: Boolean? = null, onClick: () -> Unit) {
     KeytipTarget(name, onClick, badge = Alignment.CenterEnd) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
+        val state = if (selected == null) Modifier else Modifier.semantics { this.selected = selected }
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().then(state).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -373,7 +378,7 @@ fun SplitMenuButton(
                 if (c.command.isEmpty()) {
                     Text(c.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 } else {
-                    MenuTextRow((if (c.checked) "✓ " else "    ") + c.label, c.label) { open = false; onPick(c) }
+                    MenuTextRow((if (c.checked) "✓ " else "    ") + c.label, c.label, selected = c.checked) { open = false; onPick(c) }
                 }
             }
         }
