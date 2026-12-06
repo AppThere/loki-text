@@ -503,9 +503,10 @@ fn page_setup_measures_an_exact_margin_by_its_size() {
     let mut s = doc();
     s.doc.last_section.margin_top = -60.0;
     s.doc.last_section.margin_bottom = -40.0;
+    let before = sect(&s);
     let short = json!({"width": 130.0, "height": 130.0, "left": 10.0, "right": 10.0});
     assert!(s.run("layout.pageLayout", &short).is_err(), "100 pt of exact margins leave no room on a 130 pt page");
-    assert_eq!(s.doc.last_section.page_h, 792.0, "a refused call changes nothing");
+    assert_eq!(sect(&s).page_h, before.page_h, "a refused call changes nothing");
 }
 
 /// Turning the page in Page Setup turns the margins it was not given with it, as Word does: each
