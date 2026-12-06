@@ -1,6 +1,6 @@
 # Loki Text: parity with the WordCraft desktop front end
 
-Status: 26 November 2026 (after the first iOS build). Measured against the engine's own command list (678
+Status: 6 December 2026 (after the WordCraft 0.20.x sync, #98). Measured against the engine's own command list (694
 commands) and the egui front end (`crates/ui-egui`). Checked by `:app:jvmTest` (`EngineCoverageTest`)
 and looked at with the off-screen screenshot harness at phone (390 dp), tablet (760–800 dp) and
 desktop (1280 dp) widths, light and dark. Android release builds are built and tried on devices (a
@@ -21,7 +21,7 @@ Everything in WordCraft is a command, so parity here is a question with a number
 
 | | Before | Now |
 |---|---|---|
-| Commands with a way to them | roughly 500 of 678 by a source scan, and fewer on a phone (value controls were desktop-only) | 678 of 678, at every size |
+| Commands with a way to them | roughly 500 of 678 by a source scan, and fewer on a phone (value controls were desktop-only) | 694 of 694, at every size |
 | Commands outside the ribbon tabs (File › Info/Export/Options, Navigation, Reading…) | 5 (the File menu) | all, in the all-commands list |
 | Commands that take a value | only those with a hand-built control | every one: its control, or a form built from its params doc |
 | Not reachable | not counted | none: `POINTER_GAPS` is empty (below) |
@@ -278,6 +278,20 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
 * **System fonts**: the engine's font database scans the platform's font folders (on Android
   `/system/fonts`, `/product/fonts` and the font APEX), and `font.loadSystem` loads them into the
   font list.
+* **From the WordCraft 0.20.x sync** (#98, December 2026): what the upstream update added that this app now shows.
+  * Page Setup keeps an exact (negative) top or bottom margin it isn't given, and turning the page turns the margins
+    it isn't given, as Word does; the dialog turns its margin fields to match (#99).
+  * Page text as upstream draws it on screen: baselines snapped to the pixel grid, light hinting on Linux and BSD
+    desktops, macOS's default smoothing. Subpixel edges are never drawn (the pages are bitmaps Compose scales and
+    turns), so Screen Text Smoothing's `subpixel` is refused with the reason (#100).
+  * Comments pane: a resolved thread is read-only, and resolving posts a reply or saves an edit being typed first
+    (#101); Delete resolved, and the ribbon's Delete All Resolved Comments and Delete All Comments in Document, say
+    how many went (#104).
+  * File › Export a Copy (Word, OpenDocument, RTF): the document keeps its own file and unsaved changes; a copy over
+    its own file is refused (#102).
+  * Review › Changes: Accept and Reject are buttons with a menu that decide the change and move to the next (#103).
+  * The Numbering gallery has `a. b. c.` and ticks the preset of the caret's list (#105).
+  * A mouse or pen resting on a tracked change shows its kind, author and time (#106).
 
 ## What is left
 
@@ -295,7 +309,10 @@ Roughly largest first. Do not assume any of these are solved without checking.
 3. **Item 7 remainders.**
    * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
      packaged for an updater.
-4. **Smaller gaps.** Alignment guides snap to the page, not to other objects.
+4. **Smaller gaps.** Alignment guides snap to the page, not to other objects. The tip on a tracked change shows the
+   time in UTC (as the Comments pane does), not local time as upstream does, and only for a mouse or pen. The split
+   buttons on the full ribbon (Accept, Reject, Delete) show icons without their names. Export a Copy's name waits for
+   a Craft owner's confirmation (#110).
 5. **Platforms and testing.**
    * iOS: builds for devices and the simulator and opens on the simulator's start screen. Not tried yet:
      opening and saving through the document picker (Save asks for the place first, then writes back
@@ -303,6 +320,11 @@ Roughly largest first. Do not assume any of these are solved without checking.
      on a device. There is no app icon, and no signing set up for a device.
    * Desktop (JVM): the app has not been tried as a whole; tiling, side by side and synchronous
      scrolling are covered only by `DesktopWindowsTest`.
+   * Not tried by hand: Export a Copy on the desktop (it is tried on an Android emulator by
+     `scripts/device/check.py`), and the tip on a tracked change with a real mouse (only `ChangeTipAppTest`).
+   * The root CI gate fails on upstream's `nav_pane_switching_tabs_keeps_search_highlights` (storytold/wordcraft#9587)
+     and now and then on its flaky status-bar test (#9575) until a later sync brings their fixes, so pull requests
+     merge past it; whether `RibbonButtonNamesTest` still fails now and then in CI is watched in #115.
    * Not tried on a device: the Format Shape pane, interface size, most mouse and pen gestures, and
      the Quick Access Toolbar's keytip numbers, and keytips in menus and on the smaller ribbons (menus are
      tested only by `KeytipMenuTest` on the JVM).
