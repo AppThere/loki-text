@@ -18,14 +18,18 @@ import com.appthere.loki.text.engine.Engine
 import java.io.File
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /** Review › Changes (#103): Accept and Reject are buttons with a menu, as in Word. */
 @OptIn(ExperimentalTestApi::class)
 class ReviewRibbonTest {
+    @AfterTest fun forgetTheView() = AppSettings.update { it.copy(view = null) }
+
     // A document with two tracked insertions apart, so a change is left after one is decided.
-    private fun ComposeUiTest.openReview(width: Int = 1400) {
+    private fun ComposeUiTest.openReview(width: Int = 1400, reviewingPane: Boolean = false) {
+        if (reviewingPane) AppSettings.update { it.copy(view = KeptView(panes = setOf(PaneKind.Reviewing))) }
         val file = File.createTempFile("loki-tracked-", ".docx").apply { delete(); deleteOnExit() }
         Engine().use { engine ->
             fun track(on: Boolean) = engine.execute("review.trackChanges", buildJsonObject { put("value", on) })
@@ -65,5 +69,16 @@ class ReviewRibbonTest {
             onAllNodes(hasContentDescription("$verb and Move to Next") and hasClickAction()).onFirst().assertExists()
             assertTrue(onAllNodes(hasContentDescription(verb) and hasClickAction()).fetchSemanticsNodes().isEmpty(), "no button that only does $verb")
         }
+    }
+
+    // The button decides the change at the caret and moves on: the first insertion goes from the Reviewing pane, and
+    // the second is still there to decide.
+    @Test fun theButtonAcceptsTheChangeAndMovesOn() = runComposeUiTest {
+        openReview(reviewingPane = true)
+        fun row(text: String) = onAllNodes(hasText(": $text", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        waitUntil("the Reviewing pane's rows", 20_000) { row("alpha") && row("bravo") }
+        onAllNodes(hasContentDescription("Accept and Move to Next") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("the first change to be accepted", 20_000) { !row("alpha") }
+        assertTrue(row("bravo"), "the next change is still there")
     }
 }

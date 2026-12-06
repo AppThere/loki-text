@@ -13,48 +13,45 @@ import androidx.compose.ui.unit.dp
 internal val REVIEW_GROUPS = setOf("Changes")
 
 /**
- * On the one-row ribbon of a tablet or phone, the commands that stay in a group's panel although they have an icon:
- * there the check and the cross are Accept (Reject) and Move to Next, as the split buttons are, and these are in the
- * panel as they are in those buttons' menus.
+ * One side of Review › Changes, Accept or Reject, as Word draws it: a button that decides the change and moves to the
+ * next ([next]), with a menu of that, the change alone ([one]) and every change ([all]). Fallbacks for the labels are
+ * the engine's, used only if it has none.
  */
-internal val NARROW_PANEL_ONLY = setOf("review.accept", "review.reject", "review.acceptAll", "review.rejectAll")
+private class Decide(val next: String, val nextLabel: String, val one: String, val oneLabel: String, val all: String, val allLabel: String)
 
-/** The commands of Review › Changes the group draws itself; anything else the engine adds there goes in its More menu. */
-private val CHANGES_PLACED = setOf(
-    "review.acceptAndNext", "review.accept", "review.acceptAll",
-    "review.rejectAndNext", "review.reject", "review.rejectAll",
-    "review.previousChange", "review.nextChange",
-)
+private val ACCEPT = Decide("review.acceptAndNext", "Accept and Move to Next", "review.accept", "Accept This Change", "review.acceptAll", "Accept All Changes")
+private val REJECT = Decide("review.rejectAndNext", "Reject and Move to Next", "review.reject", "Reject This Change", "review.rejectAll", "Reject All Changes")
 
 /**
- * Review › Changes, as Word draws it: Accept and Reject are buttons with a menu. The button accepts (rejects) the change
- * and moves to the next; the menu has that, the change alone, and every change.
+ * Commands of [tab] that the one-row ribbon of a tablet or phone leaves in their group's panel although they have an
+ * icon: on Review, Accept and Reject on their own and for all changes, so the check and the cross there are Accept
+ * (Reject) and Move to Next, as the split buttons are, and the rest are in the panel as they are in those menus.
  */
+internal fun narrowPanelOnly(tab: String): Set<String> =
+    if (tab == "Review") listOf(ACCEPT, REJECT).flatMapTo(mutableSetOf()) { listOf(it.one, it.all) } else emptySet()
+
+/** The commands Review › Changes draws itself; anything else the engine adds there goes in its More menu. */
+private val CHANGES_PLACED = listOf(ACCEPT, REJECT).flatMap { listOf(it.next, it.one, it.all) }.toSet() + setOf("review.previousChange", "review.nextChange")
+
+/** Review › Changes: the Accept and Reject split buttons, then Previous and Next Change. */
 @Composable
 internal fun ReviewGroup(group: String, env: RibbonEnv, items: List<RibbonItem>) {
-    if (group != "Changes") return
-    @Composable fun decide(verb: String) {
-        val next = "review.${verb}AndNext"
-        val one = "review.$verb"
-        val all = "review.${verb}All"
-        val word = verb.replaceFirstChar { it.uppercase() }
+    if (group !in REVIEW_GROUPS) return
+    @Composable fun decide(d: Decide) {
+        val nextLabel = env.label(d.next, d.nextLabel)
         SplitMenuButton(
-            iconId = one,
-            label = env.label(next, "$word and Move to Next"),
+            iconId = d.one,
+            label = nextLabel,
             checked = false,
-            disabledReason = env.reason(next),
-            choices = listOf(
-                MenuChoice(env.label(next, "$word and Move to Next"), next),
-                MenuChoice(if (verb == "accept") tr("Accept This Change") else tr("Reject This Change"), one),
-                MenuChoice(env.label(all, "$word All Changes"), all),
-            ),
-            onClick = { env.onRun(next) },
+            disabledReason = env.reason(d.next),
+            choices = listOf(MenuChoice(nextLabel, d.next), MenuChoice(tr(d.oneLabel), d.one), MenuChoice(env.label(d.all, d.allLabel), d.all)),
+            onClick = { env.onRun(d.next) },
         ) { c -> env.onRun(c.command) }
     }
     val rest = items.filter { it.id !in CHANGES_PLACED }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        decide("accept")
-        decide("reject")
+        decide(ACCEPT)
+        decide(REJECT)
         Column {
             Cmd(env, "review.previousChange", "Previous Change", ButtonSize.Labeled)
             Cmd(env, "review.nextChange", "Next Change", ButtonSize.Labeled)
