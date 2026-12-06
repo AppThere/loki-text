@@ -67,6 +67,14 @@ A picture the document refers to that the output cannot include: its part is abs
 cannot be decoded, its format is unsupported, or it is linked from outside the file.
 _Avoid_: Broken image, dropped image
 
+## Page layout
+
+**Exact margin**:
+A top or bottom margin the body text keeps to while the header or footer may run over it, unlike a
+plain margin, which grows to make room for them. Turning the page makes it a plain margin on the
+side it moves to.
+_Avoid_: Negative margin (that is how a file stores it), fixed margin
+
 ## Windows
 
 **Document window**:

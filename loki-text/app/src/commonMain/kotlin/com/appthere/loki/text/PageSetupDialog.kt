@@ -84,18 +84,36 @@ internal fun lengthText(pt: Float, unit: LengthUnit): String {
     return if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
 }
 
+/** The page's sides (width, height) for [landscape]: the wide side is its width in landscape. */
+internal fun turn(landscape: Boolean, w: Float, h: Float) = if (landscape) maxOf(w, h) to minOf(w, h) else minOf(w, h) to maxOf(w, h)
+
+/** The form with the page turned to [landscape], margins and all, as Word's dialog and the engine's
+ *  `layout.orientation` turn them: a quarter turn, with an exact (negative) top or bottom becoming a plain margin of
+ *  its size on the side it goes to. Mirrors `SectionProps::set_landscape` (`crates/doc/src/section.rs`), which
+ *  `layout.pageLayout` applies to the margins it is not sent: change the two together. */
+internal fun PageForm.turned(landscape: Boolean): PageForm {
+    if (landscape == this.landscape) return this
+    val (t, b) = abs(top) to abs(bottom)
+    val (w, h) = turn(landscape, width, height)
+    return if (landscape) copy(landscape = true, width = w, height = h, top = left, bottom = right, left = b, right = t)
+    else copy(landscape = false, width = w, height = h, left = t, right = b, bottom = left, top = right)
+}
+
 /** Points from text typed in [unit]; null when it isn't a finite, non-negative number. */
 internal fun parseLength(text: String, unit: LengthUnit): Float? =
     text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f && it <= 100_000f }?.times(unit.pt)
 
-/** The `layout.pageLayout` params for what changed; null when nothing did. */
+/** The `layout.pageLayout` params for what changed; null when nothing did. A turned page's margins are measured
+ *  against the start turned the same way, as the engine turns the margins it is not sent; an exact (negative) margin
+ *  shown at its own size has not changed. */
 internal fun pageChanges(start: PageForm, now: PageForm): JsonObject? {
+    val base = start.turned(now.landscape)
     val o = buildJsonObject {
         if (abs(start.width - now.width) >= 0.01f || abs(start.height - now.height) >= 0.01f) { put("width", now.width); put("height", now.height) }
         if (start.landscape != now.landscape) put("landscape", now.landscape)
-        fun m(key: String, a: Float, b: Float) { if (abs(a - b) >= 0.01f) put(key, b) }
-        m("top", start.top, now.top); m("bottom", start.bottom, now.bottom)
-        m("left", start.left, now.left); m("right", start.right, now.right); m("gutter", start.gutter, now.gutter)
+        fun m(key: String, a: Float, b: Float) { if (abs(a - b) >= 0.01f && abs(abs(a) - b) >= 0.01f) put(key, b) }
+        m("top", base.top, now.top); m("bottom", base.bottom, now.bottom)
+        m("left", base.left, now.left); m("right", base.right, now.right); m("gutter", start.gutter, now.gutter)
         if (start.valign != now.valign) put("valign", now.valign)
     }
     return o.takeIf { it.isNotEmpty() }
@@ -114,10 +132,9 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
         parseLength(text, unit)?.let { form = set(form, it) }
     }
     fun bad(key: String) = texts[key]?.let { parseLength(it, unit) == null } == true
-    // The page's wide side is its width in landscape.
-    fun turn(landscape: Boolean, w: Float, h: Float) = if (landscape) maxOf(w, h) to minOf(w, h) else minOf(w, h) to maxOf(w, h)
     val name = paperName(form.width, form.height)
-    val room = form.left + form.right + form.gutter <= form.width - 36f && form.top + form.bottom <= form.height - 36f
+    // An exact (negative) top or bottom takes its size.
+    val room = form.left + form.right + form.gutter <= form.width - 36f && abs(form.top) + abs(form.bottom) <= form.height - 36f
     val invalid = listOf("w", "h", "t", "b", "l", "r", "g").any { bad(it) } || !room
 
     AlertDialog(
@@ -145,10 +162,7 @@ internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -> Unit, onD
                 Text(tr("Orientation"), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((land, label) in listOf(false to "Portrait", true to "Landscape")) FilterChip(form.landscape == land, {
-                        if (form.landscape != land) {
-                            val (pw, ph) = turn(land, form.width, form.height)
-                            form = form.copy(landscape = land, width = pw, height = ph); texts = emptyMap()
-                        }
+                        if (form.landscape != land) { form = form.turned(land); texts = emptyMap() }
                     }, label = { Text(tr(label)) })
                 }
                 Text(trf("Margins ({unit})", "unit" to tr(unit.label)), style = MaterialTheme.typography.labelLarge)
