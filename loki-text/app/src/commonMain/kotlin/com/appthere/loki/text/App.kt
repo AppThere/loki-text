@@ -879,8 +879,11 @@ private fun AppContent(
             if (formats.isEmpty()) status = tr("The clipboard is empty") else pasteSpecial = PasteSpecialRequest(formats, p)
             return
         }
+        // Deleting many comments at once says how many went (#104); the answer is read once the command has run.
+        var answer: JsonElement? = null
         perform {
             val r = execute(command, p)
+            answer = r
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
@@ -891,6 +894,7 @@ private fun AppContent(
                 }
             }
         }
+        if (status.isEmpty()) deletedManySummary(command, p, answer)?.let { status = it }
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
     }
 
@@ -972,6 +976,8 @@ private fun AppContent(
             }
         }
         if (!written && status.isNotEmpty()) return status.also { status = "" }
+        // It ran: deleting many comments at once says how many went (#104), as from the ribbon.
+        deletedManySummary(c.id, params, result)?.let { status = it }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
         // The failure has its dialog; a result beside it would read as success.
         if (showResult && !copyFailed && showsResult(c, result)) commandResult = c to result

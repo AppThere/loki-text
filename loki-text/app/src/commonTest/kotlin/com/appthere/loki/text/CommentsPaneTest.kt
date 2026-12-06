@@ -81,4 +81,14 @@ class CommentsPaneTest {
         // An edit that changed nothing is not a step.
         assertEquals(listOf("review.resolveComment"), ids(resolveSteps(open, reply = null, edits = mapOf(1 to "Reply"))))
     }
+
+    /** Delete All Resolved Comments and Delete All Comments say how many went, or that there were none (#104). */
+    @Test
+    fun deletingManySaysHowManyWent() {
+        val three = deletedSummary(Json.parseToJsonElement("""{"deleted":[1,2,3]}"""), resolvedOnly = true)
+        assertTrue("3" in three, three)
+        val none = deletedSummary(Json.parseToJsonElement("""{"deleted":[]}"""), resolvedOnly = true)
+        assertTrue("0" !in none && none != three, none)
+        assertTrue(none != deletedSummary(Json.parseToJsonElement("""{"deleted":[]}"""), resolvedOnly = false), "none resolved is not the same as no comments")
+    }
 }
