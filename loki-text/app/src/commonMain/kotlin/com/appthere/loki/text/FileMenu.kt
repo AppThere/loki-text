@@ -35,6 +35,7 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
     null,
     FileMenuItem("file.save", "Save", "Ctrl+S"),
     FileMenuItem("file.saveAs", "Save As…"),
+    FileMenuItem("app.exportCopy", "Export a Copy…"),
     FileMenuItem("file.saveTemplate", "Save as Template…"),
     null,
     FileMenuItem("file.exportPdf", "Export PDF…"),

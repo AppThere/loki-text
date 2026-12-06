@@ -934,15 +934,17 @@ private fun AppContent(
             savesUnderWay--
         }
         status = ""
-        val keptLess = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.keepsAll
-        savedBehind = savesDocument(command) && outcome is SaveOutcome.Saved && !outcome.upToDate && !keptLess
+        val savesIt = savesDocument(command, params)
+        val keptLess = savesIt && outcome is SaveOutcome.Saved && !outcome.keepsAll
+        savedBehind = savesIt && outcome is SaveOutcome.Saved && !outcome.upToDate && !keptLess
         // Known now; the next picture of the engine is a moment off, and a close in that moment shouldn't ask.
-        if (savesDocument(command) && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
+        if (savesIt && outcome is SaveOutcome.Saved) unsaved = !outcome.upToDate
         if (savedBehind) status = tr("Saved, but the document has changes that are not in the file yet.")
         if (keptLess) status = keptLessThanAll()
         if (requests) outcome.requests.forEach { uiRequests.trySend(it) }
+        if (outcome is SaveOutcome.Refused) status = outcome.why
         if (outcome is SaveOutcome.CopyFailed) {
-            saveFailure = if (savesDocument(command)) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
+            saveFailure = if (savesIt) outcome.why + "\n\n" + tr("Your document is still open, and not saved.") else outcome.why
         }
         revision++
         return outcome
@@ -980,6 +982,7 @@ private fun AppContent(
     var recovery by remember { mutableStateOf(RecoveryState.NONE) }
     var recoverDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
+    var exportCopyDialog by remember { mutableStateOf(false) }
     // View › Split: the page area twice, one above the other (the engine asks for it with a `toggle` request).
     var split by remember { mutableStateOf(false) }
     // View Side by Side: the window this one is beside, and whether they scroll together; Switch Windows' list.
@@ -1533,12 +1536,16 @@ private fun AppContent(
         }
     }
 
-    // Asks where to write, then has the engine write there (Export PDF, Export PNG, Save as Template).
-    suspend fun exportTo(id: String) {
+    // Asks where to write, suggesting [name], then has the engine write there with [params] (Export PDF, Export PNG,
+    // Save as Template, and Export a Copy, which is Save As with `copy`).
+    suspend fun exportTo(
+        id: String,
+        name: String = (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: "Document") + EXPORT_EXTENSIONS[id].orEmpty(),
+        params: JsonObject = JsonObject(emptyMap()),
+    ) {
         val c = catalogById[id] ?: return
-        val name = (docPath?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.') ?: "Document") + (EXPORT_EXTENSIONS[id] ?: "")
         val path = withContext(Dispatchers.IO) { pickFile(save = true, suggestedName = name, failed = pickFailed) } ?: return
-        executeFromUi(c, buildJsonObject { put("path", path) }, showResult = false)?.let { status = it }
+        executeFromUi(c, JsonObject(params + ("path" to JsonPrimitive(path))), showResult = false)?.let { status = it }
     }
 
     suspend fun runFileMenu(id: String) {
@@ -1573,6 +1580,7 @@ private fun AppContent(
             "app.theme.system", "app.theme.light", "app.theme.dark" -> setTheme(id.substringAfterLast('.'))
             "app.uiSize.small", "app.uiSize.normal", "app.uiSize.large", "app.uiSize.larger" -> UiSize.set(id.substringAfterLast('.'))
             "app.language" -> languageDialog = true
+            "app.exportCopy" -> exportCopyDialog = true
             in EXPORTS -> exportTo(id)
             else -> runFromUi(id)
         }
@@ -1665,6 +1673,10 @@ private fun AppContent(
     pickSideBySide?.let { list ->
         WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
     }
+    if (exportCopyDialog) ExportCopyDialog(onPick = { format ->
+        exportCopyDialog = false
+        scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
+    }, onDismiss = { exportCopyDialog = false })
     if (languageDialog) LanguageDialog(onPick = { code ->
         languageDialog = false
         AppSettings.update { it.copy(language = code) }
