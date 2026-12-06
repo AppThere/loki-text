@@ -1192,7 +1192,10 @@ private fun AppContent(
                 val renderScale = pagePxPerPt(z, screenDensity)
                 val counts = runCatching { parseCounts(engine.execute("review.wordCount") as JsonObject) }.getOrElse { warnOnce("review.wordCount", it, null) }
                 val cmdState = runCatching { parseCommandState(engine.commandState()) }.getOrElse { warnOnce("loki.commandState", it, CommandState.EMPTY) }
-                val fmt = runCatching { parseFormatState(engine.execute("format.state")) }.getOrDefault(FormatState.EMPTY)
+                val read = runCatching { parseFormatState(engine.execute("format.state")) }.getOrDefault(FormatState.EMPTY)
+                // The caret's list, read only while numbering is on there: which preset the Numbering gallery ticks.
+                val numbering = if ("para.numbering" in cmdState.on) runCatching { numberingPreset(engine.execute("list.get")) }.getOrNull() else null
+                val fmt = FormatState(read.font, read.size, read.color, read.highlight, numbering)
                 val info = runCatching { engine.execute("file.info") as? JsonObject }.getOrNull()
                 val dirty = info?.get("dirty")?.jsonPrimitive?.booleanOrNull == true
                 val path = info?.get("path")?.jsonPrimitive?.contentOrNull

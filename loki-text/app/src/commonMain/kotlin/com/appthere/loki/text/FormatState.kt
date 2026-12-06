@@ -15,7 +15,14 @@ import kotlinx.serialization.json.floatOrNull
  * in their boxes, and (for the colour buttons) what the text has now. From `format.state`; a
  * field is null when the selection mixes values or the engine said nothing.
  */
-class FormatState(val font: String?, val size: Float?, val color: String?, val highlight: String?) {
+class FormatState(
+    val font: String?,
+    val size: Float?,
+    val color: String?,
+    val highlight: String?,
+    /** The Numbering preset (its `kind`) of the caret's list, or null: not in a list a preset makes. */
+    val numbering: String? = null,
+) {
     companion object {
         val EMPTY = FormatState(null, null, null, null)
     }
@@ -116,8 +123,24 @@ val BULLET_GLYPHS = listOf("•", "○", "▪", "◆", "✓", "–")
 /** The Numbering menu: a label as it looks, and the `kind` for `para.numbering`. */
 val NUMBERINGS = listOf(
     "1. 2. 3." to "numbered", "1) 2) 3)" to "numberedParen", "I. II. III." to "outline",
-    "A. B. C." to "upperLetter", "a) b) c)" to "lowerLetter", "i. ii. iii." to "lowerRoman",
+    "A. B. C." to "upperLetter", "a) b) c)" to "lowerLetter", "a. b. c." to "lowerLetterDot", "i. ii. iii." to "lowerRoman",
 )
+
+/** Each Numbering preset by the first level of the list it makes (its format and number text), as `list.get` shows it. */
+private val NUMBERING_FIRST_LEVELS = mapOf(
+    ("decimal" to "%1.") to "numbered", ("decimal" to "%1)") to "numberedParen", ("upperRoman" to "%1.") to "outline",
+    ("upperLetter" to "%1.") to "upperLetter", ("lowerLetter" to "%1)") to "lowerLetter", ("lowerLetter" to "%1.") to "lowerLetterDot",
+    ("lowerRoman" to "%1.") to "lowerRoman",
+)
+
+/**
+ * Which Numbering preset (its `kind`) the list in [listGet], `list.get`'s answer for the caret's list, is: told by its
+ * first level, which differs between every preset. Null for a list no preset makes, or no list.
+ */
+internal fun numberingPreset(listGet: JsonElement?): String? {
+    val first = ((listGet as? JsonObject)?.get("levels") as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
+    return NUMBERING_FIRST_LEVELS[first["format"].text() to first["text"].text()]
+}
 
 /** The Multilevel List menu: label and `list.multilevelPreset` preset. */
 val MULTILEVEL_PRESETS = listOf(
