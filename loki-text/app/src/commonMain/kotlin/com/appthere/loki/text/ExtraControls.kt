@@ -22,7 +22,7 @@ import kotlinx.serialization.json.put
  * (tab, group). Unlike the groups in [hasCustomGroup], nothing already in the group is replaced.
  */
 private val EXTRA_GROUPS = setOf(
-    "Review" to "Comments", "Review" to "Speech", "References" to "Table of Contents",
+    "Review" to "Speech", "References" to "Table of Contents",
     "Outlining" to "Outline Tools", "Chart Design" to "Type", "Chart Design" to "Chart Layouts",
     "SmartArt Design" to "Layouts", "SmartArt Design" to "SmartArt Styles",
 )
@@ -74,9 +74,6 @@ fun GroupExtras(tab: String, group: String, env: RibbonEnv) {
     dialog?.let { d -> InsertDialogView(d, { p -> dialog = null; env.onRunWith(d.command, p) }, { dialog = null }) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when (tab to group) {
-            "Review" to "Comments" -> RibbonButton("review.newComment", env.label("review.newComment", "New Comment"), ButtonSize.Big, env.shortcut("review.newComment"), env.reason("review.newComment")) {
-                dialog = InsertDialog.NewComment
-            }
             "Review" to "Speech" -> IconMenuButton("readAloud.speed", env.label("readAloud.speed", "Reading Speed"), READING_SPEEDS.map { it.first }, null, env.reason("readAloud.speed"), ButtonSize.Big) { i ->
                 val v = READING_SPEEDS.getOrNull(i)?.second ?: return@IconMenuButton
                 env.onRunWith("readAloud.speed", buildJsonObject { put("value", v) })

@@ -103,6 +103,19 @@ internal fun commentThreads(cards: List<CommentCard>): List<CommentThread> {
     return groups.mapNotNull { (id, replies) -> byId[id]?.let { CommentThread(it, replies) } }
 }
 
+/**
+ * What to tell the person after deleting many comments at once ([result] is `review.deleteComment`'s answer, which
+ * lists every comment and reply that went): how many, or that there were none to delete.
+ */
+internal fun deletedSummary(result: JsonElement?, resolvedOnly: Boolean): String {
+    val n = ((result as? JsonObject)?.get("deleted") as? JsonArray)?.size ?: 0
+    return when {
+        n > 0 -> trn(n, "{n} comment deleted", "{n} comments deleted")
+        resolvedOnly -> tr("There are no resolved comments to delete.")
+        else -> tr("There are no comments to delete.")
+    }
+}
+
 /** What a comment's row offers. */
 internal enum class CommentAction { GoTo, Edit, Resolve, Reopen, Delete }
 
@@ -189,6 +202,14 @@ internal fun CommentsPane(
 
     fun act(cmd: String, params: JsonObject, then: () -> Unit = {}) = runSteps(listOf(DialogStep(cmd, params)), done = then)
 
+    // Delete All Resolved Comments (#104): one command, so one undo step; the status says how many went.
+    fun deleteResolved() = scope.launch {
+        status = ""
+        run("review.deleteComment", buildJsonObject { put("resolved", true) })
+            .fold({ error = ""; status = deletedSummary(it, resolvedOnly = true) }, { error = it.message ?: tr("Failed") })
+        reload()
+    }
+
     // Resolving or reopening [t]; with resolved threads hidden, a resolved one leaves the list, so the keyboard moves
     // to the Resolved filter beside the title instead of being lost.
     fun setResolved(t: CommentThread, steps: List<DialogStep>, done: () -> Unit) {
@@ -218,6 +239,8 @@ internal fun CommentsPane(
             }
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium, modifier = Modifier.announces())
             else if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.labelMedium, modifier = Modifier.announces())
+            // Shown with the resolved comments it would delete.
+            if (showResolved && threads.any { it.root.resolved }) TextButton(onClick = { deleteResolved() }) { Text(tr("Delete resolved")) }
             val shown = threads.filter { showResolved || !it.root.resolved }
             if (shown.isEmpty()) {
                 Text(if (threads.isEmpty()) tr("No comments yet. Select some text and choose New Comment.") else tr("All comments are resolved."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)

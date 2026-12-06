@@ -6,11 +6,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
 /** Review groups this app draws itself. */
-internal val REVIEW_GROUPS = setOf("Changes")
+internal val REVIEW_GROUPS = setOf("Comments", "Changes")
 
 /**
  * One side of Review › Changes, Accept or Reject, as Word draws it: a button that decides the change and moves to the
@@ -33,10 +40,60 @@ internal fun narrowPanelOnly(tab: String): Set<String> =
 /** The commands Review › Changes draws itself; anything else the engine adds there goes in its More menu. */
 private val CHANGES_PLACED = listOf(ACCEPT, REJECT).flatMap { listOf(it.next, it.one, it.all) }.toSet() + setOf("review.previousChange", "review.nextChange")
 
-/** Review › Changes: the Accept and Reject split buttons, then Previous and Next Change. */
+/** Review groups: Comments and Changes. */
 @Composable
 internal fun ReviewGroup(group: String, env: RibbonEnv, items: List<RibbonItem>) {
-    if (group !in REVIEW_GROUPS) return
+    when (group) {
+        "Comments" -> CommentsGroup(env, items)
+        "Changes" -> ChangesGroup(env, items)
+    }
+}
+
+/** The ways Review › Comments' Delete deletes: the comment at the caret, every resolved one, or every one. */
+private val DELETE_CHOICES = listOf(
+    "Delete" to JsonObject(emptyMap()),
+    "Delete All Resolved Comments" to buildJsonObject { put("resolved", true) },
+    "Delete All Comments in Document" to buildJsonObject { put("all", true) },
+)
+
+/**
+ * Review › Comments: New Comment, and Delete as a button with a menu (#104): the button deletes the comment at the
+ * caret; the menu adds every resolved comment, or every comment. The group's other commands keep their buttons, and
+ * those without an icon a More menu.
+ */
+@Composable
+private fun CommentsGroup(env: RibbonEnv, items: List<RibbonItem>) {
+    var dialog by remember { mutableStateOf<InsertDialog?>(null) }
+    dialog?.let { d -> InsertDialogView(d, { p -> dialog = null; env.onRunWith(d.command, p) }, { dialog = null }) }
+    val placed = setOf("review.newComment", "review.deleteComment")
+    val rest = items.filter { it.id !in placed }
+    val buttons = rest.filter { hasRibbonIcon(it.id) && !it.needsInput }
+    val more = rest - buttons.toSet()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        RibbonButton("review.newComment", env.label("review.newComment", "New Comment"), ButtonSize.Big, env.shortcut("review.newComment"), env.reason("review.newComment")) {
+            dialog = InsertDialog.NewComment
+        }
+        Column {
+            SplitMenuButton(
+                iconId = "review.deleteComment",
+                label = env.label("review.deleteComment", "Delete"),
+                checked = false,
+                disabledReason = env.reason("review.deleteComment"),
+                choices = DELETE_CHOICES.map { (label, params) -> MenuChoice(tr(label), "review.deleteComment", params) },
+                onClick = { env.onRun("review.deleteComment") },
+            ) { c -> env.onRunWith(c.command, c.params) }
+            for (item in buttons.take(2)) StatefulLabeledButton(item, env.state, env.onRun)
+        }
+        Column {
+            for (item in buttons.drop(2)) StatefulLabeledButton(item, env.state, env.onRun)
+            if (more.isNotEmpty()) CommandMenu(more, env.state, env.onRun) { open -> MoreLabeledButton(open) }
+        }
+    }
+}
+
+/** Review › Changes: the Accept and Reject split buttons, then Previous and Next Change. */
+@Composable
+private fun ChangesGroup(env: RibbonEnv, items: List<RibbonItem>) {
     @Composable fun decide(d: Decide) {
         val nextLabel = env.label(d.next, d.nextLabel)
         SplitMenuButton(

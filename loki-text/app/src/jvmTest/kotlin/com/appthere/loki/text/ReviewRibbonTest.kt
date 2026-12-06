@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.appthere.loki.text.engine.Engine
 import java.io.File
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -28,21 +31,35 @@ class ReviewRibbonTest {
     @AfterTest fun forgetTheView() = AppSettings.update { it.copy(view = null) }
 
     // A document with two tracked insertions apart, so a change is left after one is decided.
-    private fun ComposeUiTest.openReview(width: Int = 1400, reviewingPane: Boolean = false) {
-        if (reviewingPane) AppSettings.update { it.copy(view = KeptView(panes = setOf(PaneKind.Reviewing))) }
-        val file = File.createTempFile("loki-tracked-", ".docx").apply { delete(); deleteOnExit() }
+    private fun tracked(engine: Engine) {
+        fun track(on: Boolean) = engine.execute("review.trackChanges", buildJsonObject { put("value", on) })
+        track(true); engine.insertText("alpha")
+        track(false); engine.insertText(" plain ")
+        track(true); engine.insertText("bravo")
+    }
+
+    // Two comments, the second resolved.
+    private fun commented(engine: Engine) {
+        engine.insertText("Words to talk about.")
+        engine.execute("select.all")
+        engine.execute("review.newComment", buildJsonObject { put("text", "Open question") })
+        engine.execute("select.all")
+        val second = engine.execute("review.newComment", buildJsonObject { put("text", "Settled already") }).jsonObject.getValue("id").jsonPrimitive.int
+        engine.execute("review.resolveComment", buildJsonObject { put("id", second); put("value", true) })
+    }
+
+    private fun ComposeUiTest.openReview(width: Int = 1400, pane: PaneKind? = null, document: (Engine) -> Unit = ::tracked) {
+        pane?.let { p -> AppSettings.update { it.copy(view = KeptView(panes = setOf(p))) } }
+        val file = File.createTempFile("loki-review-", ".docx").apply { delete(); deleteOnExit() }
         Engine().use { engine ->
-            fun track(on: Boolean) = engine.execute("review.trackChanges", buildJsonObject { put("value", on) })
-            track(true); engine.insertText("alpha")
-            track(false); engine.insertText(" plain ")
-            track(true); engine.insertText("bravo")
+            document(engine)
             engine.execute("file.saveAs", buildJsonObject { put("path", file.path) })
         }
         setContent { Box(Modifier.size(width.dp, 800.dp)) { App(initialPath = file.path) } }
         waitUntil("the ribbon", 40_000) { onAllNodes(hasText("Review") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         // Through its action, as a screen reader does: on a phone the tab is scrolled out of sight, where a tap can't land.
         onAllNodes(hasText("Review") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil("the Review tab", 20_000) { onAllNodes(hasContentDescription("Accept and Move to Next")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("the Review tab", 20_000) { onAllNodes(hasContentDescription("Delete options")).fetchSemanticsNodes().isNotEmpty() || onAllNodes(hasContentDescription("Accept and Move to Next")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // The button does the most common thing, and moves on; its menu has the change alone and all of them.
@@ -74,11 +91,33 @@ class ReviewRibbonTest {
     // The button decides the change at the caret and moves on: the first insertion goes from the Reviewing pane, and
     // the second is still there to decide.
     @Test fun theButtonAcceptsTheChangeAndMovesOn() = runComposeUiTest {
-        openReview(reviewingPane = true)
+        openReview(pane = PaneKind.Reviewing)
         fun row(text: String) = onAllNodes(hasText(": $text", substring = true)).fetchSemanticsNodes().isNotEmpty()
         waitUntil("the Reviewing pane's rows", 20_000) { row("alpha") && row("bravo") }
         onAllNodes(hasContentDescription("Accept and Move to Next") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         waitUntil("the first change to be accepted", 20_000) { !row("alpha") }
         assertTrue(row("bravo"), "the next change is still there")
+    }
+
+    private fun ComposeUiTest.saysDeleted() =
+        waitUntil("how many were deleted", 20_000) { onAllNodes(hasText("1 comment deleted", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+    // Review › Comments (#104): Delete is a button with a menu, and Delete All Resolved Comments says how many went.
+    @Test fun deleteHasAMenuThatDeletesTheResolvedOnes() = runComposeUiTest {
+        openReview(document = ::commented)
+        onAllNodes(hasContentDescription("Delete") and hasClickAction()).onFirst().assertExists()
+        onAllNodes(hasContentDescription("Delete options") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("the Delete menu", 10_000) { onAllNodes(hasText("Delete All Comments in Document", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Delete All Resolved Comments", substring = true)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        saysDeleted()
+    }
+
+    // The Comments pane, with resolved comments shown, has Delete resolved at the top.
+    @Test fun theCommentsPaneDeletesTheResolvedOnes() = runComposeUiTest {
+        openReview(pane = PaneKind.Comments, document = ::commented)
+        waitUntil("Delete resolved", 20_000) { onAllNodes(hasText("Delete resolved") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Delete resolved") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        saysDeleted()
+        waitUntil("the button to go with the resolved comments", 10_000) { onAllNodes(hasText("Delete resolved")).fetchSemanticsNodes().isEmpty() }
     }
 }

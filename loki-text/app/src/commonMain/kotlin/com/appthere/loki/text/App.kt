@@ -879,8 +879,12 @@ private fun AppContent(
             if (formats.isEmpty()) status = tr("The clipboard is empty") else pasteSpecial = PasteSpecialRequest(formats, p)
             return
         }
+        // Deleting many comments at once says how many went (#104); the answer is read once the command has run.
+        val many = command == "review.deleteComment" && (p["resolved"] != null || p["all"] != null)
+        var answer: JsonElement? = null
         perform {
             val r = execute(command, p)
+            answer = r
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
@@ -891,6 +895,7 @@ private fun AppContent(
                 }
             }
         }
+        if (many && status.isEmpty()) status = deletedSummary(answer, resolvedOnly = (p["resolved"] as? JsonPrimitive)?.booleanOrNull == true)
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
     }
 
