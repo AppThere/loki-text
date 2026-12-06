@@ -30,6 +30,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
@@ -60,7 +62,10 @@ internal class CommentCard(
 )
 
 /** A comment and the replies to it, oldest first. */
-internal class CommentThread(val root: CommentCard, val replies: List<CommentCard>)
+internal class CommentThread(val root: CommentCard, val replies: List<CommentCard>) {
+    /** The comment that starts the thread, then its replies. */
+    val cards get() = listOf(root) + replies
+}
 
 private fun JsonElement?.str() = (this as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull.orEmpty()
 
@@ -121,13 +126,19 @@ internal fun commentActions(c: CommentCard, thread: CommentThread): List<Comment
  * its comment ([edits], by comment id) is saved, a typed [reply] is posted, and then the thread is resolved.
  */
 internal fun resolveSteps(thread: CommentThread, reply: String?, edits: Map<Int, String>): List<DialogStep> = buildList {
-    for (c in listOf(thread.root) + thread.replies) {
+    for (c in thread.cards) {
         val edit = edits[c.id] ?: continue
-        if (edit != c.text) add(DialogStep("review.editComment", buildJsonObject { put("id", c.id); put("text", edit) }))
+        if (edit != c.text) add(editStep(c, edit))
     }
-    reply?.trim()?.takeIf { it.isNotEmpty() }?.let { text -> add(DialogStep("review.reply", buildJsonObject { put("id", thread.root.id); put("text", text) })) }
+    reply?.trim()?.takeIf { it.isNotEmpty() }?.let { add(replyStep(thread, it)) }
     add(resolveStep(thread, true))
 }
+
+/** Save [text] as [c]'s. */
+internal fun editStep(c: CommentCard, text: String) = DialogStep("review.editComment", buildJsonObject { put("id", c.id); put("text", text) })
+
+/** Post [text] as a reply in [thread]. */
+internal fun replyStep(thread: CommentThread, text: String) = DialogStep("review.reply", buildJsonObject { put("id", thread.root.id); put("text", text) })
 
 /** Resolve ([resolved]) or reopen [thread], said outright: left out, the engine toggles, which a stale list could get wrong. */
 internal fun resolveStep(thread: CommentThread, resolved: Boolean) =
@@ -163,25 +174,36 @@ internal fun CommentsPane(
     }
     LaunchedEffect(revision) { delay(150); reload() }
 
-    // Runs a command, shows why it failed, and refreshes the list either way.
-    fun act(cmd: String, params: JsonObject, then: () -> Unit = {}) = scope.launch {
-        run(cmd, params).fold({ error = ""; then() }, { error = it.message ?: tr("Failed") })
+    // Where the keyboard goes when the thread it was in leaves the list (resolved while resolved ones are hidden).
+    val filterFocus = remember { FocusRequester() }
+
+    // Runs [steps] in order, stopping at the first that fails so a reply that wasn't posted never leaves its thread
+    // resolved; then refreshes the list. [done] runs and [announce] is read out only when every step ran. The status
+    // is cleared first, so the same message twice is read twice and an old one never stands under a later action.
+    fun runSteps(steps: List<DialogStep>, announce: String = "", done: () -> Unit = {}) = scope.launch {
+        status = ""
+        val failed = steps.firstNotNullOfOrNull { step -> run(step.command, step.params).exceptionOrNull() }
+        if (failed == null) { error = ""; status = announce; done() } else error = failed.message ?: tr("Failed")
         reload()
     }
 
-    // Runs [steps] in order, stopping at the first that fails so a reply that wasn't posted never leaves its thread
-    // resolved; [done] runs and [said] is announced only when every step ran.
-    fun actAll(steps: List<DialogStep>, said: String, done: () -> Unit) = scope.launch {
-        val failed = steps.firstNotNullOfOrNull { step -> run(step.command, step.params).exceptionOrNull() }
-        if (failed == null) { error = ""; status = said; done() } else error = failed.message ?: tr("Failed")
-        reload()
+    fun act(cmd: String, params: JsonObject, then: () -> Unit = {}) = runSteps(listOf(DialogStep(cmd, params)), done = then)
+
+    // Resolving or reopening [t]; with resolved threads hidden, a resolved one leaves the list, so the keyboard moves
+    // to the Resolved filter beside the title instead of being lost.
+    fun setResolved(t: CommentThread, steps: List<DialogStep>, done: () -> Unit) {
+        val resolving = !t.root.resolved
+        runSteps(steps, if (resolving) tr("Comment resolved") else tr("Comment reopened")) {
+            done()
+            if (resolving && !showResolved) filterFocus.requestFocus()
+        }
     }
 
     Surface(tonalElevation = 2.dp, modifier = modifier) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Comments"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                FilterChip(showResolved, { showResolved = !showResolved }, label = { Text(tr("Resolved")) })
+                FilterChip(showResolved, { showResolved = !showResolved }, label = { Text(tr("Resolved")) }, modifier = Modifier.focusRequester(filterFocus))
                 IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close comments pane"), modifier = Modifier.size(18.dp)) }
             }
             val draft = newText
@@ -202,7 +224,7 @@ internal fun CommentsPane(
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(shown, key = { it.root.id }) { t ->
-                    ThreadCard(t, ::act, ::actAll)
+                    ThreadCard(t, ::act) { steps, done -> setResolved(t, steps, done) }
                 }
             }
         }
@@ -213,18 +235,18 @@ internal fun CommentsPane(
 private fun ThreadCard(
     t: CommentThread,
     act: (String, JsonObject, () -> Unit) -> Unit,
-    actAll: (List<DialogStep>, String, () -> Unit) -> Unit,
+    setResolved: (steps: List<DialogStep>, done: () -> Unit) -> Unit,
 ) {
     var replying by remember { mutableStateOf<String?>(null) }
     // Edits in progress in this thread, by comment id: resolving saves them first.
     var edits by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     val resolve = {
-        if (t.root.resolved) actAll(listOf(resolveStep(t, false)), tr("Comment reopened")) {}
-        else actAll(resolveSteps(t, replying, edits), tr("Comment resolved")) { replying = null; edits = emptyMap() }
+        if (t.root.resolved) setResolved(listOf(resolveStep(t, false))) {}
+        else setResolved(resolveSteps(t, replying, edits)) { replying = null; edits = emptyMap() }
     }
     Surface(shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (c in listOf(t.root) + t.replies) {
+            for (c in t.cards) {
                 Column(Modifier.padding(start = if (c.id == t.root.id) 0.dp else 12.dp)) {
                     CommentBody(
                         c, commentActions(c, t), edits[c.id], act, resolve,
@@ -233,12 +255,10 @@ private fun ThreadCard(
                 }
             }
             val draft = replying
-            if (t.root.resolved) {
-                // Read-only: Reopen first to reply.
-            } else if (draft != null) {
+            if (draft != null) {
                 OutlinedTextField(draft, { replying = it }, label = { Text(tr("Reply")) }, modifier = Modifier.fillMaxWidth(), minLines = 1)
                 Row {
-                    TextButton(enabled = draft.isNotBlank(), onClick = { act("review.reply", buildJsonObject { put("id", t.root.id); put("text", draft.trim()) }) { replying = null } }) { Text(tr("Post")) }
+                    TextButton(enabled = draft.isNotBlank(), onClick = { replyStep(t, draft.trim()).let { act(it.command, it.params) { replying = null } } }) { Text(tr("Post")) }
                     TextButton(onClick = { replying = null }) { Text(tr("Cancel")) }
                 }
             } else {
@@ -265,21 +285,21 @@ private fun CommentBody(
     if (editing != null && CommentAction.Edit in actions) {
         OutlinedTextField(editing, { setEdit(it) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
         Row {
-            TextButton(onClick = { act("review.editComment", buildJsonObject { put("id", c.id); put("text", editing) }) { setEdit(null) } }) { Text(tr("Save")) }
+            TextButton(onClick = { editStep(c, editing).let { act(it.command, it.params) { setEdit(null) } } }) { Text(tr("Save")) }
             TextButton(onClick = { setEdit(null) }) { Text(tr("Cancel")) }
         }
     } else {
         Text(c.text, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
             // Keyed so the Resolve button is the same button once it reads Reopen, and keeps the keyboard focus.
-            for (a in actions) key(if (a == CommentAction.Reopen) CommentAction.Resolve else a) {
-                when (a) {
-                    CommentAction.GoTo -> c.anchor?.let { pos -> TextButton(onClick = { act("caret.set", buildJsonObject { put("pos", pos) }) {} }) { Text(tr("Go to")) } }
-                    CommentAction.Edit -> TextButton(onClick = { setEdit(c.text) }) { Text(tr("Edit")) }
-                    CommentAction.Resolve, CommentAction.Reopen ->
-                        TextButton(onClick = resolve) { Text(if (a == CommentAction.Resolve) tr("Resolve") else tr("Reopen")) }
-                    CommentAction.Delete -> TextButton(onClick = { act("review.deleteComment", buildJsonObject { put("id", c.id) }) {} }) { Text(tr("Delete")) }
+            for (a in actions) when (a) {
+                CommentAction.GoTo -> c.anchor?.let { pos -> TextButton(onClick = { act("caret.set", buildJsonObject { put("pos", pos) }) {} }) { Text(tr("Go to")) } }
+                CommentAction.Edit -> TextButton(onClick = { setEdit(c.text) }) { Text(tr("Edit")) }
+                // One keyed button for both, so it is the same button once Resolve reads Reopen and keeps the keyboard.
+                CommentAction.Resolve, CommentAction.Reopen -> key("resolve") {
+                    TextButton(onClick = resolve) { Text(if (a == CommentAction.Resolve) tr("Resolve") else tr("Reopen")) }
                 }
+                CommentAction.Delete -> TextButton(onClick = { act("review.deleteComment", buildJsonObject { put("id", c.id) }) {} }) { Text(tr("Delete")) }
             }
         }
     }

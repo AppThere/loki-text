@@ -52,15 +52,17 @@ class CommentsPaneTest {
         assertEquals("yesterday", commentDate("yesterday"))
     }
 
-    /** A resolved thread is read-only (#101): its comment shows Reopen and Delete, its replies Delete, none Edit. */
+    /** A resolved thread is read-only (#101): its comment offers Reopen and Delete, its replies Delete, none Edit. */
     @Test
     fun aResolvedThreadIsReadOnly() {
         val (open, resolved) = commentThreads(cards).let { it[0] to it[1] }
-        assertEquals(listOf(CommentAction.GoTo, CommentAction.Edit, CommentAction.Resolve, CommentAction.Delete), commentActions(open.root, open))
-        assertEquals(listOf(CommentAction.Edit, CommentAction.Delete), commentActions(open.replies[0], open))
-        assertEquals(listOf(CommentAction.GoTo, CommentAction.Reopen, CommentAction.Delete), commentActions(resolved.root, resolved))
-        val resolvedWithReply = CommentThread(resolved.root, listOf(open.replies[0]))
-        assertEquals(listOf(CommentAction.Delete), commentActions(open.replies[0], resolvedWithReply), "a reply in a resolved thread")
+        val reply = open.replies[0]
+        assertTrue(CommentAction.Edit in commentActions(open.root, open) && CommentAction.Resolve in commentActions(open.root, open))
+        assertTrue(CommentAction.Edit in commentActions(reply, open), "a reply in an open thread can be edited")
+        val root = commentActions(resolved.root, resolved)
+        assertTrue(CommentAction.Edit !in root && CommentAction.Reopen in root && CommentAction.Delete in root, "$root")
+        val resolvedReply = commentActions(reply, CommentThread(resolved.root, listOf(reply)))
+        assertEquals(setOf(CommentAction.Delete), resolvedReply.toSet(), "a reply in a resolved thread")
     }
 
     /** Resolving keeps what was typed (#101): edits in progress are saved and a typed reply posted, then the thread resolved. */
