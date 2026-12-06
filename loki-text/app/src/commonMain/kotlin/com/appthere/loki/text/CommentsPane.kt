@@ -116,6 +116,16 @@ internal fun deletedSummary(result: JsonElement?, resolvedOnly: Boolean): String
     }
 }
 
+/**
+ * What to say after [command] ran with [params] and answered [result]: how many comments went, when it deleted many at
+ * once (`review.deleteComment` with `resolved` or `all`); null for anything else.
+ */
+internal fun deletedManySummary(command: String, params: JsonObject, result: JsonElement?): String? {
+    fun on(key: String) = (params[key] as? JsonPrimitive)?.booleanOrNull == true
+    if (command != "review.deleteComment" || !(on("resolved") || on("all"))) return null
+    return deletedSummary(result, resolvedOnly = on("resolved"))
+}
+
 /** What a comment's row offers. */
 internal enum class CommentAction { GoTo, Edit, Resolve, Reopen, Delete }
 
@@ -208,6 +218,8 @@ internal fun CommentsPane(
         run("review.deleteComment", buildJsonObject { put("resolved", true) })
             .fold({ error = ""; status = deletedSummary(it, resolvedOnly = true) }, { error = it.message ?: tr("Failed") })
         reload()
+        // The button went with the resolved comments: the keyboard goes to the Resolved filter beside the title.
+        if (threads.none { it.root.resolved }) filterFocus.requestFocus()
     }
 
     // Resolving or reopening [t]; with resolved threads hidden, a resolved one leaves the list, so the keyboard moves

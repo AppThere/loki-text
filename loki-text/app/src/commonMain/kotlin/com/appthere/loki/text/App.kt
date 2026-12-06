@@ -880,7 +880,6 @@ private fun AppContent(
             return
         }
         // Deleting many comments at once says how many went (#104); the answer is read once the command has run.
-        val many = command == "review.deleteComment" && (p["resolved"] != null || p["all"] != null)
         var answer: JsonElement? = null
         perform {
             val r = execute(command, p)
@@ -895,7 +894,7 @@ private fun AppContent(
                 }
             }
         }
-        if (many && status.isEmpty()) status = deletedSummary(answer, resolvedOnly = (p["resolved"] as? JsonPrimitive)?.booleanOrNull == true)
+        if (status.isEmpty()) deletedManySummary(command, p, answer)?.let { status = it }
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
     }
 
@@ -977,6 +976,8 @@ private fun AppContent(
             }
         }
         if (!written && status.isNotEmpty()) return status.also { status = "" }
+        // It ran: deleting many comments at once says how many went (#104), as from the ribbon.
+        deletedManySummary(c.id, params, result)?.let { status = it }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
         // The failure has its dialog; a result beside it would read as success.
         if (showResult && !copyFailed && showsResult(c, result)) commandResult = c to result

@@ -59,7 +59,7 @@ class ReviewRibbonTest {
         waitUntil("the ribbon", 40_000) { onAllNodes(hasText("Review") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         // Through its action, as a screen reader does: on a phone the tab is scrolled out of sight, where a tap can't land.
         onAllNodes(hasText("Review") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil("the Review tab", 20_000) { onAllNodes(hasContentDescription("Delete options")).fetchSemanticsNodes().isNotEmpty() || onAllNodes(hasContentDescription("Accept and Move to Next")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("the Review tab", 20_000) { onAllNodes(hasContentDescription("Accept and Move to Next")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     // The button does the most common thing, and moves on; its menu has the change alone and all of them.
