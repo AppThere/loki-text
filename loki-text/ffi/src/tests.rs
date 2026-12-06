@@ -1233,3 +1233,39 @@ fn this_workspaces_patches_are_the_roots() {
 mod plurals;
 mod publish;
 mod zotero;
+
+/// Loki Text never draws subpixel text (its pages are bitmaps Compose scales and turns), so Screen Text Smoothing's
+/// `subpixel` is refused with the reason, directly and inside a dialog's steps, and the setting stays (#100).
+#[test]
+fn subpixel_text_smoothing_is_refused_with_the_reason() {
+    let s = loki_session_new();
+    let set = |value: &str| format!(r#"{{"command":"view.textSmoothing","params":{{"value":"{value}"}}}}"#);
+    assert_eq!(call(s, "engine.execute", Some(&set("grayscale")))["ok"], true);
+    let r = call(s, "engine.execute", Some(&set("subpixel")));
+    assert_eq!(r["ok"], false);
+    assert!(r["error"].as_str().unwrap_or_default().contains("subpixel"), "{r}");
+    let steps = format!(r#"{{"steps":[{}]}}"#, set("subpixel"));
+    assert_eq!(call(s, "loki.runSteps", Some(&steps))["ok"], false);
+    // Every other way a command reaches the engine: a drag's preview, the protocol's `command`, and the id itself.
+    assert_eq!(call(s, "loki.preview", Some(&set("subpixel")))["ok"], false);
+    assert_eq!(call(s, "command", Some(&set("subpixel")))["ok"], false);
+    assert_eq!(call(s, "view.textSmoothing", Some(r#"{"value":"subpixel"}"#))["ok"], false);
+    // SAFETY: from `loki_session_new`, not freed yet.
+    let smoothing = unsafe { (*s).inner.session.prefs.text_smoothing };
+    assert_eq!(smoothing, wordcraft_engine::cmd::view::TextSmoothing::Grayscale);
+    assert_eq!(call(s, "engine.execute", Some(&set("system")))["ok"], true);
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// Pages never get subpixel edges, whatever Screen Text Smoothing has stored (#100): a choice loaded from elsewhere,
+/// or upstream's egui rule that turns `subpixel` into LCD edges arriving in a merge, must not reach these bitmaps.
+#[test]
+fn pages_never_get_subpixel_edges_whatever_is_stored() {
+    use wordcraft_engine::cmd::view::TextSmoothing;
+    let mut sess = wordcraft_engine::Session::new(wordcraft_doc::Document::default());
+    for choice in [TextSmoothing::System, TextSmoothing::Grayscale, TextSmoothing::Subpixel] {
+        sess.prefs.text_smoothing = choice;
+        assert_eq!(render_options(&sess).lcd, None, "{choice:?}");
+    }
+}
