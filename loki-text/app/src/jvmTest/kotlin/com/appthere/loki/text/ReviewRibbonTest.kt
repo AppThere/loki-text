@@ -1,0 +1,69 @@
+package com.appthere.loki.text
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import com.appthere.loki.text.engine.Engine
+import java.io.File
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Review › Changes (#103): Accept and Reject are buttons with a menu, as in Word. */
+@OptIn(ExperimentalTestApi::class)
+class ReviewRibbonTest {
+    // A document with two tracked insertions apart, so a change is left after one is decided.
+    private fun ComposeUiTest.openReview(width: Int = 1400) {
+        val file = File.createTempFile("loki-tracked-", ".docx").apply { delete(); deleteOnExit() }
+        Engine().use { engine ->
+            fun track(on: Boolean) = engine.execute("review.trackChanges", buildJsonObject { put("value", on) })
+            track(true); engine.insertText("alpha")
+            track(false); engine.insertText(" plain ")
+            track(true); engine.insertText("bravo")
+            engine.execute("file.saveAs", buildJsonObject { put("path", file.path) })
+        }
+        setContent { Box(Modifier.size(width.dp, 800.dp)) { App(initialPath = file.path) } }
+        waitUntil("the ribbon", 40_000) { onAllNodes(hasText("Review") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        // Through its action, as a screen reader does: on a phone the tab is scrolled out of sight, where a tap can't land.
+        onAllNodes(hasText("Review") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("the Review tab", 20_000) { onAllNodes(hasContentDescription("Accept and Move to Next")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // The button does the most common thing, and moves on; its menu has the change alone and all of them.
+    @Test fun acceptAndRejectAreButtonsWithAMenu() = runComposeUiTest {
+        openReview()
+        for (verb in listOf("Accept", "Reject")) {
+            onAllNodes(hasContentDescription("$verb and Move to Next") and hasClickAction()).onFirst().assertExists()
+            onAllNodes(hasContentDescription("$verb and Move to Next options") and hasClickAction()).onFirst().performClick()
+            waitUntil("the $verb menu", 10_000) { onAllNodes(hasText("$verb This Change", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasText("$verb All Changes", substring = true)).onFirst().assertExists()
+            onAllNodes(hasText("$verb This Change", substring = true)).onFirst().performClick()
+        }
+    }
+
+    // On a tablet's or phone's one-row ribbon the check and the cross are the same buttons: they move on too, and
+    // Accept and Reject on their own wait in the group's panel, as they wait in the menus above.
+    @Test fun theTabletRibbonsButtonsMoveOnToo() = narrowButtonsMoveOn(800)
+
+    @Test fun thePhoneRibbonsButtonsMoveOnToo() = narrowButtonsMoveOn(390)
+
+    private fun narrowButtonsMoveOn(width: Int) = runComposeUiTest {
+        openReview(width)
+        for (verb in listOf("Accept", "Reject")) {
+            onAllNodes(hasContentDescription("$verb and Move to Next") and hasClickAction()).onFirst().assertExists()
+            assertTrue(onAllNodes(hasContentDescription(verb) and hasClickAction()).fetchSemanticsNodes().isEmpty(), "no button that only does $verb")
+        }
+    }
+}

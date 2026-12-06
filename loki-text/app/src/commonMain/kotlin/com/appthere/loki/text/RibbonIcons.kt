@@ -338,8 +338,8 @@ private fun iconFor(id: String): ImageVector? = when (id) {
     "review.trackChanges" -> Lucide.PencilLine
     "review.acceptAll" -> Lucide.CheckCheck
     "review.rejectAll" -> Lucide.X
-    "review.accept" -> Lucide.Check
-    "review.reject" -> Lucide.X
+    "review.accept", "review.acceptAndNext" -> Lucide.Check
+    "review.reject", "review.rejectAndNext" -> Lucide.X
     "review.nextChange" -> Lucide.ChevronRight
     "review.previousChange" -> Lucide.ChevronLeft
     "review.wordCount" -> Lucide.ALargeSmall

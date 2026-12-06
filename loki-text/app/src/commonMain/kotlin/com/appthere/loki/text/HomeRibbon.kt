@@ -72,6 +72,7 @@ fun hasCustomGroup(tab: String, group: String): Boolean = when (tab) {
     "Picture Format" -> group in PICTURE_GROUPS
     "Shape Format" -> group in SHAPE_GROUPS
     "Equation" -> group in EQUATION_GROUPS
+    "Review" -> group in REVIEW_GROUPS
     else -> false
 }
 
@@ -86,6 +87,7 @@ fun CustomGroup(tab: String, group: String, env: RibbonEnv, items: List<RibbonIt
         "Picture Format" -> PictureGroup(group, env)
         "Shape Format" -> ShapeGroup(group, env)
         "Equation" -> EquationGroup(group, env)
+        "Review" -> ReviewGroup(group, env, items)
         else -> HomeGroup(group, env)
     }
 }
