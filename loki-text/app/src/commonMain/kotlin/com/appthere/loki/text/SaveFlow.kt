@@ -45,12 +45,25 @@ internal sealed class SaveOutcome(val requests: List<JsonObject>) {
     class Saved(val result: JsonElement?, requests: List<JsonObject>, val upToDate: Boolean, val keepsAll: Boolean = true) :
         SaveOutcome(requests)
 
+    /** Nothing was written: the window refused it before the engine was asked; [why] says why. */
+    class Refused(val why: String) : SaveOutcome(emptyList())
+
     /** The engine wrote the app's copy, and it did not get from there to the person's file; [why] says what to tell them. */
     class CopyFailed(val why: String, requests: List<JsonObject>) : SaveOutcome(requests)
 }
 
-/** Does [command] save the document itself, so that it counts as saved afterwards? Exports and templates don't. */
-internal fun savesDocument(command: String): Boolean = command == "file.save" || command == "file.saveAs"
+/**
+ * Does [command] with [params] save the document itself, so that it counts as saved afterwards? Exports and templates
+ * don't, and nor does a Save or Save As with `copy` (Export a Copy): the document keeps its own file and unsaved state.
+ */
+internal fun savesDocument(command: String, params: JsonObject): Boolean =
+    (command == "file.save" || command == "file.saveAs") && !isCopy(params)
+
+/** Do [params] ask for a copy (`copy: true`), which leaves the document its own file? */
+internal fun isCopy(params: JsonObject): Boolean = (params["copy"] as? JsonPrimitive)?.booleanOrNull == true
+
+/** Why a copy can't go where the document's own file is. */
+internal fun copyOverOwnFile(): String = tr("A copy can't replace this document's own file. Choose another name or place, or use Save.")
 
 /** What to tell the person when a platform's copy to their file fails. */
 internal fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
@@ -175,7 +188,14 @@ internal suspend fun saveToUsersFile(
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     // Where the command will write, as far as can be told beforehand. A plain Save names no path: it writes the
     // document's own, if it has one. Asked with the engine held.
-    fun aim(): String? = path(params) ?: if (savesDocument(command)) path(engine.execute("file.info") as? JsonObject) else null
+    fun aim(): String? = path(params) ?: if (savesDocument(command, params)) path(engine.execute("file.info") as? JsonObject) else null
+    // A copy (Export a Copy) never goes over the document's own file: that would put the unsaved text there while the
+    // document still counts as unsaved. Compared where the files really go, so a staged copy is caught too.
+    if (isCopy(params)) {
+        val own = engineLock.withLock { withContext(Dispatchers.Default) { path(engine.execute("file.info") as? JsonObject) } }
+        val to = path(params)
+        if (own != null && to != null && withContext(Dispatchers.Default) { destination(own) == destination(to) }) return SaveOutcome.Refused(copyOverOwnFile())
+    }
     while (true) {
         val target = engineLock.withLock { withContext(Dispatchers.Default) { aim() } }
         val turn = turnFor(withContext(Dispatchers.Default) { target?.let(destination).orEmpty() })
@@ -206,7 +226,7 @@ private suspend fun writeAndSend(
                 return@withContext null
             }
             var abandon: () -> Unit = {}
-            if (savesDocument(command) && target != null) abandon = prepare(target) ?: return@withContext null
+            if (savesDocument(command, params) && target != null) abandon = prepare(target) ?: return@withContext null
             val result = try {
                 engine.execute(command, params)
             } catch (e: Throwable) {
@@ -218,7 +238,7 @@ private suspend fun writeAndSend(
             val to = if (wrote) path(answer) ?: path(params) else null
             if (to == null) abandon()
             // Held in the same turn with the engine as the save, so nothing sees it as saved in between.
-            val held = if (to != null && savesDocument(command)) engine.call("loki.holdUnsaved") else null
+            val held = if (to != null && savesDocument(command, params)) engine.call("loki.holdUnsaved") else null
             Written(result, to, held, runCatching { engine.uiRequests() }.getOrDefault(emptyList()))
         }
     }
@@ -230,7 +250,7 @@ private suspend fun writeAndSend(
     val why = withContext(Dispatchers.IO) {
         // What became of the file after a crash in the copy isn't known.
         // Only the kind of failure is logged: the path and the exception's message name the person's document.
-        runCatching { publish(path, savesDocument(command)) }.getOrElse { println("copying a file failed: ${it::class.simpleName}"); fileMayBeDamaged() }
+        runCatching { publish(path, savesDocument(command, params)) }.getOrElse { println("copying a file failed: ${it::class.simpleName}"); fileMayBeDamaged() }
     }
     if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
     val held = written.held as? JsonObject

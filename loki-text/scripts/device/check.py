@@ -10,11 +10,13 @@ Each check starts from a stopped app with no recovery copies. It prints PASS or 
 non-zero if any failed. Needs the app and Test Drive installed (README.md).
 """
 
+import io
 import sys
 import time
+import zipfile
 
 from device import (DRIVE, PKG, adb, crashes, focus_page, force_stop, has, key, launch, mode, recovery_copies, root,
-                    swipe_away, tap, tasks, typing, wait, drive_text)
+                    swipe_away, tap, tasks, typing, wait, drive_bytes, drive_text)
 
 
 class Failed(Exception):
@@ -114,7 +116,9 @@ def save_to_drive(name):
     if not has('Files from Test Drive'):
         tap('Show roots')
         tap('Test Drive')
-    tap('Untitled.docx')
+    # The suggested name (Document1.docx, …, since untitled windows are numbered); the drive was emptied, so it is the
+    # only .docx on screen.
+    tap('.docx', exact=False)
     key('MOVE_END')
     for _ in range(20):
         key('DEL')
@@ -152,6 +156,43 @@ def saving_through_a_provider():
     expect(within(15, lambda: same_text(drive_text('check.docx'), 'alpha bravo charlie')), 'the next save did not get to the file')
 
 
+def drive_has(name, text):
+    """Whether the drive's .odt [name] holds [text] (an OpenDocument file is a zip with its text in content.xml)."""
+    data = drive_bytes(name)
+    if data is None:
+        return False
+    try:
+        return text in zipfile.ZipFile(io.BytesIO(data)).read('content.xml').decode()
+    except (zipfile.BadZipFile, KeyError):
+        return False
+
+
+def exporting_a_copy_keeps_the_document():
+    """File › Export a Copy (#102) writes the copy through the provider and leaves the document its own file and its
+    unsaved changes: the next Save goes to the document's file, not the copy."""
+    adb('shell', f'rm -rf {DRIVE}/files/docs')
+    mode('ok')
+    fresh('alpha bravo')
+    save_to_drive('own.docx')
+    expect(within(15, lambda: same_text(drive_text('own.docx'), 'alpha bravo')), f'saved: the file holds {drive_text("own.docx")!r}')
+    typing(' charlie')
+
+    tap('Menu')
+    tap('Export a Copy…')
+    tap('OpenDocument text (.odt)')
+    wait('SAVE')
+    if not has('Files from Test Drive'):
+        tap('Show roots')
+        tap('Test Drive')
+    tap('SAVE')
+    expect(within(15, lambda: drive_has('own.odt', 'charlie')), 'the copy did not reach the drive with the latest text')
+    expect(same_text(drive_text('own.docx'), 'alpha bravo'), f'the copy changed the document\'s file: {drive_text("own.docx")!r}')
+
+    tap('Save')
+    expect(within(15, lambda: same_text(drive_text('own.docx'), 'alpha bravo charlie')),
+           f'Save after the copy did not go to the document\'s own file: {drive_text("own.docx")!r}')
+
+
 CHECKS = [
     back_asks_and_cancel_keeps_the_window,
     back_dont_save_closes_and_keeps_nothing,
@@ -159,6 +200,7 @@ CHECKS = [
     home_keeps_the_latest_typing,
     a_swipe_in_recents_keeps_the_latest_typing,
     saving_through_a_provider,
+    exporting_a_copy_keeps_the_document,
 ]
 
 
