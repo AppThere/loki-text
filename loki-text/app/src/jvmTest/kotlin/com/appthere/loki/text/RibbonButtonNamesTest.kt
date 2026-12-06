@@ -38,6 +38,9 @@ class RibbonButtonNamesTest {
     @Test fun aToggleSaysWhetherItIsOn() = runComposeUiTest {
         openRibbon()
         onAllNodes(button("Undo") and noState).onFirst().assertExists()
+        // Bold says it is a toggle once the app has read the command state, a moment after the ribbon first shows (#115).
+        val toggle = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
+        waitUntil("Bold to say it is a toggle", 20_000) { onAllNodes(button("Bold") and toggle).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(button("Bold") and state(ToggleableState.Off)).onFirst().assertExists().performClick()
         waitUntil("Bold to be on", 20_000) { onAllNodes(button("Bold") and state(ToggleableState.On)).fetchSemanticsNodes().isNotEmpty() }
     }
