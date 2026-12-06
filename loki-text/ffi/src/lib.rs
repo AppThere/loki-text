@@ -421,7 +421,9 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
 fn render_options(sess: &wordcraft_engine::Session) -> wordcraft_render::RenderOptions {
     use wordcraft_engine::cmd::view::ReadPageColor;
     let v = &sess.view;
-    let mut opts = wordcraft_render::RenderOptions { text_darkening: cfg!(target_os = "macos"), ..Default::default() };
+    // macOS's default text smoothing there, none elsewhere.
+    let text_darkening = if cfg!(target_os = "macos") { 1.0 } else { 0.0 };
+    let mut opts = wordcraft_render::RenderOptions { text_darkening, ..Default::default() };
     opts.display.marks = v.marks;
     opts.display.always = sess.prefs.marks;
     opts.display.placeholders = true;
