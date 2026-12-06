@@ -868,7 +868,7 @@ private fun SimpleRibbon(
             }
             if (shown.name == "Home" && styles.isNotEmpty()) StylesButton(styles, currentStyle(styles, state), onApplyStyle)
             for (g in shown.groups) {
-                val featured = g.items.filter { hasRibbonIcon(it.id) && !it.needsInput }
+                val featured = g.items.filter { hasRibbonIcon(it.id) && !it.needsInput && it.id !in narrowPanelOnly(shown.name) }
                 val panel = hasCustomGroup(shown.name, g.name) || hasGroupExtras(shown.name, g.name)
                 val rest = g.items - featured.toSet()
                 if (featured.isEmpty() && !panel && rest.isEmpty()) continue
