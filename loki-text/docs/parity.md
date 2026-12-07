@@ -257,10 +257,10 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saving on Android and iOS**: the engine writes a copy in the app's storage, which is then sent to the picked file.
   The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); `SaveFlow.kt`,
-  and on Android `Staging.kt` and `SafeCopy.kt`, apply them. A document stays unsaved (`loki.holdUnsaved`) until the
+  `Staging.kt` and `SafeCopy.kt` apply them. A document stays unsaved (`loki.holdUnsaved`) until the
   user's file holds all of it (`loki.confirmSaved`). While a save is on its way the window doesn't close or change
   documents. A failure is said in a dialog, and a version that never reached its file opens as unsaved, saying so. iOS
-  follows only part of the rules and is not compiled. Not tried on a device or with a cloud provider.
+  uses the same rules (its limits are in `saving.md`) but has not been run. Not tried with a cloud provider.
 * **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
