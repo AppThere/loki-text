@@ -20,11 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,8 +39,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,21 +54,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.geometry.Offset
@@ -90,17 +73,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.Key
 import com.appthere.loki.text.engine.SelectionGeometry
 import androidx.compose.ui.unit.dp
@@ -113,13 +93,10 @@ import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
 import com.appthere.loki.kit.*
 import com.appthere.loki.text.engine.EngineException
-import com.appthere.loki.text.engine.PageSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.Channel
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.composables.icons.lucide.Search
@@ -136,37 +113,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import kotlin.math.ceil
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 
 /** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
 expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
-
-/** The desk the pages sit on. */
-private val DESK_COLOR = Color(0xFFD1D4E3)
-private val DESK_COLOR_DARK = Color(0xFF12141B)
-
-/** Focus puts the document on black, so nothing but the page draws the eye. */
-private val FOCUS_DESK = Color(0xFF000000)
-
-/**
- * The colour a page's paper comes out on screen: the engine's [paper] (which follows the page colour, Read Mode and
- * Dark Mode) under the app's [tint], laid on as it is over the strips. For what stands in for pages not drawn.
- */
-private fun pagePaper(paper: String?, tint: Color?): Color {
-    val drawn = paper?.let { formColor(it) } ?: Color.White
-    return if (tint == null) drawn else Color(drawn.red * tint.red, drawn.green * tint.green, drawn.blue * tint.blue)
-}
-
-/** The app's own tint over [page] for the screen paper colour [name]; null for none. The engine says where it goes. */
-private fun pageTint(page: PageSize?, name: String?): Color? =
-    if (page?.takesScreenTint == false) null else paperTint(name)?.let { formColor(it) }
-
-/** Paper darker than this (relative luminance) takes a light caret and grid. */
-private const val DARK_PAPER_LUMINANCE = 0.18f
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -176,9 +128,6 @@ private val EXPORTS = EXPORT_EXTENSIONS.keys
 private val PANE_READS = setOf("nav.headings", "nav.search", "review.comments", "styles.list", "edit.clipboardItems", "review.changes", "file.accessibility", "styles.inspect", "arrange.selectionPane")
 
 /** Narrower than this, a page (8.5 in) doesn't fit with its margins, and the text reflows instead. */
-
-/** Widest line of reflowed text, in points: about 90 characters at body size. */
-private const val MAX_WEB_WIDTH_PT = 640f
 
 /** Everything one render publishes together. */
 private class Snapshot(
@@ -214,7 +163,7 @@ private fun <T> warnOnce(what: String, e: Throwable, fallback: T): T {
 }
 
 /** Low enough that One Page fits a whole sheet on a phone. */
-private const val MIN_ZOOM = 0.25f
+internal const val MIN_ZOOM = 0.25f
 private const val MAX_ZOOM = 2f
 
 /** The zoom percentages the page area draws on a screen of [density]: what the Zoom dialog takes. */
@@ -524,7 +473,6 @@ private fun AppContent(
     val pageOrigin = remember { mutableStateMapOf<Int, Offset>() }
     var viewportOrigin by remember { mutableStateOf(Offset.Zero) }
     val screenDensity = pageDensity.density
-    val scale = pagePxPerPt(zoom, screenDensity)
     // From the engine's word count; of the selection when there is one.
     var counts by remember { mutableStateOf<Counts?>(null) }
 
@@ -1130,61 +1078,6 @@ private fun AppContent(
     // Any change to the document or the view (an edit, an accept, undo, zoom) takes a shown tip away: what it named may be
     // gone. A tip still waiting is left to come: it asks the engine after the change, so it reads what is there then.
     LaunchedEffect(revision) { changeTips.clearShown() }
-    // What the pages (PageView.kt) ask of the app.
-    val pageHost = object : PageHost {
-        override val appScope = scope
-        override val pointer = pagePointer
-        override val mouse = mouseHost
-        override val tips = changeTips
-        override val tapSlop = tapSlopPx
-        override val shownSelection get() = selection
-        override val commands get() = commandState
-        override val section get() = sectionInfo
-        override val cropping get() = cropMode
-        override val tool get() = tableTool
-        override fun say(text: String) { status = text }
-        override fun hintAfterStroke(tool: String) { if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool) }
-        override suspend fun command(command: String, params: JsonObject) = runCommand(command, params)
-        override suspend fun edit(block: Engine.() -> Unit) = perform(block = block)
-        override suspend fun awaitEngine() = engineLock.withLock { }
-        // Picks the picture, shape or text box under a press, if any (a press elsewhere is a caret placement).
-        override suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
-            val picked = engineLock.withLock {
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        val r = engine.execute("select.objectAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
-                        r?.get("selected")?.jsonPrimitive?.booleanOrNull == true
-                    }.getOrDefault(false)
-                }
-            }
-            if (picked) revision++
-            return picked
-        }
-        // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
-        override suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
-            val entered = engineLock.withLock {
-                withContext(Dispatchers.Default) {
-                    runCatching {
-                        val r = engine.execute("hf.enterAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
-                        r?.get("entered")?.jsonPrimitive?.contentOrNull != null
-                    }.getOrDefault(false)
-                }
-            }
-            if (entered) revision++
-            return entered
-        }
-        // What the engine says about the word at the caret, for the context menu.
-        override suspend fun hasIssueAtCaret(): Boolean =
-            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
-        override suspend fun openContextMenu(page: Int, at: Offset) {
-            val (issue, synonyms) = engineLock.withLock {
-                withContext(Dispatchers.Default) {
-                    parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()) to parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull())
-                }
-            }
-            pagePointer.ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
-        }
-    }
     // With a voice of its own the app reads the sentences, and the engine's player only keeps the place.
     LaunchedEffect(Unit) {
         if (speech != null) engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.speechVoice", buildJsonObject { put("own", true) }) } } }
@@ -1582,236 +1475,421 @@ private fun AppContent(
         }
     }
     val quickAccess: @Composable () -> Unit = { fileMenu(); quickCommands() }
+    // What the page areas (PageAreaView.kt) and their pages (PageView.kt) ask of the app. One value, so that their lambdas
+    // capture it and not the state behind it: Android's verifier refuses a method that has captured too much (#118, #119).
+    val screenPageDensity = pageDensity
+    val pageHost = object : PageAreaHost {
+        override val appScope = scope
+        override val pointer = pagePointer
+        override val mouse = mouseHost
+        override val tips = changeTips
+        override val tapSlop = tapSlopPx
+        override val shownSelection get() = selection
+        override val commands get() = commandState
+        override val section get() = sectionInfo
+        override val cropping get() = cropMode
+        override val tool get() = tableTool
+        override fun say(text: String) { status = text }
+        override fun hintAfterStroke(tool: String) { if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool) }
+        override suspend fun command(command: String, params: JsonObject) = runCommand(command, params)
+        override suspend fun edit(block: Engine.() -> Unit) = perform(block = block)
+        override suspend fun awaitEngine() = engineLock.withLock { }
+        // Picks the picture, shape or text box under a press, if any (a press elsewhere is a caret placement).
+        override suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+            val picked = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val r = engine.execute("select.objectAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
+                        r?.get("selected")?.jsonPrimitive?.booleanOrNull == true
+                    }.getOrDefault(false)
+                }
+            }
+            if (picked) revision++
+            return picked
+        }
+        // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
+        override suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+            val entered = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val r = engine.execute("hf.enterAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
+                        r?.get("entered")?.jsonPrimitive?.contentOrNull != null
+                    }.getOrDefault(false)
+                }
+            }
+            if (entered) revision++
+            return entered
+        }
+        // What the engine says about the word at the caret, for the context menu.
+        override suspend fun hasIssueAtCaret(): Boolean =
+            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
+        override suspend fun openContextMenu(page: Int, at: Offset) {
+            val (issue, synonyms) = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()) to parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull())
+                }
+            }
+            pagePointer.ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
+        }
+        override val pageDensity = screenPageDensity
+        override val drawn get() = pages
+        override val view get() = viewState
+        override val dark get() = darkTheme
+        override val tintName get() = paperColor
+        override var pinchScale get() = pinch; set(value) { pinch = value }
+        override val shownZoom get() = zoom
+        override val ruler get() = rulerInfo
+        override val path get() = docPath
+        override val viewReady get() = viewRestored
+        override val panes get() = paneWindows
+        override val gapPx get() = pageGapPx
+        override val syncing get() = syncScroll
+        override val window get() = windowHost
+        override val origins get() = pageOrigin
+        override var areaOrigin get() = viewportOrigin; set(value) { viewportOrigin = value }
+        override val format get() = formatState
+        override val fonts get() = fontFamilies
+        override val selectionToolbarAllowed get() = readAloud?.playing != true && selection.rects.isNotEmpty() && selection.obj == null &&
+            pagePointer.ctxMenu == null && !pagePointer.handleDragging && !mouseSelecting && commandState.disabled["format.bold"] == null &&
+            fontDialog == null && paraDialog == null && pageDialog == null && !symbolDialog && !dateDialog && columnsDialog == null &&
+            dropCapDialog == null && tabsDialog == null && bordersDialog == null && zoomDialog == null && !manageStyles && listLevels == null &&
+            listDialog == null && commandForm == null && commandResult == null && showCommands == null
+        override fun viewportSized(size: IntSize) { viewportPx = size }
+        override fun zoomPinched(target: Float) { pinchPending = true; scope.launch { setZoom(target) } }
+        override suspend fun reflowTo(widthPt: Float, heightPt: Float) {
+            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.setViewport(widthPt, heightPt) } } }
+            revision++
+        }
+        override suspend fun fitViewTo(areaDp: Float) {
+            // Asked of the engine: the picture of the view may not show the kept one yet.
+            val (shown, paper) = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching { parseViewState(engine.execute("view.state")) to parseRulerInfo(engine.execute("layout.section"))?.pageW }.getOrNull()
+                }
+            } ?: return
+            if (paper == null) return
+            val fits = pageFits(paper, shown.zoom, shown.fit, areaDp)
+            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
+            val switch = when {
+                !fits && inMode("print") -> "web" to "view.webLayout"
+                fits && autoWeb && inMode("web") -> "print" to "view.printLayout"
+                else -> null
+            }
+            if (!fits && switch != null) autoWeb = true else if (fits) autoWeb = false
+            if (switch != null) {
+                viewKeeper.windowSets(switch.first)
+                // In a scope of its own: another change of width mustn't cut the switch off half done.
+                scope.launch { runCommand(switch.second) }
+            }
+        }
+        // The page takes its keys before the rest of the window does.
+        override fun pageKey(e: KeyEvent): Boolean {
+            if (tableTool != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
+                setTableTool(null)
+                return true
+            }
+            if (viewState.ink != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
+                // Puts the pen down, as the Draw tab's Select does.
+                scope.launch { runCommand("draw.select") }
+                return true
+            }
+            // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
+            val k = shortcutCommand(e, keyMap) ?: keyCommand(e) ?: return false
+            runKey(k)
+            return true
+        }
+    }
+    // The window's lambdas below reach commands through these values, so that each captures one thing and not the state
+    // behind it: Android's verifier refuses a method that has captured too much (#118, #119).
+    val send: (String, JsonObject) -> Unit = { id, params -> scope.launch { runCommand(id, params) } }
+    val sendAny: (String) -> Unit = { id -> scope.launch { runAny(id) } }
+    val sendKey: (KeyCommand) -> Unit = ::runKey
+    val sendZoom: (Float) -> Unit = { z -> scope.launch { setZoom(z.coerceIn(MIN_ZOOM, maxZoomFor(screenDensity))) } }
+    val pickTableTool: (String?) -> Unit = ::setTableTool
+    // About, printing, the document, other windows, languages, recovery copies and templates.
+    val fileDialogs: @Composable () -> Unit = {
+        if (showAbout) AboutDialog { showAbout = false }
+        if (showUpdates) UpdatesDialog { showUpdates = false }
+        if (printDialog) PrintDialog(
+            preview = { page ->
+                engineLock.withLock {
+                    withContext(Dispatchers.Default) { runCatching { engine.renderPage(page, PREVIEW_SCALE)?.let { rgbaToImageBitmap(it.width, it.height, it.rgba) } }.getOrNull() }
+                }
+            },
+            totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
+            onPrint = { o -> printDialog = false; scope.launch { printWith(o) } },
+            onDismiss = { printDialog = false },
+        )
+        if (infoDialog) InfoDialog(docInfo, infoError, ::saveProperties) { infoDialog = false; docInfo = null }
+        recipients?.let { RecipientsDialog(it, recipientsError, ::saveRecipients) { recipients = null } }
+        keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
+        ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
+        switchWindows?.let { list ->
+            WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved, shownNumber), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
+        }
+        pickSideBySide?.let { list ->
+            WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
+        }
+        if (exportCopyDialog) ExportCopyDialog(onPick = { format ->
+            exportCopyDialog = false
+            scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
+        }, onDismiss = { exportCopyDialog = false })
+        if (languageDialog) LanguageDialog(onPick = { code ->
+            languageDialog = false
+            AppSettings.update { it.copy(language = code) }
+            scope.launch { I18n.load(code) }
+        }) { languageDialog = false }
+        var recoveryOffered by remember { mutableStateOf(false) }
+        // After what the window has to say about its document: the offer would cover it.
+        val telling = saveFailure != null || openFailure != null
+        LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
+            if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
+                recoveryOffered = true
+                // The start screen lists them itself.
+                if (!start) recoverDialog = true
+            }
+        }
+        if (recoverDialog) RecoveryDialog(
+            recovery, ::restoreCopy, ::discardCopy,
+            restoreWaits = if (savesUnderWay > 0) tr("Wait for the save to finish, then try again.") else null,
+        ) { recoverDialog = false }
+        if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
+    }
+    // The all-commands list, a command's form and its answer.
+    val commandDialogs: @Composable () -> Unit = {
+        showCommands?.let { section ->
+            AllCommandsDialog(
+                shownCatalog, LOKI_PROFILE, section.ifEmpty { null }, commandState.disabled, commandState.on,
+                icon = { id -> if (hasRibbonIcon(id)) RibbonIcon(id) },
+                // Home's groups in the ribbon's order; the other tabs keep the engine's.
+                groupRank = { tab, group -> if (tab == "Home") HOME_GROUP_ORDER.indexOf(group).let { if (it < 0) HOME_GROUP_ORDER.size else it } else 0 },
+                onRun = { id -> sendAny(id) },
+                onOptions = { id -> commandForm = catalogById[id] },
+                onDismiss = { showCommands = null },
+            )
+        }
+        // The form opens once the current values it starts with have been read (a moment, or none for most commands).
+        val formStart = formInitial
+        commandForm?.let { c ->
+            if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> pickFile(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
+        }
+        commandResult?.let { (c, result) ->
+            ResultDialog(c, result, onChange = if (c.hasParams) ({ commandResult = null; commandForm = c }) else null, onDismiss = { commandResult = null })
+        }
+    }
+    // The list definition, Zotero's questions and what couldn't be done.
+    val listAndNoticeDialogs: @Composable () -> Unit = {
+        listLevels?.let { start ->
+            DefineListDialog(
+                start,
+                styleEntries.filter { (it.type == "paragraph" || it.type == "linked") && !it.hidden }.map { it.id to it.name }.sortedBy { it.second },
+                onApply = { p -> listLevels = null; send("list.define", p) },
+                onDismiss = { listLevels = null },
+            )
+        }
+        zoteroQuestion?.let { q ->
+            ZoteroQuestionDialog(q) { button ->
+                if (zoteroAnswering) return@ZoteroQuestionDialog
+                zoteroAnswering = true
+                scope.launch {
+                    perform(requests = false) { execute("ui.zotero.answer", buildJsonObject { put("button", button) }) }
+                    zoteroQuestion = null
+                    zoteroAnswering = false
+                }
+            }
+        }
+        zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
+        saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
+        openFailure?.let { SaveFailureDialog(it, tr("Couldn't open")) { openFailure = null } }
+        pickFailure.value?.let { SaveFailureDialog(it, tr("Couldn't use that file")) { pickFailure.value = null } }
+    }
+    // Paste Special, lists, styles, and the Insert, Layout and Format dialogs.
+    val formatDialogs: @Composable () -> Unit = {
+        pasteSpecial?.let { req ->
+            PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; send("edit.pasteSpecial", p) }, onDismiss = { pasteSpecial = null })
+        }
+        when (listDialog) {
+            "para.defineBullet" -> DefineBulletDialog({ p -> listDialog = null; send("para.defineBullet", p) }, { listDialog = null })
+            "para.defineNumber" -> DefineNumberDialog({ p -> listDialog = null; send("para.defineNumber", p) }, { listDialog = null })
+            "para.setNumberingValue" -> NumberingValueDialog({ p -> listDialog = null; send("para.setNumberingValue", p) }, { listDialog = null })
+        }
+        if (manageStyles) {
+            ManageStylesDialog(
+                styleEntries, stylesAlphabetical, { stylesAlphabetical = it },
+                run = { cmd, p -> send(cmd, p) },
+                onModify = { modifyStyle = it },
+                onNew = { newStyleBase = it; newStyleOpen = true },
+                onClose = { manageStyles = false },
+            )
+        }
+        modifyStyle?.let { st ->
+            ModifyStyleDialog(st, onApply = { p ->
+                modifyStyle = null
+                if (p.isNotEmpty()) send("styles.modify", p)
+            }, onDismiss = { modifyStyle = null })
+        }
+        if (newStyleOpen) {
+            NewStyleDialog(newStyleBase?.name, onCreate = { p ->
+                newStyleOpen = false
+                send("styles.create", p)
+            }, onDismiss = { newStyleOpen = false })
+        }
+        pageDialog?.let { start ->
+            PageSetupDialog(start, onApply = { changes ->
+                pageDialog = null
+                if (changes.isNotEmpty()) send("layout.pageLayout", changes)
+            }, onDismiss = { pageDialog = null })
+        }
+        if (symbolDialog) SymbolDialog(recentSymbols, fontFamilies, onInsert = { p, symbol ->
+            recentSymbols = withRecentSymbol(recentSymbols, symbol)
+            send("insert.symbol", p)
+        }, onDismiss = { symbolDialog = false })
+        if (dateDialog) DateTimeDialog(dateChoice, formatsFor = { language ->
+            engineLock.withLock { withContext(Dispatchers.Default) { parseDateFormats(runCatching { engine.call("loki.dateFormats", buildJsonObject { put("language", language) }) }.getOrNull()) } }
+        }, onInsert = { choice, p ->
+            dateDialog = false; dateChoice = choice
+            send("insert.dateTime", p)
+        }, onDismiss = { dateDialog = false })
+        columnsDialog?.let { start ->
+            ColumnsDialog(start, selected = start.apply == "selection", onApply = { p ->
+                columnsDialog = null
+                send("layout.columns", p)
+            }, onDismiss = { columnsDialog = null })
+        }
+        tabsDialog?.let { start ->
+            TabsDialog(start, onApply = { p ->
+                tabsDialog = null
+                if (p != null) send("para.tabs", p)
+            }, onDismiss = { tabsDialog = null })
+        }
+        bordersDialog?.let { start ->
+            BordersDialog(start, onApply = { steps ->
+                bordersDialog = null
+                // Borders and shading changed together are one Undo.
+                if (steps.size > 1) scope.launch { perform { call("loki.runSteps", stepsParams(steps)) } }
+                else steps.singleOrNull()?.let { send(it.command, it.params) }
+            }, onDismiss = { bordersDialog = null })
+        }
+        zoomDialog?.let { start ->
+            ZoomDialog(start, zoomRange(screenDensity), onApply = { p ->
+                zoomDialog = null
+                send("view.zoom", p)
+            }, onDismiss = { zoomDialog = null })
+        }
+        dropCapDialog?.let { start ->
+            DropCapDialog(start, fontFamilies, onApply = { p ->
+                dropCapDialog = null
+                send("insert.dropCap", p)
+            }, onDismiss = { dropCapDialog = null })
+        }
+        paraDialog?.let { start ->
+            ParagraphDialog(start, onApply = { changes ->
+                paraDialog = null
+                if (changes.isNotEmpty()) send("para.set", changes)
+            }, onDismiss = { paraDialog = null })
+        }
+        fontDialog?.let { start ->
+            FontDialog(start, fontFamilies, onApply = { changes ->
+                fontDialog = null
+                if (changes.isNotEmpty()) send("format.set", buildJsonObject { put("props", changes) })
+            }, onDismiss = { fontDialog = null })
+        }
+    }
+    // A recovery copy on its way in, and the question about unsaved changes.
+    val unsavedDialogs: @Composable () -> Unit = {
+        if (restoreLoading) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+            Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
+                Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                    Text(tr("Opening the recovery copy…"), Modifier.announces())
+                }
+            }
+        }
+        pendingAction?.let { action ->
+            val keptLess = pendingKeptLess
+            AlertDialog(
+                onDismissRequest = { pendingAction = null },
+                title = { Text(if (keptLess) tr("Not all of it was saved") else tr("Save changes?")) },
+                text = {
+                    Text(
+                        if (keptLess) tr("The format you saved in doesn't keep everything in this document, so it still has changes that are not saved. Save it as a Word document to keep all of it.")
+                        else tr("This document has changes that are not saved. If you don't save them, they will be lost."),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingAction = null
+                        scope.launch {
+                            val outcome = saveDocument(asWord = keptLess)
+                            pendingKeptLess = outcome is SaveOutcome.Saved && !outcome.keepsAll
+                            when {
+                                outcome is SaveOutcome.Saved && outcome.upToDate -> action()
+                                // Saved, but changed meanwhile, or as a copy that keeps less: asked again, about what is
+                                // unsaved now.
+                                pendingKeptLess || savedBehind -> pendingAction = action
+                            }
+                        }
+                    }) { Text(if (keptLess) tr("Save as Word Document") else tr("Save")) }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = {
+                            pendingAction = null
+                            // The changes are given up, so their recovery copy goes too.
+                            scope.launch {
+                                engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
+                                docPath?.let { withContext(Dispatchers.Default) { usersFiles.discard(it) } }
+                                action()
+                            }
+                        }) { Text(tr("Don't save")) }
+                        TextButton(onClick = { pendingAction = null }) { Text(tr("Cancel")) }
+                    }
+                },
+            )
+        }
+    }
+    val startScreenView: @Composable () -> Unit = {
+        if (start) StartScreen(
+            recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
+            recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
+            personalTemplates = personalTemplates,
+            onNew = { start = false },
+            onTemplate = ::newFromTemplate,
+            onBrowseTemplate = ::browseTemplate,
+            onMoreTemplates = { templateDialog = true },
+            onOpen = {
+                scope.launch {
+                    // Cancelling the picker leaves the start screen where it is.
+                    val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+                    start = false
+                    openHere(path)
+                }
+            },
+            onOpenRecent = { r ->
+                scope.launch {
+                    val path = withContext(Dispatchers.IO) { materializeRecent(r) }
+                    if (path == null) {
+                        // Out of reach for now is not gone: it stays listed.
+                        if (recentAvailable(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
+                        else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
+                        return@launch
+                    }
+                    start = false
+                    openHere(path)
+                }
+            },
+            onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
+            modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
+        )
+    }
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
     if (opening) OpeningDocument { stopWaiting.complete(Unit) }
     else BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
-    if (showAbout) AboutDialog { showAbout = false }
-    if (showUpdates) UpdatesDialog { showUpdates = false }
-    if (printDialog) PrintDialog(
-        preview = { page ->
-            engineLock.withLock {
-                withContext(Dispatchers.Default) { runCatching { engine.renderPage(page, PREVIEW_SCALE)?.let { rgbaToImageBitmap(it.width, it.height, it.rgba) } }.getOrNull() }
-            }
-        },
-        totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
-        onPrint = { o -> printDialog = false; scope.launch { printWith(o) } },
-        onDismiss = { printDialog = false },
-    )
-    if (infoDialog) InfoDialog(docInfo, infoError, ::saveProperties) { infoDialog = false; docInfo = null }
-    recipients?.let { RecipientsDialog(it, recipientsError, ::saveRecipients) { recipients = null } }
-    keyboard?.let { k -> KeyboardDialog(k, catalogById, ::keyboardCall, launch = { b -> scope.launch { b() } }) { keyboard = null } }
-    ribbonDialog?.let { l -> RibbonDialog(l, catalogById, ::ribbonCall, launch = { b -> scope.launch { b() } }) { ribbonDialog = null } }
-    switchWindows?.let { list ->
-        WindowListDialog(tr("Switch windows"), windowChoices(windowTitle(docPath, unsaved, shownNumber), list), onPick = { id -> switchWindows = null; if (id != null) windowHost?.focus(id) }) { switchWindows = null }
-    }
-    pickSideBySide?.let { list ->
-        WindowListDialog(tr("Compare side by side with"), list.map { it.id to it.title }, onPick = { id -> pickSideBySide = null; if (id != null) startSideBySide(id) }) { pickSideBySide = null }
-    }
-    if (exportCopyDialog) ExportCopyDialog(onPick = { format ->
-        exportCopyDialog = false
-        scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
-    }, onDismiss = { exportCopyDialog = false })
-    if (languageDialog) LanguageDialog(onPick = { code ->
-        languageDialog = false
-        AppSettings.update { it.copy(language = code) }
-        scope.launch { I18n.load(code) }
-    }) { languageDialog = false }
-    var recoveryOffered by remember { mutableStateOf(false) }
-    // After what the window has to say about its document: the offer would cover it.
-    val telling = saveFailure != null || openFailure != null
-    LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
-        if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
-            recoveryOffered = true
-            // The start screen lists them itself.
-            if (!start) recoverDialog = true
-        }
-    }
-    if (recoverDialog) RecoveryDialog(
-        recovery, ::restoreCopy, ::discardCopy,
-        restoreWaits = if (savesUnderWay > 0) tr("Wait for the save to finish, then try again.") else null,
-    ) { recoverDialog = false }
-    if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
-    showCommands?.let { section ->
-        AllCommandsDialog(
-            shownCatalog, LOKI_PROFILE, section.ifEmpty { null }, commandState.disabled, commandState.on,
-            icon = { id -> if (hasRibbonIcon(id)) RibbonIcon(id) },
-            // Home's groups in the ribbon's order; the other tabs keep the engine's.
-            groupRank = { tab, group -> if (tab == "Home") HOME_GROUP_ORDER.indexOf(group).let { if (it < 0) HOME_GROUP_ORDER.size else it } else 0 },
-            onRun = { id -> scope.launch { runAny(id) } },
-            onOptions = { id -> commandForm = catalogById[id] },
-            onDismiss = { showCommands = null },
-        )
-    }
-    // The form opens once the current values it starts with have been read (a moment, or none for most commands).
-    val formStart = formInitial
-    commandForm?.let { c ->
-        if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> pickFile(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
-    }
-    commandResult?.let { (c, result) ->
-        ResultDialog(c, result, onChange = if (c.hasParams) ({ commandResult = null; commandForm = c }) else null, onDismiss = { commandResult = null })
-    }
-    listLevels?.let { start ->
-        DefineListDialog(
-            start,
-            styleEntries.filter { (it.type == "paragraph" || it.type == "linked") && !it.hidden }.map { it.id to it.name }.sortedBy { it.second },
-            onApply = { p -> listLevels = null; scope.launch { runCommand("list.define", p) } },
-            onDismiss = { listLevels = null },
-        )
-    }
-    zoteroQuestion?.let { q ->
-        ZoteroQuestionDialog(q) { button ->
-            if (zoteroAnswering) return@ZoteroQuestionDialog
-            zoteroAnswering = true
-            scope.launch {
-                perform(requests = false) { execute("ui.zotero.answer", buildJsonObject { put("button", button) }) }
-                zoteroQuestion = null
-                zoteroAnswering = false
-            }
-        }
-    }
-    zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
-    saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
-    openFailure?.let { SaveFailureDialog(it, tr("Couldn't open")) { openFailure = null } }
-    pickFailure.value?.let { SaveFailureDialog(it, tr("Couldn't use that file")) { pickFailure.value = null } }
-    pasteSpecial?.let { req ->
-        PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; scope.launch { runCommand("edit.pasteSpecial", p) } }, onDismiss = { pasteSpecial = null })
-    }
-    when (listDialog) {
-        "para.defineBullet" -> DefineBulletDialog({ p -> listDialog = null; scope.launch { runCommand("para.defineBullet", p) } }, { listDialog = null })
-        "para.defineNumber" -> DefineNumberDialog({ p -> listDialog = null; scope.launch { runCommand("para.defineNumber", p) } }, { listDialog = null })
-        "para.setNumberingValue" -> NumberingValueDialog({ p -> listDialog = null; scope.launch { runCommand("para.setNumberingValue", p) } }, { listDialog = null })
-    }
-    if (manageStyles) {
-        ManageStylesDialog(
-            styleEntries, stylesAlphabetical, { stylesAlphabetical = it },
-            run = { cmd, p -> scope.launch { runCommand(cmd, p) } },
-            onModify = { modifyStyle = it },
-            onNew = { newStyleBase = it; newStyleOpen = true },
-            onClose = { manageStyles = false },
-        )
-    }
-    modifyStyle?.let { st ->
-        ModifyStyleDialog(st, onApply = { p ->
-            modifyStyle = null
-            if (p.isNotEmpty()) scope.launch { runCommand("styles.modify", p) }
-        }, onDismiss = { modifyStyle = null })
-    }
-    if (newStyleOpen) {
-        NewStyleDialog(newStyleBase?.name, onCreate = { p ->
-            newStyleOpen = false
-            scope.launch { runCommand("styles.create", p) }
-        }, onDismiss = { newStyleOpen = false })
-    }
-    pageDialog?.let { start ->
-        PageSetupDialog(start, onApply = { changes ->
-            pageDialog = null
-            if (changes.isNotEmpty()) scope.launch { runCommand("layout.pageLayout", changes) }
-        }, onDismiss = { pageDialog = null })
-    }
-    if (symbolDialog) SymbolDialog(recentSymbols, fontFamilies, onInsert = { p, symbol ->
-        recentSymbols = withRecentSymbol(recentSymbols, symbol)
-        scope.launch { runCommand("insert.symbol", p) }
-    }, onDismiss = { symbolDialog = false })
-    if (dateDialog) DateTimeDialog(dateChoice, formatsFor = { language ->
-        engineLock.withLock { withContext(Dispatchers.Default) { parseDateFormats(runCatching { engine.call("loki.dateFormats", buildJsonObject { put("language", language) }) }.getOrNull()) } }
-    }, onInsert = { choice, p ->
-        dateDialog = false; dateChoice = choice
-        scope.launch { runCommand("insert.dateTime", p) }
-    }, onDismiss = { dateDialog = false })
-    columnsDialog?.let { start ->
-        ColumnsDialog(start, selected = start.apply == "selection", onApply = { p ->
-            columnsDialog = null
-            scope.launch { runCommand("layout.columns", p) }
-        }, onDismiss = { columnsDialog = null })
-    }
-    tabsDialog?.let { start ->
-        TabsDialog(start, onApply = { p ->
-            tabsDialog = null
-            if (p != null) scope.launch { runCommand("para.tabs", p) }
-        }, onDismiss = { tabsDialog = null })
-    }
-    bordersDialog?.let { start ->
-        BordersDialog(start, onApply = { steps ->
-            bordersDialog = null
-            // Borders and shading changed together are one Undo.
-            if (steps.size > 1) scope.launch { perform { call("loki.runSteps", stepsParams(steps)) } }
-            else steps.singleOrNull()?.let { scope.launch { runCommand(it.command, it.params) } }
-        }, onDismiss = { bordersDialog = null })
-    }
-    zoomDialog?.let { start ->
-        ZoomDialog(start, zoomRange(screenDensity), onApply = { p ->
-            zoomDialog = null
-            scope.launch { runCommand("view.zoom", p) }
-        }, onDismiss = { zoomDialog = null })
-    }
-    dropCapDialog?.let { start ->
-        DropCapDialog(start, fontFamilies, onApply = { p ->
-            dropCapDialog = null
-            scope.launch { runCommand("insert.dropCap", p) }
-        }, onDismiss = { dropCapDialog = null })
-    }
-    paraDialog?.let { start ->
-        ParagraphDialog(start, onApply = { changes ->
-            paraDialog = null
-            if (changes.isNotEmpty()) scope.launch { runCommand("para.set", changes) }
-        }, onDismiss = { paraDialog = null })
-    }
-    fontDialog?.let { start ->
-        FontDialog(start, fontFamilies, onApply = { changes ->
-            fontDialog = null
-            if (changes.isNotEmpty()) scope.launch { runCommand("format.set", buildJsonObject { put("props", changes) }) }
-        }, onDismiss = { fontDialog = null })
-    }
-    if (restoreLoading) Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
-            Row(Modifier.padding(24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator()
-                Text(tr("Opening the recovery copy…"), Modifier.announces())
-            }
-        }
-    }
-    pendingAction?.let { action ->
-        val keptLess = pendingKeptLess
-        AlertDialog(
-            onDismissRequest = { pendingAction = null },
-            title = { Text(if (keptLess) tr("Not all of it was saved") else tr("Save changes?")) },
-            text = {
-                Text(
-                    if (keptLess) tr("The format you saved in doesn't keep everything in this document, so it still has changes that are not saved. Save it as a Word document to keep all of it.")
-                    else tr("This document has changes that are not saved. If you don't save them, they will be lost."),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingAction = null
-                    scope.launch {
-                        val outcome = saveDocument(asWord = keptLess)
-                        pendingKeptLess = outcome is SaveOutcome.Saved && !outcome.keepsAll
-                        when {
-                            outcome is SaveOutcome.Saved && outcome.upToDate -> action()
-                            // Saved, but changed meanwhile, or as a copy that keeps less: asked again, about what is
-                            // unsaved now.
-                            pendingKeptLess || savedBehind -> pendingAction = action
-                        }
-                    }
-                }) { Text(if (keptLess) tr("Save as Word Document") else tr("Save")) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        pendingAction = null
-                        // The changes are given up, so their recovery copy goes too.
-                        scope.launch {
-                            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.recoveryDiscard") } } }
-                            docPath?.let { withContext(Dispatchers.Default) { usersFiles.discard(it) } }
-                            action()
-                        }
-                    }) { Text(tr("Don't save")) }
-                    TextButton(onClick = { pendingAction = null }) { Text(tr("Cancel")) }
-                }
-            },
-        )
-    }
+    fileDialogs()
+    commandDialogs()
+    listAndNoticeDialogs()
+    formatDialogs()
+    unsavedDialogs()
     val sizeClass = when {
         maxWidth < 600.dp -> SizeClass.Compact
         maxWidth < 900.dp -> SizeClass.Medium
@@ -1828,8 +1906,8 @@ private fun AppContent(
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
     val keytips = remember { KeytipState() }
     SideEffect {
-        keytips.onCommand = { id -> scope.launch { runAny(id) } }
-        keytips.onSearch = { scope.launch { runAny("tools.search") } }
+        keytips.onCommand = { id -> sendAny(id) }
+        keytips.onSearch = { sendAny("tools.search") }
         // A Mac has its own menu bar: the old Alt menu sequences are for the other systems.
         keytips.legacy = if (menuBridge != null) emptyMap() else LEGACY_KEYTIPS
     }
@@ -1846,17 +1924,17 @@ private fun AppContent(
     CompositionLocalProvider(LocalKeytips provides keytips) {
     Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
-        if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { scope.launch { runCommand(it) } }; return@onKeyEvent true }
+        if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) }; return@onKeyEvent true }
         // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
         if (e.type == KeyEventType.KeyDown && (e.key == Key.F1 && e.isCtrlPressed || menuBridge != null && e.key == Key.R && e.isMetaPressed && e.isAltPressed)) {
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }
-        shortcutCommand(e, keyMap)?.let { runKey(it); true } ?: false
+        shortcutCommand(e, keyMap)?.let { sendKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
             screen, peekRibbon,
-            onExit = { screen.exitCommand?.let { scope.launch { runCommand(it) } } },
+            onExit = { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) } },
             onPeek = { peekRibbon = !peekRibbon },
             onSearch = { findBar = (findBar ?: FindState()).copy(mode = FindMode.Find) },
         )
@@ -1888,13 +1966,13 @@ private fun AppContent(
             // The ribbon Focus offers for a moment is there to be used, whole.
             collapsed = chrome && RibbonCollapse.collapsed,
             onCollapse = if (chrome) RibbonCollapse::set else null,
-            onApplyStyle = { id -> scope.launch { runCommand("styles.apply", buildJsonObject { put("style", id) }) } },
-            onRun = { id -> scope.launch { runAny(id) } },
+            onApplyStyle = { id -> send("styles.apply", buildJsonObject { put("style", id) }) },
+            onRun = { id -> sendAny(id) },
             format = formatState,
             fonts = fontFamilies,
-            onRunWith = { id, params -> scope.launch { runCommand(id, params) } },
+            onRunWith = { id, params -> send(id, params) },
             tableTool = tableTool,
-            onTableTool = ::setTableTool,
+            onTableTool = pickTableTool,
             equation = equationGallery,
         )
         findBar?.let { b ->
@@ -1923,7 +2001,7 @@ private fun AppContent(
             runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd != "nav.headings" && cmd != "nav.search" && cmd != "review.comments") revision++ }
         }
         if (chrome && navOpen && sizeClass == SizeClass.Compact) {
-            NavPane(revision, counts?.pages ?: 0, selection.caret?.page?.plus(1), navRun, { scope.launch { runCommand("view.navigationPane") } }, Modifier.fillMaxWidth().height(240.dp))
+            NavPane(revision, counts?.pages ?: 0, selection.caret?.page?.plus(1), navRun, { send("view.navigationPane", JsonObject(emptyMap())) }, Modifier.fillMaxWidth().height(240.dp))
         }
         // The other task panes share one place: beside the page, or above it in a narrow window.
         val openPanes = viewState.panes + PaneKind.entries.filter { it in localPanes }
@@ -1931,230 +2009,22 @@ private fun AppContent(
         val paneRun: suspend (String, JsonObject) -> Result<JsonElement?> = { cmd, p ->
             runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd !in PANE_READS) revision++ }
         }
-        val paneUi: (String) -> Unit = { id -> scope.launch { runAny(id) } }
+        val paneUi: (String) -> Unit = { id -> sendAny(id) }
         if (chrome && openPanes.isNotEmpty() && sizeClass == SizeClass.Compact) {
             PaneHost(openPanes, revision, commandState, paneRun, paneUi, closePane, Modifier.fillMaxWidth().height(260.dp), obj = selection.obj)
         }
-        readAloud?.takeIf { it.open }?.let { r -> ReadAloudBar(r) { id -> scope.launch { runCommand(id) } } }
+        readAloud?.takeIf { it.open }?.let { r -> ReadAloudBar(r) { id -> send(id, JsonObject(emptyMap())) } }
         Row(Modifier.weight(1f).fillMaxWidth()) {
         if (chrome && navOpen && sizeClass != SizeClass.Compact) {
-            NavPane(revision, counts?.pages ?: 0, selection.caret?.page?.plus(1), navRun, { scope.launch { runCommand("view.navigationPane") } }, Modifier.width(300.dp).fillMaxHeight())
+            NavPane(revision, counts?.pages ?: 0, selection.caret?.page?.plus(1), navRun, { send("view.navigationPane", JsonObject(emptyMap())) }, Modifier.width(300.dp).fillMaxHeight())
         }
         val maxZoom = maxZoomFor(LocalDensity.current.density)
         val previewFonts = rememberPreviewFonts()
-        val currentZoom by rememberUpdatedState(zoom)
         // The page area; Split (View › Window) shows it twice, one above the other, each scrolled on its own. The lower
         // one is the main one: it follows the caret and is where the page positions for the floating toolbar come from.
-        val pageArea: @Composable (Modifier, Boolean) -> Unit = { areaModifier, primary -> CompositionLocalProvider(LocalDensity provides pageDensity) {
-        val areaFocus = if (primary) pageFocus else remember { FocusRequester() }
-        BoxWithConstraints(
-            areaModifier.background(if (flat) pagePaper(pages.firstPt?.paper, pageTint(pages.firstPt, paperColor)) else if (screen == Screen.Focus) FOCUS_DESK else if (darkTheme) DESK_COLOR_DARK else DESK_COLOR)
-                .onGloballyPositioned { if (primary) viewportOrigin = it.positionInRoot() }
-                // Two fingers zoom; one finger is left alone so it scrolls and taps. Seen before the
-                // pages are (Initial pass) and consumed only while pinching.
-                .pointerInput(maxZoom) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        var pinching = false
-                        do {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.changes.count { it.pressed } >= 2) {
-                                pinching = true
-                                val z = event.calculateZoom()
-                                if (z.isFinite() && z > 0f) pinch = (pinch * z).coerceIn(MIN_ZOOM / currentZoom, maxZoom / currentZoom)
-                                event.changes.forEach { it.consume() }
-                            }
-                        } while (event.changes.any { it.pressed })
-                        if (pinching) {
-                            // The engine holds the zoom: the pages stay scaled on screen until they come back re-rendered.
-                            val target = settleZoom(currentZoom, pinch, maxZoom)
-                            if (target == currentZoom) pinch = 1f else { pinchPending = true; scope.launch { setZoom(target) } }
-                        }
-                    }
-                },
-        ) {
-        val viewport = maxWidth
-        val density = LocalDensity.current
-        val areaPx = IntSize(constraints.maxWidth, constraints.maxHeight)
-        LaunchedEffect(areaPx) { if (primary) viewportPx = areaPx }
-        val rulerShown = chrome && rulerInfo != null && viewState.ruler && !flat
-        val inkTool = viewState.ink
-        val gutterPx = with(density) { 32.dp.toPx() }
-        val widthPt = ((constraints.maxWidth - gutterPx) / scale).coerceAtMost(MAX_WEB_WIDTH_PT)
-        val heightPt = constraints.maxHeight / scale
-        // Reflowing views wrap to the window. Debounced so dragging a window edge doesn't re-lay-out
-        // and re-render every frame.
-        LaunchedEffect(widthPt, heightPt) {
-            if (!primary) return@LaunchedEffect
-            delay(150)
-            engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.setViewport(widthPt, heightPt) } } }
-            revision++
+        val pageArea: @Composable (Modifier, Boolean) -> Unit = { areaModifier, primary ->
+            PageAreaView(areaModifier, primary, pageFocus, maxZoom, previewFonts, pageHost)
         }
-        // A page area too narrow for the whole page reads Print Layout as Web Layout; once it is wide enough the pages come
-        // back. A view the person chose instead (Draft, Outline, Read Mode) stays. Looked at again when the area's width or
-        // the document changes: not when the zoom does, nor as the caret moves between sections of other widths.
-        LaunchedEffect(viewport, viewRestored, docPath) {
-            if (!primary || !viewRestored) return@LaunchedEffect
-            // A window's edge being dragged changes the width every frame.
-            delay(150)
-            // Asked of the engine: the picture of the view may not show the kept one yet.
-            val (shown, paper) = engineLock.withLock {
-                withContext(Dispatchers.Default) {
-                    runCatching { parseViewState(engine.execute("view.state")) to parseRulerInfo(engine.execute("layout.section"))?.pageW }.getOrNull()
-                }
-            } ?: return@LaunchedEffect
-            if (paper == null) return@LaunchedEffect
-            val fits = pageFits(paper, shown.zoom, shown.fit, viewport.value)
-            fun inMode(mode: String) = shown.mode == mode && !shown.readMode
-            val switch = when {
-                !fits && inMode("print") -> "web" to "view.webLayout"
-                fits && autoWeb && inMode("web") -> "print" to "view.printLayout"
-                else -> null
-            }
-            if (!fits && switch != null) autoWeb = true else if (fits) autoWeb = false
-            if (switch != null) {
-                viewKeeper.windowSets(switch.first)
-                // In a scope of its own: another change of width mustn't cut the switch off half done.
-                scope.launch { runCommand(switch.second) }
-            }
-        }
-        // Where each page sits in the scrolled content (top, pixels per point), to find the caret on screen.
-        val pageGeo = remember { mutableMapOf<Int, Pair<Float, Float>>() }
-        // The ruler covers the top of the page area: the caret is kept below it.
-        val rulerPx = if (rulerShown) with(density) { RULER_HEIGHT.toPx() } else 0f
-        val vScroll = rememberScrollState()
-        val topPadding = if (rulerShown) 16.dp + RULER_HEIGHT else 16.dp
-        val topPaddingPx = with(density) { topPadding.roundToPx() }
-        LaunchedEffect(constraints.maxHeight, topPaddingPx) {
-            // While a pinch shrinks the pages, more of them show than the area's height.
-            snapshotFlow { PaneWindow(vScroll.value - topPaddingPx, ceil(constraints.maxHeight / pinch.coerceIn(0.1f, 1f)).toInt()) }
-                .collect { paneWindows[primary] = it }
-        }
-        DisposableEffect(Unit) { onDispose { paneWindows.remove(primary) } }
-        // The pages this area builds in full: those near what it shows. Read through derivedStateOf, so scrolling only
-        // rebuilds the area when the range changes.
-        val pageStack = remember(pages.sizes, pageGapPx) { PageStrips(pages.sizes, 0, pageGapPx) }
-        val nearPages by remember(pageStack, constraints.maxHeight) {
-            derivedStateOf { pageStack.pagesNear(paneWindows[primary] ?: PaneWindow(0, constraints.maxHeight)) }
-        }
-        // Synchronous Scrolling: the main pane tells the window beside it where it is, and follows it.
-        if (primary) {
-            LaunchedEffect(vScroll.value, vScroll.maxValue, syncScroll) { if (syncScroll) windowHost?.scrolled(scrollFraction(vScroll.value, vScroll.maxValue)) }
-            val follow = windowHost?.followScroll
-            LaunchedEffect(follow) {
-                if (!syncScroll || follow == null) return@LaunchedEffect
-                val target = (follow * vScroll.maxValue).roundToInt()
-                // A pixel or two is the echo of this window's own scroll coming back.
-                if (kotlin.math.abs(target - vScroll.value) > 2) vScroll.scrollTo(target)
-            }
-        }
-        // Keep the caret in view as it moves, and when the keyboard shrinks the viewport.
-        val viewportPx = constraints.maxHeight
-        LaunchedEffect(selection, viewportPx) {
-            if (!primary) return@LaunchedEffect
-            val c = selection.caret ?: return@LaunchedEffect
-            val (top, pxPerPt) = pageGeo[c.page] ?: return@LaunchedEffect
-            val margin = with(density) { 24.dp.toPx() }
-            val caretTop = top + c.y * pxPerPt
-            val caretBottom = caretTop + c.h * pxPerPt
-            val target = when {
-                caretBottom + margin > vScroll.value + viewportPx -> (caretBottom + margin - viewportPx).toInt()
-                caretTop - margin - rulerPx < vScroll.value -> (caretTop - margin - rulerPx).toInt()
-                else -> return@LaunchedEffect
-            }
-            vScroll.animateScrollTo(target.coerceAtLeast(0))
-        }
-        Column(
-            Modifier.fillMaxSize()
-                .graphicsLayer { scaleX = pinch; scaleY = pinch; transformOrigin = TransformOrigin(0.5f, 0f) }
-                .verticalScroll(vScroll).horizontalScroll(rememberScrollState())
-                .widthIn(min = viewport)
-                .onPreviewKeyEvent { e ->
-                    if (tableTool != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
-                        setTableTool(null)
-                        return@onPreviewKeyEvent true
-                    }
-                    if (inkTool != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
-                        // Puts the pen down, as the Draw tab's Select does.
-                        scope.launch { runCommand("draw.select") }
-                        return@onPreviewKeyEvent true
-                    }
-                    // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
-                    val k = shortcutCommand(e, keyMap) ?: keyCommand(e) ?: return@onPreviewKeyEvent false
-                    runKey(k)
-                    true
-                }
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = topPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
-            ImeInput(Modifier.focusRequester(areaFocus)) { k -> scope.launch { runCommand(k.command, k.params) } }
-            // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
-            val tint = pageTint(pages.firstPt, paperColor)
-            val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
-            val paper = pagePaper(pages.firstPt?.paper, tint)
-            val darkPaper = paper.luminance() < DARK_PAPER_LUMINANCE
-            val caretColor = if (darkPaper) Color.White else Color.Black
-            val gridInk = if (darkPaper) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
-            val stripsByPage = pages.strips.entries.groupBy { it.key.page }
-            val area = PageArea(
-                scale, flat, viewState.gridlines, paper, pageFilter, caretColor, gridInk, inkTool, primary, areaFocus, pageGeo, pageOrigin,
-            )
-            // Pages kept whole wherever they are: the first (the ruler lines up with it), and those something is going on in.
-            val keptPages = setOfNotNull(
-                0, pagePointer.pressedPage, selection.rects.firstOrNull()?.page, selection.rects.lastOrNull()?.page, selection.obj?.page,
-                pagePointer.ctxMenu?.page, pagePointer.penStroke?.page, pagePointer.inkPage,
-            )
-            pages.sizes.forEachIndexed { i, size ->
-                key(i) {
-                    if (i !in nearPages && i !in keptPages) {
-                        // Away from the screen a page only keeps its place, so a long document costs little more than a short one.
-                        Box(Modifier.padding(bottom = PAGE_GAP).onPlaced { pageGeo[i] = it.positionInParent().y to scale }) {
-                            PagePlace(size, stripsByPage[i].orEmpty().map { it.key to it.value }, i + 1, pageFilter, Modifier.pageImage(i).background(paper))
-                        }
-                    } else {
-                        PageView(i, size, stripsByPage[i].orEmpty().map { it.key to it.value }, area, pageHost)
-                    }
-                }
-            }
-        }
-        if (rulerShown) rulerInfo?.let { info ->
-            val left = (pageOrigin[0]?.x ?: 0f) - viewportOrigin.x
-            HorizontalRuler(info, commandState.layout, left, scale * pinch, { id, p -> scope.launch { runCommand(id, p) } }, Modifier.align(Alignment.TopStart))
-        }
-        selection.hf?.let { kind ->
-            HeaderFooterBar(kind, { scope.launch { runCommand("insert.closeHeader") } }, Modifier.align(Alignment.TopCenter).padding(top = if (rulerShown) 8.dp + RULER_HEIGHT else 8.dp))
-        }
-        // The floating toolbar over a selection: above its first visible line, flipping below when
-        // there is no room. Hidden while something else is moving the selection or has the screen.
-        val miniShown = primary && readAloud?.playing != true && selection.rects.isNotEmpty() && selection.obj == null && pagePointer.ctxMenu == null && pinch == 1f && !pagePointer.handleDragging && !mouseSelecting &&
-            commandState.disabled["format.bold"] == null && fontDialog == null && paraDialog == null &&
-            pageDialog == null && !symbolDialog && !dateDialog && columnsDialog == null && dropCapDialog == null && tabsDialog == null && bordersDialog == null && zoomDialog == null && !manageStyles && listLevels == null && listDialog == null && commandForm == null && commandResult == null && showCommands == null && inkTool == null
-        if (miniShown) {
-            val miniEnv = remember(commandState, formatState, fontFamilies) {
-                RibbonEnv(emptyMap(), commandState, formatState, fontFamilies, previewFonts, { id -> scope.launch { runCommand(id) } }, { id, p -> scope.launch { runCommand(id, p) } })
-            }
-            val rectsPx = selection.rects.mapNotNull { r ->
-                val origin = pageOrigin[r.page] ?: return@mapNotNull null
-                val k = pageGeo[r.page]?.second ?: return@mapNotNull null
-                val left = origin.x + r.x * k - viewportOrigin.x
-                val top = origin.y + r.y * k - viewportOrigin.y
-                Rect(left, top, left + r.w * k, top + r.h * k)
-            }
-            val anchor = visibleAnchorRect(rectsPx, Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()))
-            var barSize by remember { mutableStateOf(IntSize(1, 1)) }
-            val at = anchor?.let {
-                miniToolbarOffset(
-                    it.top, it.bottom, it.left, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(),
-                    barSize.width.toFloat(), barSize.height.toFloat(), MINI_BAR_GAP_DP * density.density, MINI_BAR_INSET_DP * density.density,
-                )
-            }
-            if (at != null) {
-                MiniToolbar(miniEnv, Modifier.align(Alignment.TopStart).offset { IntOffset(at.x.roundToInt(), at.y.roundToInt()) }.onSizeChanged { barSize = it })
-            }
-        }
-        }
-        } }
         if (split) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 pageArea(Modifier.weight(1f).fillMaxWidth(), false)
@@ -2175,43 +2045,12 @@ private fun AppContent(
             flat = flat,
             sizeClass = sizeClass,
             zoom = zoom,
-            onZoom = { z -> scope.launch { setZoom(z.coerceIn(MIN_ZOOM, maxZoomFor(screenDensity))) } },
-            onView = { cmd -> scope.launch { runCommand(cmd) } },
+            onZoom = { z -> sendZoom(z) },
+            onView = { cmd -> send(cmd, JsonObject(emptyMap())) },
         )
     }
     }
-    if (start) StartScreen(
-        recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
-        recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
-        personalTemplates = personalTemplates,
-        onNew = { start = false },
-        onTemplate = ::newFromTemplate,
-        onBrowseTemplate = ::browseTemplate,
-        onMoreTemplates = { templateDialog = true },
-        onOpen = {
-            scope.launch {
-                // Cancelling the picker leaves the start screen where it is.
-                val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
-                start = false
-                openHere(path)
-            }
-        },
-        onOpenRecent = { r ->
-            scope.launch {
-                val path = withContext(Dispatchers.IO) { materializeRecent(r) }
-                if (path == null) {
-                    // Out of reach for now is not gone: it stays listed.
-                    if (recentAvailable(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
-                    else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
-                    return@launch
-                }
-                start = false
-                openHere(path)
-            }
-        },
-        onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
-        modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
-    )
+    startScreenView()
     }
 }
 
