@@ -2,9 +2,8 @@
 
 Android and iOS hand out documents, not paths. The engine reads and writes a copy in the app's storage, and that copy is
 then sent to the user's file, which can fail, be cut off, or take a long time. These are the rules that keep work from
-being lost on the way. On Android `Staging.kt` (with `SafeCopy.kt`) is the one place that applies the rules for copies,
-and `SaveFlow.kt` the one for what counts as saved. iOS follows only part of them (see the end). The desktop writes the
-user's file itself.
+being lost on the way. On Android and iOS `Staging.kt` (with `SafeCopy.kt`) is the one place that applies the rules for
+copies, and `SaveFlow.kt` the one for what counts as saved. The desktop writes the user's file itself.
 
 ## What there is, for each of the user's files
 
@@ -89,6 +88,13 @@ Settled facts about the engine, which reviews have otherwise had to find again:
 - Only the latest few working copies of a file are kept besides those that still matter.
 - A provider that doesn't read back at once what was written makes a good save look failed, and the file's earlier
   contents are then put back over it. The work stays unsent, to be saved again.
-- **iOS** refuses to write over a file it can't read, puts earlier contents back from memory, and remembers a possibly
-  damaged file only while it runs. It keeps no unsent version: rules 1–4, 6, 7 and 10 are not met after a restart. It
-  is not compiled.
+- **The iOS saving code has never been run.** It type-checks, and no test in the repository covers its own parts
+  (`PosixFiles.kt`, `UsersFiles.ios.kt`).
+- On iOS, Save As puts an empty file at the chosen place before the document is written. Replacing an existing file
+  that way loses its contents even when the save then fails, and the failure says the file is as it was.
+- iOS copies nothing as the app goes to the background: recovery keeps only what its usual schedule had copied.
+- iOS brings no window back on a document (rule 10). After a restart it is reached from the recent list, or from a
+  restored recovery copy.
+- iOS may move the app's storage when the app is updated. A recovery copy from before then probably needs Save As.
+- On iOS the user's file is held in memory while it is read or written, and isn't reached through a file coordinator.
+- iOS leaves the app's copies and the good and set-aside versions out of backups, but not the recovery copies (rule 11).
