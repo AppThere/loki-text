@@ -447,7 +447,7 @@ the kit and 500 of Rust.
 
 | Depend on (the kit) | Copy from Loki Text, then generalise into the kit | Adapt (same shape, the app's names) | Rewrite (the app's own surface) |
 |---|---|---|---|
-| `EngineClient`, `EngineTransport` | `Ribbon.kt`: `Ribbon`, `SimpleRibbon`, `GroupPanelButton`, `ScrollRow`, `RibbonTabRow`, `CommandMenu` | `ffi/src/lib.rs`: the crate name, `loki.selection`, render | the surface part of `App.kt`: what is drawn, pointer gestures, selection overlay |
+| `EngineClient`, `EngineTransport` | `Ribbon.kt`: `Ribbon`, `SimpleRibbon`, `GroupPanelButton`, `ScrollRow`, `RibbonTabRow`, `CommandMenu` | `ffi/src/lib.rs`: the crate name, `loki.selection`, render | the surface, `PageAreaView.kt` and `PageView.kt`: what is drawn, pointer gestures, selection overlay |
 | `CommandProfile`, `parseCommands`, `parseRibbon` | `RibbonControls.kt` (buttons, fields, menus) | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
 | `parseParamForm`, `CommandFormDialog`, `ResultDialog`, `SheetDialog` | the shell in `App.kt`: lock, snapshot, `perform`, `handleUiRequest`, size classes | `CommandCatalog.kt`: the profile and its named sets, `APP_DIALOGS`, `REQUEST_DIALOGS` | the bespoke groups and dialogs (`HomeRibbon.kt`, `TableRibbon.kt`, `FontDialog.kt`…) |
 | `AllCommandsDialog`, `PaneList` | `FileMenu.kt` (the mechanism) | `RibbonIcons.kt`: the id → icon map | `Ruler.kt`, `ImeInput.kt`, `SelectionHandles.kt` (documents only) |
