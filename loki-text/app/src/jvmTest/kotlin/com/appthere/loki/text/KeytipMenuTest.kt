@@ -111,6 +111,9 @@ class KeytipMenuTest {
         waitForIdle()
         box().assertIsFocused()
         box().performKeyPress(typedByTheDesktop('h'))
+        // Held long enough to repeat, it is still the keytip's.
+        box().performKeyPress(wentDownAgain(Key.H, 'h'))
+        box().performKeyPress(typedByTheDesktop('h'))
         box().assertTextEquals("0.5\"")
         box().performKeyInput { keyUp(Key.H) }
         // What was there is selected, so the value typed takes its place.
@@ -121,15 +124,19 @@ class KeytipMenuTest {
 
     @Test fun aNumberBoxInAGroupPanelKeepsTheKeyboardToo() = runComposeUiTest {
         val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val picked = ArrayList<Float>()
         window(keytips) {
             var open by remember { mutableStateOf(false) }
             KeytipTarget("Size", { open = true }, opensMenu = true) { Text("Size") }
-            KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) { InchField("app.rowHeight", "Height", 36f, null) {} }
+            KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) { InchField("app.rowHeight", "Height", 36f, null) { picked += it } }
         }
         homeTab(keytips)
         press(Key.S)
         press(Key.H)
         box().assertIsFocused()
+        box().performTextInput("2")
+        press(Key.Enter)
+        assertEquals(listOf(144f), picked)
     }
 
     @OptIn(InternalComposeUiApi::class)
@@ -139,6 +146,9 @@ class KeytipMenuTest {
             object : java.awt.Component() {}, java.awt.event.KeyEvent.KEY_TYPED, 0, 0, java.awt.event.KeyEvent.VK_UNDEFINED, ch,
         ),
     )
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun wentDownAgain(key: Key, ch: Char) = androidx.compose.ui.input.key.KeyEvent(key = key, type = KeyEventType.KeyDown, codePoint = ch.code)
 
     private fun ComposeUiTest.box() = onNode(hasSetTextAction())
 

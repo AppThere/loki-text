@@ -278,38 +278,37 @@ internal fun InchField(iconId: String, label: String, pt: Float?, disabledReason
     // Starts over when the caret's size changes.
     var typed by remember(shown) { mutableStateOf(TextFieldValue(shown)) }
     val focus = remember { FocusRequester() }
-    val keytip = rememberKeytip(label, disabledReason == null, {
+    val select: () -> Unit = {
         // All of it selected, so the size typed takes its place.
         typed = typed.copy(selection = TextRange(0, typed.text.length))
         focus.requestFocus()
-    }, takesFocus = true)
-    Box {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(if (disabledReason == null) label else "$label — $disabledReason") } },
-        state = rememberTooltipState(),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
-            RibbonIcon(iconId, 16.dp)
-            FieldFrame(64.dp) {
-                BasicTextField(
-                    value = typed,
-                    onValueChange = { v ->
-                        val kept = v.text.filter { it.isDigit() || it == '.' || it == '"' }.take(6)
-                        typed = if (kept == v.text) v else TextFieldValue(kept, TextRange(minOf(v.selection.end, kept.length)))
-                    },
-                    enabled = disabledReason == null,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { parseInches(typed.text)?.let(onPick) ?: run { typed = TextFieldValue(shown) } }),
-                    modifier = Modifier.padding(horizontal = 6.dp).fillMaxWidth().focusRequester(focus),
-                )
+    }
+    KeytipTarget(label, select, enabled = disabledReason == null, takesFocus = true) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(if (disabledReason == null) label else "$label — $disabledReason") } },
+            state = rememberTooltipState(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
+                RibbonIcon(iconId, 16.dp)
+                FieldFrame(64.dp) {
+                    BasicTextField(
+                        value = typed,
+                        onValueChange = { v ->
+                            val kept = v.text.filter { it.isDigit() || it == '.' || it == '"' }.take(6)
+                            typed = if (kept == v.text) v else TextFieldValue(kept, TextRange(minOf(v.selection.end, kept.length)))
+                        },
+                        enabled = disabledReason == null,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { parseInches(typed.text)?.let(onPick) ?: run { typed = TextFieldValue(shown) } }),
+                        modifier = Modifier.padding(horizontal = 6.dp).fillMaxWidth().focusRequester(focus),
+                    )
+                }
             }
         }
-    }
-    KeytipBadge(keytip)
     }
 }
 
@@ -323,7 +322,8 @@ private fun CellAlignGrid(current: String?, disabledReason: String?, onPick: (St
         CELL_ALIGNS.forEachIndexed { row, values ->
             Row {
                 values.forEachIndexed { col, v ->
-                    KeytipTarget(cellAlignLabel(v), { onPick(v) }, enabled = disabledReason == null) {
+                    val pick = { onPick(v) }
+                    KeytipTarget(cellAlignLabel(v), pick, enabled = disabledReason == null) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
                             tooltip = { PlainTooltip { Text(cellAlignLabel(v)) } },
@@ -332,7 +332,7 @@ private fun CellAlignGrid(current: String?, disabledReason: String?, onPick: (St
                             Box(
                                 Modifier.size(28.dp).padding(1.dp)
                                     .background(if (v == current) marked else Color.Transparent, RoundedCornerShape(3.dp))
-                                    .clickable(enabled = disabledReason == null) { onPick(v) },
+                                    .clickable(enabled = disabledReason == null, onClick = pick),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Canvas(Modifier.size(16.dp)) {
