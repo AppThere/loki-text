@@ -1,8 +1,8 @@
 # Loki Text: audit of missing and incorrect behavior
 
 An audit, made on 2026-12-12 against `main` at `abc6b9a4`, of what Loki Text does differently from what its labels, keys,
-options or guides say. It came out of writing the user guide. Nothing here has been fixed yet, and no issues have been
-filed for it.
+options or guides say. It came out of writing the user guide. Nothing here has been fixed yet. Each finding has a GitHub issue (#130 to #146), except L2, which
+is a decision for the maintainer rather than a bug.
 
 Each finding says what is wrong, where it is in the code, how someone would run into it, how serious it is and a
 suggested fix. **Verified in code** means the code was read (and, for the shortcut findings, checked against the
@@ -20,26 +20,26 @@ Severity:
 
 ## Summary
 
-| # | Finding | Severity | Status |
-|---|---|---|---|
-| H1 | Password-protected documents can't be opened | High | Verified in code |
-| H2 | "SmartArt" still shown as a feature name | High | Verified in code |
-| M1 | 28 Alt shortcuts never run off a Mac | Medium | Verified in code; needs a device test |
-| M2 | Ctrl+Shift+> and Ctrl+Shift+< (font size) and Alt+Shift+> never run | Medium | Verified in code |
-| M3 | Decorative Text style gallery and diagram color menu lost after an engine rename | Medium | Verified in code |
-| M4 | Markdown Source view can be turned on but has no editor | Medium | Verified in code; needs a device test |
-| M5 | On a Mac, Control and Command are treated as the same key | Medium | Verified in code; needs a device test |
-| M6 | On Windows, AltGr characters can run Ctrl+Alt shortcuts | Medium | Needs a device test |
-| M7 | Copy and paste between apps is plain text only | Medium | Verified in code |
-| M8 | Desktop printing has no printer choice | Medium | Needs a device test |
-| M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Verified in code |
-| L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Verified in code |
-| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Verified in code |
-| L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test |
-| L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test |
-| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code |
-| L6 | Other names that may belong to another company's product | Low | Needs a naming review |
-| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Verified in code |
+| # | Finding | Severity | Status | Issue |
+|---|---|---|---|---|
+| H1 | Password-protected documents can't be opened | High | Verified in code | #130 |
+| H2 | "SmartArt" still shown as a feature name | High | Verified in code | #131 |
+| M1 | 28 Alt shortcuts never run off a Mac | Medium | Verified in code; needs a device test | #132 |
+| M2 | Ctrl+Shift+> and Ctrl+Shift+< (font size) and Alt+Shift+> never run | Medium | Verified in code | #133 |
+| M3 | Decorative Text style gallery and diagram color menu lost after an engine rename | Medium | Verified in code | #134 |
+| M4 | Markdown Source view can be turned on but has no editor | Medium | Verified in code; needs a device test | #135 |
+| M5 | On a Mac, Control and Command are treated as the same key | Medium | Verified in code; needs a device test | #136 |
+| M6 | On Windows, AltGr characters can run Ctrl+Alt shortcuts | Medium | Needs a device test | #137 |
+| M7 | Copy and paste between apps is plain text only | Medium | Verified in code | #138 |
+| M8 | Desktop printing has no printer choice | Medium | Needs a device test | #139 |
+| M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Verified in code | #140 |
+| L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Verified in code | #141 |
+| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Verified in code | none: a decision |
+| L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
+| L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
+| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code | #144 |
+| L6 | Other names that may belong to another company's product | Low | Needs a naming review | #145 |
+| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Verified in code | #146 |
 
 Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) lists what `parity.md` already records.
 
