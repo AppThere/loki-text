@@ -1913,14 +1913,8 @@ private fun AppContent(
     }
     // A click on the page ends keytips, as any key they don't use does.
     LaunchedEffect(selection) { keytips.off() }
-    // While keytips show, the keyboard comes to the window itself rather than the page: a page taking text hands printable
-    // keys to the system's text input first (Android), so the letters would be typed instead of choosing. Focus goes
-    // back to the page when they end.
     val keytipFocus = remember { FocusRequester() }
-    val keytipsOn = keytips.phase != KeytipPhase.Off
-    LaunchedEffect(keytipsOn) {
-        runCatching { if (keytipsOn) keytipFocus.requestFocus() else if (!start) pageFocusRef[0]?.requestFocus() }
-    }
+    KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
     Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.

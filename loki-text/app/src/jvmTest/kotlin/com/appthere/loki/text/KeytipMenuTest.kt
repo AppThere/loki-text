@@ -26,6 +26,19 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.performKeyPress
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.KeyEventType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -36,8 +49,12 @@ class KeytipMenuTest {
     private fun ComposeUiTest.window(keytips: KeytipState, control: @Composable () -> Unit) = setContent {
         CompositionLocalProvider(LocalKeytips provides keytips) {
             val focus = remember { FocusRequester() }
-            LaunchedEffect(keytips.phase) { if (keytips.phase != KeytipPhase.Off) focus.requestFocus() }
-            Column(Modifier.focusRequester(focus).onPreviewKeyEvent { keytips.onKey(it) }.focusable()) { control() }
+            val page = remember { FocusRequester() }
+            KeytipFocus(keytips, focus) { page.requestFocus() }
+            Column(Modifier.focusRequester(focus).onPreviewKeyEvent { keytips.onKey(it) }.focusable()) {
+                control()
+                Box(Modifier.testTag("page").size(1.dp).focusRequester(page).focusable())
+            }
         }
     }
 
@@ -83,6 +100,57 @@ class KeytipMenuTest {
         press(Key.Eight)
         assertEquals(listOf("8.0"), picked)
     }
+
+    @Test fun aNumberBoxReachedByKeytipKeepsTheKeyboardAndTakesTheValue() = runComposeUiTest {
+        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val picked = ArrayList<Float>()
+        window(keytips) { InchField("app.rowHeight", "Height", 36f, null) { picked += it } }
+        homeTab(keytips)
+        // The desktop says what a key typed between its going down and coming up: the keytip's own letter isn't for the box.
+        onAllNodes(isRoot())[0].performKeyInput { keyDown(Key.H) }
+        waitForIdle()
+        box().assertIsFocused()
+        box().performKeyPress(typedByTheDesktop('h'))
+        // Held long enough to repeat, it is still the keytip's.
+        box().performKeyPress(wentDownAgain(Key.H, 'h'))
+        box().performKeyPress(typedByTheDesktop('h'))
+        box().assertTextEquals("0.5\"")
+        box().performKeyInput { keyUp(Key.H) }
+        // What was there is selected, so the value typed takes its place.
+        box().performTextInput("2")
+        press(Key.Enter)
+        assertEquals(listOf(144f), picked)
+    }
+
+    @Test fun aNumberBoxInAGroupPanelKeepsTheKeyboardToo() = runComposeUiTest {
+        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val picked = ArrayList<Float>()
+        window(keytips) {
+            var open by remember { mutableStateOf(false) }
+            KeytipTarget("Size", { open = true }, opensMenu = true) { Text("Size") }
+            KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) { InchField("app.rowHeight", "Height", 36f, null) { picked += it } }
+        }
+        homeTab(keytips)
+        press(Key.S)
+        press(Key.H)
+        box().assertIsFocused()
+        box().performTextInput("2")
+        press(Key.Enter)
+        assertEquals(listOf(144f), picked)
+    }
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun typedByTheDesktop(ch: Char) = androidx.compose.ui.input.key.KeyEvent(
+        key = Key.Unknown, type = KeyEventType.Unknown, codePoint = ch.code,
+        nativeEvent = java.awt.event.KeyEvent(
+            object : java.awt.Component() {}, java.awt.event.KeyEvent.KEY_TYPED, 0, 0, java.awt.event.KeyEvent.VK_UNDEFINED, ch,
+        ),
+    )
+
+    @OptIn(InternalComposeUiApi::class)
+    private fun wentDownAgain(key: Key, ch: Char) = androidx.compose.ui.input.key.KeyEvent(key = key, type = KeyEventType.KeyDown, codePoint = ch.code)
+
+    private fun ComposeUiTest.box() = onNode(hasSetTextAction())
 
     private fun keyFor(ch: Char): Key = (('A'..'Z').zip(listOf(
         Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,

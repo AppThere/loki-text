@@ -234,7 +234,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. The Format Shape pane
+  the small ribbons' group, More and Styles buttons have keytips too, as do the Table Style Options checkboxes,
+  the cell alignment grid and the ribbon's size boxes (row height, column width, picture height and width). A size
+  box's keytip ends keytips and puts the keyboard in the box, with its value selected. The Format Shape pane
   has not been tried on a device.
 * **Zotero** (the Citations tab; [`../../docs/zotero.md`](../../docs/zotero.md)): the desktop (JVM) app talks to a
   running Zotero through `crates/zotero` behind `loki-ffi` (`ffi/src/zotero.rs`, `Zotero.kt`), with the egui app's
@@ -304,8 +306,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
    * Desktop (JVM): the app has not been tried as a whole; tiling, side by side and synchronous
      scrolling are covered only by `DesktopWindowsTest`.
    * Not tried on a device: the Format Shape pane, interface size, most mouse and pen gestures, and
-     the Quick Access Toolbar's keytip numbers, and keytips in menus and on the smaller ribbons (menus are
-     tested only by `KeytipMenuTest` on the JVM).
+     the Quick Access Toolbar's keytip numbers, and keytips in menus, on the smaller ribbons and in the size boxes
+     (menus and size boxes are tested only by `KeytipMenuTest` on the JVM).
 
 ## Checking it
 

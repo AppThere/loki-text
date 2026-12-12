@@ -40,11 +40,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonNull
@@ -134,13 +138,15 @@ private fun StyleOptions(env: RibbonEnv) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     for ((label, key) in pair) {
                         val on = look[key] == true
-                        Row(
-                            Modifier.width(118.dp).clickable(enabled = reason == null) { env.onRunWith("table.look", buildJsonObject { put(key, !on) }) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(on, onCheckedChange = null, enabled = reason == null, modifier = Modifier.size(24.dp).padding(4.dp))
-                            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                        val flip = { env.onRunWith("table.look", buildJsonObject { put(key, !on) }) }
+                        KeytipTarget(label, flip, enabled = reason == null) {
+                            Row(
+                                Modifier.width(118.dp).clickable(enabled = reason == null, onClick = flip).padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(on, onCheckedChange = null, enabled = reason == null, modifier = Modifier.size(24.dp).padding(4.dp))
+                                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                            }
                         }
                     }
                 }
@@ -270,26 +276,37 @@ fun TableLayoutGroup(group: String, items: List<RibbonItem>, env: RibbonEnv) {
 internal fun InchField(iconId: String, label: String, pt: Float?, disabledReason: String?, onPick: (Float) -> Unit) {
     val shown = inchText(pt)
     // Starts over when the caret's size changes.
-    var typed by remember(shown) { mutableStateOf(shown) }
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(if (disabledReason == null) label else "$label — $disabledReason") } },
-        state = rememberTooltipState(),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
-            RibbonIcon(iconId, 16.dp)
-            FieldFrame(64.dp) {
-                BasicTextField(
-                    value = typed,
-                    onValueChange = { v -> typed = v.filter { it.isDigit() || it == '.' || it == '"' }.take(6) },
-                    enabled = disabledReason == null,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { parseInches(typed)?.let(onPick) ?: run { typed = shown } }),
-                    modifier = Modifier.padding(horizontal = 6.dp).fillMaxWidth(),
-                )
+    var typed by remember(shown) { mutableStateOf(TextFieldValue(shown)) }
+    val focus = remember { FocusRequester() }
+    val select: () -> Unit = {
+        // All of it selected, so the size typed takes its place.
+        typed = typed.copy(selection = TextRange(0, typed.text.length))
+        focus.requestFocus()
+    }
+    KeytipTarget(label, select, enabled = disabledReason == null, takesFocus = true) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+            tooltip = { PlainTooltip { Text(if (disabledReason == null) label else "$label — $disabledReason") } },
+            state = rememberTooltipState(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
+                RibbonIcon(iconId, 16.dp)
+                FieldFrame(64.dp) {
+                    BasicTextField(
+                        value = typed,
+                        onValueChange = { v ->
+                            val kept = v.text.filter { it.isDigit() || it == '.' || it == '"' }.take(6)
+                            typed = if (kept == v.text) v else TextFieldValue(kept, TextRange(minOf(v.selection.end, kept.length)))
+                        },
+                        enabled = disabledReason == null,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { parseInches(typed.text)?.let(onPick) ?: run { typed = TextFieldValue(shown) } }),
+                        modifier = Modifier.padding(horizontal = 6.dp).fillMaxWidth().focusRequester(focus),
+                    )
+                }
             }
         }
     }
@@ -305,38 +322,41 @@ private fun CellAlignGrid(current: String?, disabledReason: String?, onPick: (St
         CELL_ALIGNS.forEachIndexed { row, values ->
             Row {
                 values.forEachIndexed { col, v ->
-                    TooltipBox(
-                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                        tooltip = { PlainTooltip { Text(cellAlignLabel(v)) } },
-                        state = rememberTooltipState(),
-                    ) {
-                        Box(
-                            Modifier.size(28.dp).padding(1.dp)
-                                .background(if (v == current) marked else Color.Transparent, RoundedCornerShape(3.dp))
-                                .clickable(enabled = disabledReason == null) { onPick(v) },
-                            contentAlignment = Alignment.Center,
+                    val pick = { onPick(v) }
+                    KeytipTarget(cellAlignLabel(v), pick, enabled = disabledReason == null) {
+                        TooltipBox(
+                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                            tooltip = { PlainTooltip { Text(cellAlignLabel(v)) } },
+                            state = rememberTooltipState(),
                         ) {
-                            Canvas(Modifier.size(16.dp)) {
-                                val stroke = 1.5.dp.toPx()
-                                val lines = listOf(size.width * 0.9f, size.width * 0.55f)
-                                val gap = size.height * 0.28f
-                                val block = gap * (lines.size - 1)
-                                val top = when (row) {
-                                    0 -> stroke
-                                    1 -> (size.height - block) / 2f
-                                    else -> size.height - block - stroke
-                                }
-                                lines.forEachIndexed { i, w ->
-                                    val x0 = when (col) {
-                                        0 -> 0f
-                                        1 -> (size.width - w) / 2f
-                                        else -> size.width - w
+                            Box(
+                                Modifier.size(28.dp).padding(1.dp)
+                                    .background(if (v == current) marked else Color.Transparent, RoundedCornerShape(3.dp))
+                                    .clickable(enabled = disabledReason == null, onClick = pick),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Canvas(Modifier.size(16.dp)) {
+                                    val stroke = 1.5.dp.toPx()
+                                    val lines = listOf(size.width * 0.9f, size.width * 0.55f)
+                                    val gap = size.height * 0.28f
+                                    val block = gap * (lines.size - 1)
+                                    val top = when (row) {
+                                        0 -> stroke
+                                        1 -> (size.height - block) / 2f
+                                        else -> size.height - block - stroke
                                     }
-                                    val y = top + gap * i
-                                    drawLine(ink, Offset(x0, y), Offset(x0 + w, y), stroke)
+                                    lines.forEachIndexed { i, w ->
+                                        val x0 = when (col) {
+                                            0 -> 0f
+                                            1 -> (size.width - w) / 2f
+                                            else -> size.width - w
+                                        }
+                                        val y = top + gap * i
+                                        drawLine(ink, Offset(x0, y), Offset(x0 + w, y), stroke)
+                                    }
+                                    // The cell's outline, so the lines read as sitting in a corner of it.
+                                    drawRect(ink.copy(alpha = 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                                 }
-                                // The cell's outline, so the lines read as sitting in a corner of it.
-                                drawRect(ink.copy(alpha = 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                             }
                         }
                     }

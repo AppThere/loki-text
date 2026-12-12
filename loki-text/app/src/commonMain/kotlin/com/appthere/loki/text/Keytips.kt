@@ -123,9 +123,17 @@ enum class KeytipPhase { Off, Tabs, Controls }
 /**
  * A control that can be reached by keytip: its name (which picks its letters) and what pressing it does. One with a
  * [fixed] keytip (the Quick Access Toolbar's numbers) is reached from the tabs' level, beside the tab letters; a
- * [preferred] one is its letter among the controls shown with it. One that [opensMenu] hands keytips on to that menu.
+ * [preferred] one is its letter among the controls shown with it. One that [opensMenu] hands keytips on to that menu; one
+ * that [takesFocus] (a text box) ends them and keeps the keyboard.
  */
-class KeytipControl(val label: String, val fixed: String? = null, val preferred: String? = null, val opensMenu: Boolean = false, val action: () -> Unit) {
+class KeytipControl(
+    val label: String,
+    val fixed: String? = null,
+    val preferred: String? = null,
+    val opensMenu: Boolean = false,
+    val takesFocus: Boolean = false,
+    val action: () -> Unit,
+) {
     /** Whether it can be pressed now; a greyed-out control keeps its place and letter, and its keytip only ends keytips. */
     var enabled = true
 }
@@ -173,8 +181,17 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     /** What the Search box's keytip does. */
     var onSearch: () -> Unit = {}
     private var altArmed = false
+    /** The letter of the key keytips last took, until another key goes down or one comes up. */
+    private var takenLetter: Char? = null
+    /** Whether that letter put the keyboard in a box, which its key repeating must not then type into. */
+    private var takenForBox = false
     /** The phase a keytip that opens a menu was typed in, until that menu takes it. */
     private var menuFrom: KeytipPhase? = null
+    /** Whether keytips ended by putting the keyboard in a control. */
+    private var gaveFocus = false
+
+    /** Asked once as keytips end: if so, whoever would take the keyboard back leaves it where it is. */
+    fun takeKeyboardGiven(): Boolean = gaveFocus.also { gaveFocus = false }
 
     val tabCodes: Map<String, String> get() = tabKeytips(tabs)
 
@@ -196,7 +213,7 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     fun off() { phase = KeytipPhase.Off; typed = "" }
 
     /** Shows the tabs' letters (as Alt does). */
-    fun showTabs() { phase = KeytipPhase.Tabs; typed = ""; menuFrom = null }
+    fun showTabs() { phase = KeytipPhase.Tabs; typed = ""; menuFrom = null; gaveFocus = false }
 
     /**
      * Called by a menu as it opens: its own keytips when a keytip opened it (null otherwise). [close] closes the menu.
@@ -227,8 +244,9 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
         val from = phase
         // A menu may stay open after a choice (a border's style, before its sides), so it keeps its keytips until it
         // closes or hands them to a menu of its own.
-        if (menu != null && !(c.enabled && c.opensMenu)) typed = "" else off()
+        if (menu != null && !(c.enabled && (c.opensMenu || c.takesFocus))) typed = "" else off()
         if (!c.enabled) return
+        if (c.takesFocus) gaveFocus = true
         if (c.opensMenu) menuFrom = from
         c.action()
     }
@@ -239,6 +257,13 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
      */
     fun onKey(e: KeyEvent): Boolean {
         val alt = e.key == Key.AltLeft || e.key == Key.AltRight
+        // The desktop says what a key typed after saying it went down. A letter keytips took must not then arrive in a
+        // box its keytip has just given the keyboard to.
+        val letter = e.utf16CodePoint.toChar().uppercaseChar()
+        if (e.type == KeyEventType.Unknown) return letter == takenLetter
+        if (e.type == KeyEventType.KeyDown && takenForBox && letter == takenLetter) return true
+        takenLetter = null
+        takenForBox = false
         if (e.type == KeyEventType.KeyDown) {
             if (alt) { altArmed = true; return false }
             altArmed = false
@@ -246,9 +271,10 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
             if (e.key == Key.PageDown && page(1) || e.key == Key.PageUp && page(-1)) return true
             if (phase == KeytipPhase.Off) return false
             if (e.key == Key.Escape) { back(); return true }
-            val ch = e.utf16CodePoint.toChar().uppercaseChar()
-            if (e.isCtrlPressed || e.isMetaPressed || !ch.isLetterOrDigit()) { off(); return false }
-            type(ch)
+            if (e.isCtrlPressed || e.isMetaPressed || !letter.isLetterOrDigit()) { off(); return false }
+            takenLetter = letter
+            type(letter)
+            takenForBox = gaveFocus
             return true
         }
         if (e.type == KeyEventType.KeyUp && alt) {
@@ -263,7 +289,7 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     internal fun toggle() {
         when {
             phase != KeytipPhase.Off -> if (menu != null) leave() else off()
-            menu != null -> { phase = KeytipPhase.Controls; typed = "" }
+            menu != null -> { phase = KeytipPhase.Controls; typed = ""; gaveFocus = false }
             else -> showTabs()
         }
     }
@@ -295,14 +321,33 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
 val LocalKeytips = staticCompositionLocalOf<KeytipState?> { null }
 
 /**
- * Makes a control reachable by keytip while it is shown, and returns its keytip while keytips show it (null
- * otherwise). See [KeytipControl] for [fixed], [preferred] and [opensMenu].
+ * While keytips show, the keyboard comes to the [window] itself rather than the page: a page taking text hands printable
+ * keys to the system's text input first (Android), so the letters would be typed instead of choosing. [returnToPage]
+ * gives it back when they end.
  */
 @Composable
-fun rememberKeytip(label: String, enabled: Boolean, onClick: () -> Unit, fixed: String? = null, preferred: String? = null, opensMenu: Boolean = false): String? {
+fun KeytipFocus(keytips: KeytipState, window: FocusRequester, returnToPage: () -> Unit) {
+    val on = keytips.phase != KeytipPhase.Off
+    LaunchedEffect(on) { runCatching { if (on) window.requestFocus() else if (!keytips.takeKeyboardGiven()) returnToPage() } }
+}
+
+/**
+ * Makes a control reachable by keytip while it is shown, and returns its keytip while keytips show it (null
+ * otherwise). See [KeytipControl] for [fixed], [preferred], [opensMenu] and [takesFocus].
+ */
+@Composable
+fun rememberKeytip(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    fixed: String? = null,
+    preferred: String? = null,
+    opensMenu: Boolean = false,
+    takesFocus: Boolean = false,
+): String? {
     val state = LocalKeytips.current ?: return null
     val click by rememberUpdatedState(onClick)
-    val control = remember(state, label, fixed, preferred, opensMenu) { KeytipControl(label, fixed, preferred, opensMenu) { click() } }
+    val control = remember(state, label, fixed, preferred, opensMenu, takesFocus) { KeytipControl(label, fixed, preferred, opensMenu, takesFocus) { click() } }
     control.enabled = enabled
     // Registered while shown, enabled or not, so the letters follow drawing order and don't move when one greys out.
     DisposableEffect(control) {
@@ -321,10 +366,11 @@ fun KeytipTarget(
     fixed: String? = null,
     preferred: String? = null,
     opensMenu: Boolean = false,
+    takesFocus: Boolean = false,
     badge: Alignment = Alignment.BottomCenter,
     content: @Composable () -> Unit,
 ) {
-    val code = rememberKeytip(label, enabled, onClick, fixed, preferred, opensMenu)
+    val code = rememberKeytip(label, enabled, onClick, fixed, preferred, opensMenu, takesFocus)
     Box {
         content()
         KeytipBadge(code, badge)
@@ -345,7 +391,7 @@ fun KeytipDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier
         val focus = remember { FocusRequester() }
         // Taken as the menu opens, and again after a menu opened from this one closes.
         val on = keytips.phase != KeytipPhase.Off
-        LaunchedEffect(on) { runCatching { focus.requestFocus() } }
+        LaunchedEffect(on) { if (!keytips.takeKeyboardGiven()) runCatching { focus.requestFocus() } }
         Column(Modifier.focusRequester(focus).onPreviewKeyEvent { keytips.onKey(it) }.focusable()) {
             CompositionLocalProvider(LocalKeytips provides keytips) { content() }
         }
