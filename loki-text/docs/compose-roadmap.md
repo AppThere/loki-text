@@ -249,17 +249,144 @@ open pull request in each port (§2), so it has no issue.
 | 13 | [loki-vector#24](https://github.com/AppThere/loki-vector/issues/24) iOS |
 | 14 | [loki-vector#25](https://github.com/AppThere/loki-vector/issues/25) a parity record held by tests |
 
-### The other seven apps
+### Loki Photo (AppThere/loki-photo)
 
-Issues are turned off in these repositories as of 12 December (GitHub's default for a fork), so nothing could be filed there. Each app's steps are ready to file once Issues are on:
+| Step | Issue |
+|---|---|
+| 1 | [loki-photo#7](https://github.com/AppThere/loki-photo/issues/7) build on today's Loki Kit |
+| 2 | [loki-photo#8](https://github.com/AppThere/loki-photo/issues/8) Loki name and package |
+| 3 | [loki-photo#9](https://github.com/AppThere/loki-photo/issues/9) run its checks in CI |
+| 4 | [loki-photo#10](https://github.com/AppThere/loki-photo/issues/10) surface and pointer gestures |
+| 5 | [loki-photo#11](https://github.com/AppThere/loki-photo/issues/11) command state, engine requests and view state |
+| 6 | [loki-photo#12](https://github.com/AppThere/loki-photo/issues/12) dialogs and forms that start with the document's values |
+| 7 | [loki-photo#13](https://github.com/AppThere/loki-photo/issues/13) files, saving and recovery |
+| 8 | [loki-photo#14](https://github.com/AppThere/loki-photo/issues/14) app shell: icon, start screen, settings |
+| 9 | [loki-photo#15](https://github.com/AppThere/loki-photo/issues/15) keyboard: shortcuts and access keys |
+| 10 | [loki-photo#16](https://github.com/AppThere/loki-photo/issues/16) accessibility |
+| 11 | [loki-photo#17](https://github.com/AppThere/loki-photo/issues/17) translation |
+| 12 | [loki-photo#18](https://github.com/AppThere/loki-photo/issues/18) Android on phones and tablets |
+| 13 | [loki-photo#19](https://github.com/AppThere/loki-photo/issues/19) iOS |
+| 14 | [loki-photo#20](https://github.com/AppThere/loki-photo/issues/20) a parity record held by tests |
 
-- Loki Photo (AppThere/loki-photo): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-- Loki UX (AppThere/loki-ux): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-- Loki Animation (AppThere/loki-animation): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
-- Loki Film (AppThere/loki-film): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
-- Loki Sound (AppThere/loki-sound): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
-- Loki Notes (AppThere/loki-notes): 15 steps (0a, 0b, 0c, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-- Loki Music (AppThere/loki-music): 16 steps (0a, 0b, 0c, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+### Loki UX (AppThere/loki-ux)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-ux#7](https://github.com/AppThere/loki-ux/issues/7) build on today's Loki Kit |
+| 2 | [loki-ux#8](https://github.com/AppThere/loki-ux/issues/8) Loki name and package |
+| 3 | [loki-ux#9](https://github.com/AppThere/loki-ux/issues/9) run its checks in CI |
+| 4 | [loki-ux#10](https://github.com/AppThere/loki-ux/issues/10) surface and pointer gestures |
+| 5 | [loki-ux#11](https://github.com/AppThere/loki-ux/issues/11) command state, engine requests and view state |
+| 6 | [loki-ux#12](https://github.com/AppThere/loki-ux/issues/12) dialogs and forms that start with the document's values |
+| 7 | [loki-ux#13](https://github.com/AppThere/loki-ux/issues/13) files, saving and recovery |
+| 8 | [loki-ux#14](https://github.com/AppThere/loki-ux/issues/14) app shell: icon, start screen, settings |
+| 9 | [loki-ux#15](https://github.com/AppThere/loki-ux/issues/15) keyboard: shortcuts and access keys |
+| 10 | [loki-ux#16](https://github.com/AppThere/loki-ux/issues/16) accessibility |
+| 11 | [loki-ux#17](https://github.com/AppThere/loki-ux/issues/17) translation |
+| 12 | [loki-ux#18](https://github.com/AppThere/loki-ux/issues/18) Android on phones and tablets |
+| 13 | [loki-ux#19](https://github.com/AppThere/loki-ux/issues/19) iOS |
+| 14 | [loki-ux#20](https://github.com/AppThere/loki-ux/issues/20) a parity record held by tests |
+
+### Loki Animation (AppThere/loki-animation)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-animation#6](https://github.com/AppThere/loki-animation/issues/6) build on today's Loki Kit |
+| 2 | [loki-animation#7](https://github.com/AppThere/loki-animation/issues/7) Loki name and package |
+| 3 | [loki-animation#8](https://github.com/AppThere/loki-animation/issues/8) run its checks in CI |
+| 4 | [loki-animation#9](https://github.com/AppThere/loki-animation/issues/9) surface and pointer gestures |
+| 5 | [loki-animation#10](https://github.com/AppThere/loki-animation/issues/10) command state, engine requests and view state |
+| 6 | [loki-animation#11](https://github.com/AppThere/loki-animation/issues/11) dialogs and forms that start with the document's values |
+| 7 | [loki-animation#12](https://github.com/AppThere/loki-animation/issues/12) files, saving and recovery |
+| 8 | [loki-animation#13](https://github.com/AppThere/loki-animation/issues/13) app shell: icon, start screen, settings |
+| 9 | [loki-animation#14](https://github.com/AppThere/loki-animation/issues/14) keyboard: shortcuts and access keys |
+| 10 | [loki-animation#15](https://github.com/AppThere/loki-animation/issues/15) accessibility |
+| 11 | [loki-animation#16](https://github.com/AppThere/loki-animation/issues/16) translation |
+| 12 | [loki-animation#17](https://github.com/AppThere/loki-animation/issues/17) Android on phones and tablets |
+| 13 | [loki-animation#18](https://github.com/AppThere/loki-animation/issues/18) iOS |
+| 14 | [loki-animation#19](https://github.com/AppThere/loki-animation/issues/19) a parity record held by tests |
+| 15 | [loki-animation#20](https://github.com/AppThere/loki-animation/issues/20) playback |
+
+### Loki Film (AppThere/loki-film)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-film#6](https://github.com/AppThere/loki-film/issues/6) build on today's Loki Kit |
+| 2 | [loki-film#7](https://github.com/AppThere/loki-film/issues/7) Loki name and package |
+| 3 | [loki-film#8](https://github.com/AppThere/loki-film/issues/8) run its checks in CI |
+| 4 | [loki-film#9](https://github.com/AppThere/loki-film/issues/9) surface and pointer gestures |
+| 5 | [loki-film#10](https://github.com/AppThere/loki-film/issues/10) command state, engine requests and view state |
+| 6 | [loki-film#11](https://github.com/AppThere/loki-film/issues/11) dialogs and forms that start with the document's values |
+| 7 | [loki-film#12](https://github.com/AppThere/loki-film/issues/12) files, saving and recovery |
+| 8 | [loki-film#13](https://github.com/AppThere/loki-film/issues/13) app shell: icon, start screen, settings |
+| 9 | [loki-film#14](https://github.com/AppThere/loki-film/issues/14) keyboard: shortcuts and access keys |
+| 10 | [loki-film#15](https://github.com/AppThere/loki-film/issues/15) accessibility |
+| 11 | [loki-film#16](https://github.com/AppThere/loki-film/issues/16) translation |
+| 12 | [loki-film#17](https://github.com/AppThere/loki-film/issues/17) Android on phones and tablets |
+| 13 | [loki-film#18](https://github.com/AppThere/loki-film/issues/18) iOS |
+| 14 | [loki-film#19](https://github.com/AppThere/loki-film/issues/19) a parity record held by tests |
+| 15 | [loki-film#20](https://github.com/AppThere/loki-film/issues/20) playback |
+
+### Loki Sound (AppThere/loki-sound)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-sound#6](https://github.com/AppThere/loki-sound/issues/6) build on today's Loki Kit |
+| 2 | [loki-sound#7](https://github.com/AppThere/loki-sound/issues/7) Loki name and package |
+| 3 | [loki-sound#8](https://github.com/AppThere/loki-sound/issues/8) run its checks in CI |
+| 4 | [loki-sound#9](https://github.com/AppThere/loki-sound/issues/9) surface and pointer gestures |
+| 5 | [loki-sound#10](https://github.com/AppThere/loki-sound/issues/10) command state, engine requests and view state |
+| 6 | [loki-sound#11](https://github.com/AppThere/loki-sound/issues/11) dialogs and forms that start with the document's values |
+| 7 | [loki-sound#12](https://github.com/AppThere/loki-sound/issues/12) files, saving and recovery |
+| 8 | [loki-sound#13](https://github.com/AppThere/loki-sound/issues/13) app shell: icon, start screen, settings |
+| 9 | [loki-sound#14](https://github.com/AppThere/loki-sound/issues/14) keyboard: shortcuts and access keys |
+| 10 | [loki-sound#15](https://github.com/AppThere/loki-sound/issues/15) accessibility |
+| 11 | [loki-sound#16](https://github.com/AppThere/loki-sound/issues/16) translation |
+| 12 | [loki-sound#17](https://github.com/AppThere/loki-sound/issues/17) Android on phones and tablets |
+| 13 | [loki-sound#18](https://github.com/AppThere/loki-sound/issues/18) iOS |
+| 14 | [loki-sound#19](https://github.com/AppThere/loki-sound/issues/19) a parity record held by tests |
+| 15 | [loki-sound#20](https://github.com/AppThere/loki-sound/issues/20) playback |
+
+### Loki Notes (AppThere/loki-notes)
+
+| Step | Issue |
+|---|---|
+| 0a | [loki-notes#1](https://github.com/AppThere/loki-notes/issues/1) get the engine ready for a Compose front end |
+| 0b | [loki-notes#2](https://github.com/AppThere/loki-notes/issues/2) the bridge to the engine and the command fixture |
+| 0c | [loki-notes#3](https://github.com/AppThere/loki-notes/issues/3) generate the app and make the coverage test pass |
+| 3 | [loki-notes#4](https://github.com/AppThere/loki-notes/issues/4) run its checks in CI |
+| 4 | [loki-notes#5](https://github.com/AppThere/loki-notes/issues/5) surface and pointer gestures |
+| 5 | [loki-notes#6](https://github.com/AppThere/loki-notes/issues/6) command state, engine requests and view state |
+| 6 | [loki-notes#7](https://github.com/AppThere/loki-notes/issues/7) dialogs and forms that start with the document's values |
+| 7 | [loki-notes#8](https://github.com/AppThere/loki-notes/issues/8) files, saving and recovery |
+| 8 | [loki-notes#9](https://github.com/AppThere/loki-notes/issues/9) app shell: icon, start screen, settings |
+| 9 | [loki-notes#10](https://github.com/AppThere/loki-notes/issues/10) keyboard: shortcuts and access keys |
+| 10 | [loki-notes#11](https://github.com/AppThere/loki-notes/issues/11) accessibility |
+| 11 | [loki-notes#12](https://github.com/AppThere/loki-notes/issues/12) translation |
+| 12 | [loki-notes#13](https://github.com/AppThere/loki-notes/issues/13) Android on phones and tablets |
+| 13 | [loki-notes#14](https://github.com/AppThere/loki-notes/issues/14) iOS |
+| 14 | [loki-notes#15](https://github.com/AppThere/loki-notes/issues/15) a parity record held by tests |
+
+### Loki Music (AppThere/loki-music)
+
+| Step | Issue |
+|---|---|
+| 0a | [loki-music#1](https://github.com/AppThere/loki-music/issues/1) get the engine ready for a Compose front end |
+| 0b | [loki-music#2](https://github.com/AppThere/loki-music/issues/2) the bridge to the engine and the command fixture |
+| 0c | [loki-music#3](https://github.com/AppThere/loki-music/issues/3) generate the app and make the coverage test pass |
+| 3 | [loki-music#4](https://github.com/AppThere/loki-music/issues/4) run its checks in CI |
+| 4 | [loki-music#5](https://github.com/AppThere/loki-music/issues/5) surface and pointer gestures |
+| 5 | [loki-music#6](https://github.com/AppThere/loki-music/issues/6) command state, engine requests and view state |
+| 6 | [loki-music#7](https://github.com/AppThere/loki-music/issues/7) dialogs and forms that start with the document's values |
+| 7 | [loki-music#8](https://github.com/AppThere/loki-music/issues/8) files, saving and recovery |
+| 8 | [loki-music#9](https://github.com/AppThere/loki-music/issues/9) app shell: icon, start screen, settings |
+| 9 | [loki-music#10](https://github.com/AppThere/loki-music/issues/10) keyboard: shortcuts and access keys |
+| 10 | [loki-music#11](https://github.com/AppThere/loki-music/issues/11) accessibility |
+| 11 | [loki-music#12](https://github.com/AppThere/loki-music/issues/12) translation |
+| 12 | [loki-music#13](https://github.com/AppThere/loki-music/issues/13) Android on phones and tablets |
+| 13 | [loki-music#14](https://github.com/AppThere/loki-music/issues/14) iOS |
+| 14 | [loki-music#15](https://github.com/AppThere/loki-music/issues/15) a parity record held by tests |
+| 15 | [loki-music#16](https://github.com/AppThere/loki-music/issues/16) playback |
 
 ## 7. Repositories looked at
 
