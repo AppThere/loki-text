@@ -1,8 +1,7 @@
 # Loki Text: audit of missing and incorrect behavior
 
 An audit, made on 2026-12-12 against `main` at `abc6b9a4`, of what Loki Text does differently from what its labels, keys,
-options or guides say. It came out of writing the user guide. Nothing here has been fixed yet. Each finding has a GitHub issue (#130 to #146), except L2, which
-is a decision for the maintainer rather than a bug.
+options or guides say. It came out of writing the user guide. Nothing here has been fixed yet. Each finding has a GitHub issue (#130 to #147).
 
 Each finding says what is wrong, where it is in the code, how someone would run into it, how serious it is and a
 suggested fix. **Verified in code** means the code was read (and, for the shortcut findings, checked against the
@@ -34,7 +33,7 @@ Severity:
 | M8 | Desktop printing has no printer choice | Medium | Needs a device test | #139 |
 | M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Verified in code | #140 |
 | L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Verified in code | #141 |
-| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Verified in code | none: a decision |
+| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Verified in code | #147 |
 | L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
 | L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
 | L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code | #144 |
@@ -210,15 +209,15 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
 
 ### L2. Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees
 
-- **What's wrong:** off a Mac, the engine gives Ctrl+Shift+S to Apply Styles, as Word for Windows does, so it is
-  working as the engine intends. People who use other apps may still expect Save As. On a Mac, Command+Shift+S is Save
-  As. Separately, the app's fallback key table, which is used only if the engine's key map can't be read, disagrees with
-  the engine: Ctrl+Shift+S there is Save As, Ctrl+G is Go To (the engine has Find Next) and Ctrl+Shift+G is Find
-  Previous (the engine has Word Count).
-- **Where:** `crates/engine/src/cmd/para.rs:278` (Apply Styles, `non_mac("Mod+Shift+S")`); `app/…/Keys.kt:37` and
-  `:42`.
-- **Suggested fix:** a product decision: keep the Word convention, or move Apply Styles and give Ctrl+Shift+S to Save
-  As in Loki Text's key map. Either way, make `Keys.kt` agree with the engine, or drop the overlapping entries from it.
+- **Decision (2026-12-12):** match Word. Off a Mac, Ctrl+Shift+S stays Apply Styles, as in Word for Windows; on a
+  Mac, Command+Shift+S stays Save As, as in Word for Mac. The engine already does this.
+- **What's wrong:** the app's fallback key table, which is used only if the engine's key map can't be read, disagrees
+  with the engine: Ctrl+Shift+S there is Save As and Ctrl+Shift+G is Find Previous (the engine, like Word for Windows,
+  has Word Count). Checking against Word also showed that the engine gives Ctrl+G to Find Next on every platform,
+  where Word for Windows uses Ctrl+G for Go To; `docs/ui-parity.md:362` still records Ctrl+G as Go To.
+- **Where:** `app/…/Keys.kt:37` and `:42`; `crates/engine/src/cmd/edit.rs:138` (Find Next) and `:169` (Go To).
+- **Suggested fix:** make `Keys.kt` agree with the engine, or drop the overlapping entries; off a Mac, give Ctrl+G to
+  Go To in the engine and keep Command+G as Find Next on a Mac. Issue #147.
 
 ### L3. On a Mac, Command+M is both Minimize and Increase Indent
 
