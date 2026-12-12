@@ -157,7 +157,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   * Customize Keyboard edits the engine's key changes; the app's own key map does not read them yet
     (see Customize Ribbon below). The engine answers `{custom: [{command, keys}]}`, not the
     `{assigned, removed}` its params doc describes; the dialog reads both.
-* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (`StartScreen.kt`: New, Open, templates, recent documents, unsaved
+* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (the kit's `StartScreen.kt`, given the app's name and template gallery: New, Open, templates, recent documents, unsaved
   documents), File › New from Template (`TemplateGallery.kt`: five built-in templates with first-page
   pictures, personal templates from `file.listTemplates`, theirs drawn when the gallery shows them and again
   when a file changes, up to 100 of them, Browse), File › Print (`PrintDialog.kt`: page

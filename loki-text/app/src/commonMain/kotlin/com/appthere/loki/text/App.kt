@@ -1850,13 +1850,10 @@ private fun AppContent(
     }
     val startScreenView: @Composable () -> Unit = {
         if (start) StartScreen(
+            appName = APP_NAME,
             recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
             recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
-            personalTemplates = personalTemplates,
             onNew = { start = false },
-            onTemplate = ::newFromTemplate,
-            onBrowseTemplate = ::browseTemplate,
-            onMoreTemplates = { templateDialog = true },
             onOpen = {
                 scope.launch {
                     // Cancelling the picker leaves the start screen where it is.
@@ -1879,6 +1876,7 @@ private fun AppContent(
                 }
             },
             onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
+            templates = { TemplateGallery(personalTemplates, ::newFromTemplate, ::browseTemplate, limit = 4, onMore = { templateDialog = true }) },
             modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
         )
     }
