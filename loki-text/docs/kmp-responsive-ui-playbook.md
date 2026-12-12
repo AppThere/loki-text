@@ -88,10 +88,10 @@ One C ABI serves every target: JNA on JVM and Android, Kotlin/Native cinterop on
     src/commonTest          # pure-Kotlin tests (parsers), run with :app:jvmTest
     src/jvmTest             # tests that read files: the engine coverage test, the screenshot harness
     src/jvmTest/resources/engine-commands.json   # the engine's command list, written by a Rust test
-    src/jnaMain             # NativeEngine for JVM + Android (JNA)
+    src/jnaMain             # nativeSession() for JVM + Android: the kit's JnaSession
     src/jvmMain             # desktop entry point, file picker, clipboard
     src/androidMain         # MainActivity, manifest, jniLibs/<abi>/lib<name>_ffi.so (built, gitignored)
-    src/iosMain             # MainViewController, NativeEngine via cinterop
+    src/iosMain             # MainViewController, NativeSession via cinterop
     src/nativeInterop/cinterop/<name>.def
   gradle/libs.versions.toml
   scripts/build-desktop.sh, build-android.sh, build-ios.sh
@@ -139,8 +139,9 @@ void         loki_buffer_free(uint8_t *p, size_t len);
 
 ### 5.1 Engine.kt (commonMain)
 
-* `expect class NativeEngine : AutoCloseable { callRaw(method, paramsJson): String; renderPage(...) }`
-  with `actual`s in `jnaMain` (JNA `Library` interface; `Native.load("<name>_ffi", …)`) and `iosMain`.
+* `internal expect fun nativeSession(): NativeSession`, the kit's interface (`callRaw(method, paramsJson)`,
+  `renderPage(...)`, close), with `actual`s in `jnaMain` (`JnaSession("<name>_ffi")`, from the kit) and `iosMain`
+  (a cinterop binding of the app's own header).
 * `class Engine(native)`: `call(method, params)` parses the reply and throws `EngineException` on
   `ok:false`; `execute(command, params)`, `commands()`, `commandState()`, `selection()`, `uiRequests()`.
 * **Defensive parsing everywhere.** Replies are untrusted: use `as? JsonObject`,
@@ -451,7 +452,7 @@ the kit and 500 of Rust.
 | `CommandProfile`, `parseCommands`, `parseRibbon` | `RibbonControls.kt` (buttons, fields, menus) | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
 | `parseParamForm`, `CommandFormDialog`, `ResultDialog`, `SheetDialog` | the shell in `App.kt`: lock, snapshot, `perform`, `handleUiRequest`, size classes | `CommandCatalog.kt`: the profile and its named sets, `APP_DIALOGS`, `REQUEST_DIALOGS` | the bespoke groups and dialogs (`HomeRibbon.kt`, `TableRibbon.kt`, `FontDialog.kt`…) |
 | `AllCommandsDialog`, `PaneList` | `FileMenu.kt` (the mechanism) | `RibbonIcons.kt`: the id → icon map | `Ruler.kt`, `ImeInput.kt`, `SelectionHandles.kt` (documents only) |
-| `parseShortcuts`, `CraftTheme` | platform files: pickers, clipboard, print, `NativeEngine` | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
+| `parseShortcuts`, `CraftTheme` | platform files: pickers, clipboard, print, the iOS engine binding | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
 | `coverageProblems`, `runShotScript` | the fixture test in `ffi/src/tests.rs` | `Theme.kt`: the palette and bar token; `build.gradle.kts`: `namespace`, `applicationId` | |
 
 The second column is the work still to share. Whoever ports the second app should move each piece
@@ -525,7 +526,7 @@ Nothing here has been built. In order:
 
 1. An Xcode host project that embeds the `LokiApp` framework and calls `MainViewController()`.
 2. Build `libloki_ffi.a` (`scripts/build-ios.sh`) and link it; confirm the cinterop binding in
-   `iosMain/engine/NativeEngine.kt` against `ffi/include/loki.h`.
+   `iosMain/engine/NativeSession.ios.kt` against `ffi/include/loki.h`.
 3. The four `TODO` rows of §5.9's table: document picker (with security-scoped URLs copied to and
    from the app container, as Android does), `UIPasteboard`, `UIPrintInteractionController`.
 4. The software keyboard and IME through Compose's iOS text input; hardware keyboard shortcuts on

@@ -20,6 +20,7 @@ kit from its egui front end.
 | File | Gives an app |
 |---|---|
 | `EngineClient.kt` | `EngineClient`: `call`, `execute`, `commands`, `commandState`, `uiRequests`; `EngineException`. An app extends it with what its surface needs (rendering, selection geometry). |
+| `NativeSession.kt`, `javaMain/JnaSession.kt` | `NativeSession`: one session of an engine's C ABI (the JSON call, `renderPage`, `renderStrip`, close), and `PageBitmap`. `JnaSession(library)` binds it on the desktop and Android by the library's name (`"loki_ffi"`), loading each library once; `-Dloki.lib=<dir>` (or the `pathProperty` it is given) names the folder on the desktop. Closing waits for calls running on other threads, and calls after it are refused. |
 | `Commands.kt` | `CommandInfo`, `CommandProfile`, `parseCommands`; the ribbon model (`RibbonItem`, `RibbonGroup`, `RibbonTab`, `parseRibbon`); `catalogSections`, `matchesQuery`; results (`isInformative`, `describeResult`); `fitZoom`; `displayShortcut`; and **`coverageProblems`**, the check that every command has a way to it. |
 | `CommandParams.kt` | `parseParamForm`: a params doc into form fields; `buildParams`: the filled form into JSON. The grammar is in the playbook, §5.3. |
 | `CommandBar.kt` | `CommandBar`: tabs, then one scrolling row of each group's buttons and menu. Works for a ribbon's tabs and a menu bar's menus, at every width. The floor an app starts from. |
@@ -47,7 +48,8 @@ Still in Loki Text, to be moved when a second app shows where the seam is:
   Loki Text's `RibbonEnv`, `CommandState` and Styles gallery.
 * **The app shell**: the engine lock, the snapshot, `perform`, `handleUiRequest`, the size classes
   and the status bar (`App.kt`).
-* **The platform edge**: `NativeEngine` (JNA and cinterop), file pickers, clipboard, printing.
+* **The platform edge**: the iOS engine binding (cinterop, which needs the app's header at build time), file pickers,
+  clipboard, printing.
 * **The FFI crate's shape** (`../ffi`): the six functions and their hostile-argument tests.
 
 ## Using it from an app
@@ -74,10 +76,8 @@ val PROFILE = CommandProfile(
     stateReaders = setOf("view.state"),
 )
 
-class Engine(native: NativeEngine) : EngineClient(object : EngineTransport {
-    override fun callRaw(method: String, paramsJson: String?) = native.callRaw(method, paramsJson)
-    override fun close() = native.close()
-})
+// Desktop and Android; on iOS, a cinterop NativeSession of the app's own.
+class Engine(native: NativeSession = JnaSession("myapp_ffi")) : EngineClient(native)
 
 val commands = parseCommands(engine.commands(), PROFILE)
 val ribbon = parseRibbon(engine.commands(), PROFILE)

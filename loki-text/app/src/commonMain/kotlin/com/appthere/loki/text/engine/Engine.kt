@@ -1,7 +1,7 @@
 package com.appthere.loki.text.engine
 
 import com.appthere.loki.kit.EngineClient
-import com.appthere.loki.kit.EngineTransport
+import com.appthere.loki.kit.NativeSession
 import com.appthere.loki.text.PluralRule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -18,20 +18,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 
-/** A rendered page: straight-alpha RGBA8, `width * height * 4` bytes. */
-class PageBitmap(val width: Int, val height: Int, val pages: Int, val rgba: ByteArray)
+/** A rendered page: the kit's, straight-alpha RGBA8. */
+typealias PageBitmap = com.appthere.loki.kit.PageBitmap
 
-/** Platform binding to the Rust `loki-ffi` C ABI. One instance per open document. */
-expect class NativeEngine() : AutoCloseable {
-    /** Raw `loki_call`: returns the `{"ok":…}` JSON text. */
-    fun callRaw(method: String, paramsJson: String?): String
-    /** Raw `loki_render_page`; null when the page does not exist. */
-
-    fun renderPage(page: Int, scale: Float): PageBitmap?
-    /** Raw `loki_render_slice`: rows `top until top + rows` of that page, clipped to its end; null when there are none. */
-    fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap?
-    override fun close()
-}
+/** A new session of the Rust `loki-ffi` C ABI, per platform (JNA, cinterop). One per open document. */
+internal expect fun nativeSession(): NativeSession
 
 /**
  * A page's size in points, the colour its paper is drawn, as `RRGGBB`, and whether the app's screen paper tint goes
@@ -94,19 +85,13 @@ fun parseSelectionGeometry(r: JsonObject): SelectionGeometry {
 /** The engine's refusal, as the shared kit raises it. */
 typealias EngineException = com.appthere.loki.kit.EngineException
 
-/** [NativeEngine] as the kit's transport: the one JSON call, and closing the session. */
-private class NativeTransport(val native: NativeEngine) : EngineTransport {
-    override fun callRaw(method: String, paramsJson: String?): String = native.callRaw(method, paramsJson)
-    override fun close() = native.close()
-}
-
 /**
  * The editing session. Everything the UI does is a WordCraft command (`format.bold`,
  * `text.insert`, …), so the UI stays thin: `execute` by id, [inspect] to read state, [renderPage]
  * to draw. The calls every Craft front end makes are the kit's [EngineClient]; this adds what a
  * document's pages need. Calls block; run them off the UI thread.
  */
-class Engine(private val native: NativeEngine = NativeEngine()) : EngineClient(NativeTransport(native)) {
+class Engine(private val native: NativeSession = nativeSession()) : EngineClient(native) {
     fun insertText(text: String) = execute("text.insert", buildJsonObject { put("text", text) })
     fun inspect(): JsonElement = call("document.inspect")
 
