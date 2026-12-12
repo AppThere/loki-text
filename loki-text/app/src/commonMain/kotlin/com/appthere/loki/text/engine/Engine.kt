@@ -2,7 +2,7 @@ package com.appthere.loki.text.engine
 
 import com.appthere.loki.kit.EngineClient
 import com.appthere.loki.kit.EngineTransport
-import com.appthere.loki.text.PluralRule
+import com.appthere.loki.kit.PluralRule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray

@@ -24,6 +24,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import com.appthere.loki.kit.announces
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 
 /** A copy of unsaved work the engine kept from an earlier run (a crash, or a window closed without saving). */
 internal data class RecoveryCopy(val id: String, val name: String, val savedAt: String)

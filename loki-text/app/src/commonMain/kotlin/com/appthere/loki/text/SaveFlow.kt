@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.appthere.loki.kit.tr
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO

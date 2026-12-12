@@ -2,6 +2,8 @@ package com.appthere.loki.text
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

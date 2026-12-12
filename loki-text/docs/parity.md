@@ -213,9 +213,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   player on each sentence while the app reads it; the desktop keeps the engine's own voice), interface
   size (File menu; the pages keep the screen's density), the SmartArt Text Pane (`ShapePanes.kt`) and a
   Format Shape pane (fill, line colour and width, size and position), and interface language
-  (`I18n.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
+  (the kit's `I18n.kt`, fed by `Translations.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
   command labels, tabs, groups, the File menu, the kit's dialog words, the app's own dialogs, panes, bars,
-  messages and context menu, and counted strings by each language's plural rules (`Plurals.kt`;
+  messages and context menu, and counted strings by each language's plural rules (the kit's `Plurals.kt`;
   `loki.pluralTable` asks `craft-i18n` which form a count takes). A string the catalogs don't have shows in
   English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
   straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
