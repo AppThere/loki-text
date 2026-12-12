@@ -185,12 +185,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   desktop's tiling, side by side and synchronous scrolling are covered by `DesktopWindowsTest`, not
   tried on a desktop. Untitled windows are numbered across the app while it runs: Document1, Document2…
 * **Customize Ribbon / Customize Keyboard / Quick Access Toolbar** now take effect: the app reads the
-  engine's layout and key changes after start-up and after each change (`Customization.kt`), shows the
+  engine's layout and key changes after start-up and after each change (the kit's `Customization.kt`), shows the
   ribbon in the person's order with hidden tabs left out and their tabs and groups added, takes the
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon has a dialog of its own (`RibbonDialog.kt`): the commands on one
+  assignments). Customize Ribbon has a dialog of its own (the kit's `RibbonDialog.kt`): the commands on one
   side; the tabs, the person's groups and the Quick Access Toolbar on the other; New tab, New group,
   Add, Remove, Rename, show or hide a tab, reset, and reordering by a drag handle or Move up and
   Move down. Menus,
