@@ -1,0 +1,218 @@
+# Compose front ends for the Loki apps: what Loki Text took, and the roadmap for the rest
+
+Status: 12 December 2026. Written from Loki Text's history on `main` (its merged pull requests and closed
+issues, #1 to #129), its docs (the [playbook](kmp-responsive-ui-playbook.md), [`egui2compose.md`](egui2compose.md),
+[`parity.md`](parity.md), [`saving.md`](saving.md)) and, for the other apps, each repository's `main`, its
+other branches, its open issues and pull requests, and the Compose folder's `README.md`, `Profile.kt` and command
+fixture.
+
+**What was run:** `scripts/egui2compose.py` on Loki Notes and Loki Music (source reading only), and an attempt to
+compile Loki Grid's Kotlin against today's kit, which stopped before compiling because this machine cannot reach
+Google's Maven repository. Nothing else was built or run. Statements about what an app does come from its README
+and sources, not from using it.
+
+## 1. How Loki Text got its Compose front end
+
+Loki Text took about four weeks, in roughly this order. Each row is the work, the pull requests that did it, and
+what made it hard.
+
+| Stage | What was done | Loki Text PRs | What was hard |
+|---|---|---|---|
+| 1. Engine first | Checked the engine against the playbook's §1: a command registry with places and params docs, run by id, an enabled check, state queries, a headless backend, rendering, and a queue of requests to the front end | (upstream WordCraft) | Rows 6 to 9 (render, geometry, requests, bytes for paths) are engine work, not front-end work |
+| 2. Bridge and kit | A six-function C ABI (`ffi/`), the command fixture, the Compose app on a shared kit, and `egui2compose.py` | #3, #2 | Keeping the ABI small; making the kit engine-agnostic |
+| 3. Android on devices | A release APK with both ABIs, the engine library stripped | #5 | A stale native library in the APK; Gradle and AGP versions; Google's Maven repository |
+| 4. Suite pieces in the kit | Icons, art workspace and canvas, pen input and low-latency ink, colour picker, transform handles, lane timeline, the soft-keyboard bridge, the window frame, the Mac menu bar machinery | #4, #6 to #13, #16 | Pen pressure and palm rejection; dialogs whose parameter names were guessed (`wire_dialogs.py`, #12) |
+| 5. Surface and gestures | Table, selection, object and connector gestures; ruler, crop and guide handles | #17, #27 | Moving each pointer command from `POINTER_GAPS` to `POINTER_GESTURES` honestly |
+| 6. Desktop parity | Settings, start screen, templates, recovery, print, info (#22); forms with current values (#23, #51); structured fields (#24); customisation (#25, #64, #69, #70); views and windows (#26); fonts, speech, interface size and language (#28); keytips (#29, #65, #73); dedicated dialogs (#50, #57); Options pages (#55); Zotero (#77); updates (#79); translations (#80); view kept between launches (#81); untitled windows named apart (#97) | as listed | Most of this was built in the app, not the kit, so every other app would copy it today |
+| 7. Engineering | Gradle wrapper and engine rebuilt before tests (#60); the Loki name, `com.appthere.loki` and no ArtCraft branding (#61); Kotlin tests, bridge tests and the Android compile in CI (#67, #68, #75), all from one script (#86); notes for agents (#85, #94) | as listed | A CI change has to be its own pull request (AGENTS.md rule 17) |
+| 8. Mobile platforms | iOS compiled and run on the simulator (#59); safe saving on Android, Back asks, a recovery copy when leaving (#87, #91, #96); the saving rules shared and used on iOS (#124, #125); a scripted emulator check (#89, #95) | as listed | Losing typing on a swipe from Recents (#92); Android's verifier rejecting one huge composable (#118 to #121) |
+| 9. Accessibility | Icon buttons named, toggles say whether they are on (#88); keytip gaps still open (#126 to #128) | as listed | Every control needs a role, name and state, not only a look |
+| 10. Keeping up | Upstream WordCraft merged every week or two (#18, #21, #71, #98), each time refreshing the fixture; the parity record redone (#30, #117) | as listed | Each engine merge changes the command list, which the fixture test catches |
+
+Lessons that apply to every app:
+
+* **The engine decides how far a port can go.** A missing request queue (playbook §1, row 8) means Export, Save As
+  and Options do nothing; no app other than Loki Text has one wired up yet.
+* **The coverage test is the to-do list.** Write it first and let it fail. PhotoThere's `PointerGapsTest` showed
+  that 27 of its 45 "gaps" were already built, so a count is only honest when a test checks it.
+* **Build shared pieces in the kit, not the app.** The kit has the command model, forms, canvas, ink and menus. The
+  saving rules, settings, start screen, keytips, customisation, translations and the ribbon's composables are still
+  in Loki Text's app, so the ports have none of them.
+* **Android needs its own checks.** The JVM tests do not run `androidMain`; saving, Back, Recents and the bytecode
+  verifier only fail on a device or an emulator.
+* **Long-running media is an open design question.** Playback in a video, sound, music or animation app cannot be one
+  JSON call per frame; the playbook's §11 leaves it open.
+
+## 2. Where each app stands
+
+The nine ports were made on 15 to 17 November 2026 by running `egui2compose.py` and carrying each through the
+playbook's phases 1 to 4 and part of 5. They have not changed since, except PhotoThere's parity record (26 November).
+
+| App | Repository | Compose folder | Window | Engine commands | Surface and gestures | Android | iOS |
+|---|---|---|---|---|---|---|---|
+| Loki Grid | AppThere/loki-grid | `loki-grid/` | ribbon | 386 | sheet drawn by the app, drag selection, keyboard, clipboard, headers | launches on a Pixel 9 | not started |
+| Loki Decks | AppThere/loki-decks | `loki-decks/` | ribbon | 332 | slides rendered by the engine, editing by pointer and keyboard, a soft-keyboard bridge, slide strip | launches | not started |
+| Loki Vector | AppThere/loki-vector | `vecthere/` | art workspace | 1430 | artboards, pen input, low-latency ink, transform handles, panels; 48 pointer commands still listed as gaps | launches | not started |
+| Loki Raster | AppThere/loki-raster | `photothere/` | art workspace | 1009 | 58 tools, 9 panels, 3 adjustment dialogs with preview; 18 real gaps; a parity record held by a test | launches | not started |
+| Loki Photo | AppThere/loki-photo | `lightthere/` | art workspace | 392 | library grid with search, rating and sort; Develop sliders; 9 gaps | launches | not started |
+| Loki UX | AppThere/loki-ux | `figthere/` | art workspace | 651 | the engine's tools by pointer, text on the canvas; 19 gaps | launches | not started |
+| Loki Animation | AppThere/loki-animation | `anithere/` | art workspace and timeline | 352 | stage at the frame, shape tools, layer spans can be dragged; no playback; 30 gaps | launches | not started |
+| Loki Film | AppThere/loki-film | `filmthere/` | art workspace and timeline | 718 | frame at the playhead, timeline, razor; no playback, no clip dragging | launches | not started |
+| Loki Sound | AppThere/loki-sound | `soundthere/` | art workspace and arrangement | 483 | arrangement drawn from `session.inspect`; no audio, no waveforms, no clip dragging | launches | not started |
+| Loki Notes | AppThere/loki-notes | none | | 73 read from source | | | |
+| Loki Music | AppThere/loki-music | none | | not readable from source | | | |
+
+What all nine share:
+
+* **They no longer build against Loki Text's `main`.** Each includes this build (`../../loki-text/loki-text`) and
+  asks for `app.loki:kit` with `app.loki.kit` imports. Loki Text renamed the kit to `com.appthere.loki:kit`,
+  package `com.appthere.loki.kit`, in #61, so the dependency no longer resolves. This is read from the sources;
+  the build itself could not be run here.
+* **Old names.** Seven folders and every package still use the pre-Loki names (`app.loki.photothere`, PhotoThere,
+  and so on). The ribbon apps' folders are already `loki-grid/` and `loki-decks/`.
+* **Phase 6 is not started.** `loki.commandState` reports no toggles as on, and `loki.uiRequests` is always empty.
+* **None of Loki Text's polish.** No safe saving or recovery, settings, start screen, app icon, translations,
+  accessibility names, keytips, CI, or iOS.
+* **An open pull request for the macOS menu bar** in each (the `suite-menu-bar` branch, 17 November), waiting on
+  review: loki-grid #9, loki-decks #9, loki-vector #11, loki-raster #11, loki-photo #6, loki-ux #6,
+  loki-animation #5, loki-film #5, loki-sound #5. No issue was filed for that step.
+
+Loki Notes (from NoteCraft): `egui2compose.py` found a command registry with 73 commands, 65 of whose params docs
+are prose rather than the form grammar, a headless backend in `crates/mcp`, and no request queue.
+
+Loki Music (from LoopCraft): `egui2compose.py` found no commands, because LoopCraft declares them in per-module
+`COMMANDS` arrays. Its `engine.commands` lists `id`, `label`, a `menu` written as `"File/Save"`, `shortcut` and
+`params`, with no `undoable` or enabled check, and `crates/automation` has a headless backend. The kit reads
+neither the slash-separated menu nor a listing without an undo flag.
+
+Old branches that hold nothing new: `ccr-07f07c48-su7omk` (the October `kmp/` scaffold) in seven repositories,
+`ccr-e25c09e1-6f9yez` in loki-grid and `ccr-ca73e41e-2audnz` in loki-vector (the first Compose clients, replaced
+by the ports), and the merged feature branches (`compose-frontend`, `wire-dialogs`, `own-frame-and-forms` and so
+on, 0 commits ahead of `main`). `art-controls` in loki-raster and loki-vector holds one commit each that `main`
+already has in another form. Deleting them is the owner's call.
+
+## 3. Shared work first (in this repository)
+
+Every port needs these, and doing them once here saves doing them eleven times. They are issues in
+AppThere/loki-text, listed under "Loki Kit" in §6.
+
+1. **A home for Loki Kit** other apps can build against without a sibling checkout of this repository: its own
+   repository, a published artifact, or the include kept and documented. The owner decides (playbook §10).
+2. **Saving and recovery in the kit**: `SaveFlow`, `SafeCopy`, `Recovery`, `Staging` and the rules in
+   [`saving.md`](saving.md), behind the app's own file kinds.
+3. **Settings, recent files and the start screen in the kit**: `Settings`, `PlatformSettings`, `KeptView`,
+   `StartScreen`, `TemplateGallery`, `Updates`, `About` and `LicenseTexts`.
+4. **The ribbon, keytips and customisation in the kit** for the two ribbon apps: `Ribbon`, `RibbonControls`,
+   `Keytips`, `Customization`, `KeyboardDialog`.
+5. **Translation in the kit**: `I18n`, `Plurals` and the interface-language switch, so every app's own strings go
+   through one system.
+6. **The platform edge in the kit**: `NativeEngine` (JNA and cinterop), pickers, clipboard and printing, so a new
+   app does not copy them.
+7. **One FFI crate shape** shared by the apps (`ffi/src/lib.rs` is already the same file in each port), with the
+   hostile-argument tests.
+8. **egui2compose writes the whole app**: Android and iOS parts, the check script, and readers for LoopCraft's
+   command listing.
+9. **A streaming path for playback**: decide, with measurements, how frames and sound reach the UI without one JSON
+   call per frame (playbook §11). Loki Film, Loki Sound, Loki Animation and Loki Music wait on it.
+
+## 4. Steps for each app
+
+Each app's issues follow this list. A step an app has already done, or that does not apply, has no issue. The
+"Loki Text" column is where to look for a worked example.
+
+| # | Step | Done when | Loki Text |
+|---|---|---|---|
+| 0a | Engine ready (new ports) | `engine.commands` from the headless backend has an id, label, place, params doc, shortcut and undo flag for every command, and a command that needs a window queues a request | playbook §1 |
+| 0b | Bridge and fixture (new ports) | `cargo test -p loki-ffi` passes; the fixture test writes `engine-commands.json` | #3 |
+| 0c | Generated app and coverage (new ports) | the project from `egui2compose.py` is on today's kit with Loki names, shows a rendered surface, and its coverage test passes | #3, #2 |
+| 1 | Build on today's Loki Kit | `com.appthere.loki:kit` imports; the Gradle wrapper is committed; the engine is rebuilt before tests; `:app:jvmTest` passes against this repository's `main` | #60, #61 |
+| 2 | Loki name and package | the folder is `loki-<app>/`, the package and application id are `com.appthere.loki.<app>`, the window and launcher say the Loki name, no ArtCraft branding | #61 |
+| 3 | Checks in CI | one `scripts/check.sh` runs the bridge tests, the Kotlin tests and the Android compile, and CI runs it (the workflow in its own pull request) | #67, #68, #75, #86 |
+| 4 | Surface and gestures | the app's basic task works with a mouse and a finger; `POINTER_GAPS` is held honest by a test like PhotoThere's `PointerGapsTest` | #17, #27 |
+| 5 | Command state, requests and view state | toggles show as on; commands that need a picker or dialog open one; every View toggle changes the screen | playbook §5.5, §5.6 |
+| 6 | Dialogs and forms | forms start with the document's current values; structured fields; the translated dialogs send the keys their command documents, or are hidden; dedicated dialogs where the form is clumsy | #23, #24, #50, #51, #57 |
+| 7 | Files and safe saving | Open, Save, Save As and Export with the platform's pickers; nothing lost on Android or iOS when the app is left, swiped away or Back is pressed; untitled windows named apart | #87, #91, #96, #97, #124, #125 |
+| 8 | App shell | app icon and splash; a start screen with recent files and templates; settings and the view kept between launches; About with licences | #19, #22, #79, #81 |
+| 9 | Keyboard | shortcuts shown in menus and tooltips; shortcuts can be changed; the menu bar or ribbon can be reached from the keyboard | #25, #29, #64, #65, #69 |
+| 10 | Accessibility | every control has a role, a name starting with its label, and its state; focus moves by keyboard with no trap; changes away from focus are announced | #88, AGENTS.md rule 21 |
+| 11 | Translation | the app's own strings and counts go through the translation system | #28, #80 |
+| 12 | Android on devices | the emulator check runs in the repository; the app is used with a finger on a phone and a tablet, rotated and in split screen; release signing and R8 keep rules settled | #5, #89, #95 |
+| 13 | iOS | builds and starts on the simulator; pickers, clipboard, print and saving work there | #59, #125 |
+| 14 | Parity record | `docs/parity.md` in the Compose folder, its counts checked by a test | #30, PhotoThere's `ParityDocTest` |
+| 15 | Playback (media apps) | the app plays at the project's rate, with sound where there is sound, on the streaming path from §3 | none yet |
+
+## 5. Order
+
+1. **This repository first**: the kit's home (§3.1), then saving and settings (§3.2, §3.3), since every app's
+   steps 7 and 8 wait on them.
+2. **Step 1 in all nine ports**, before anything else in them: they cannot be worked on until they build.
+3. **Loki Grid and Loki Decks next**: they are closest to Loki Text (a ribbon, documents, pages or sheets), so the
+   ribbon move (§3.4) and most of Loki Text's polish carry over directly.
+4. **Loki Raster and Loki Vector**: the furthest along of the art apps; they test the art workspace's polish.
+5. **Loki Photo and Loki UX**, then the media apps (**Loki Film, Loki Sound, Loki Animation**) once the streaming
+   path (§3.9) is decided.
+6. **Loki Notes and Loki Music last**: their engines need work first (step 0a), and Loki Music also needs the
+   streaming path.
+
+Within an app, steps 1 to 3 come first, then 4 to 6 (where the app's own nature shows), then 7 to 15.
+
+## 6. Issues
+
+Filed 12 December 2026, one per step, labelled `enhancement` and `needs-triage`. The macOS menu bar step already has an
+open pull request in each port (§2), so it has no issue.
+
+### Shared work (AppThere/loki-text)
+
+- §3.1: #148 Loki Kit: a home other apps can build against
+- §3.2: #149 Loki Kit: saving and recovery for every app
+- §3.3: #150 Loki Kit: settings, recent files and the start screen for every app
+- §3.4: #151 Loki Kit: the ribbon, keytips and customisation
+- §3.5: #152 Loki Kit: translation and the interface language
+- §3.6: #153 Loki Kit: the platform edge (engine binding, pickers, clipboard, print)
+- §3.7: #154 Loki Kit: one shared FFI crate shape for the Craft engines
+- §3.8: #155 egui2compose: write the whole app, and read LoopCraft's command listing
+- §3.9: #156 Loki Kit: a streaming path for playback
+
+### Loki Raster (AppThere/loki-raster)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-raster#13](https://github.com/AppThere/loki-raster/issues/13) build on today's Loki Kit |
+| 2 | [loki-raster#14](https://github.com/AppThere/loki-raster/issues/14) Loki name and package |
+| 3 | [loki-raster#15](https://github.com/AppThere/loki-raster/issues/15) run its checks in CI |
+| 4 | [loki-raster#16](https://github.com/AppThere/loki-raster/issues/16) surface and pointer gestures |
+| 5 | [loki-raster#17](https://github.com/AppThere/loki-raster/issues/17) command state, engine requests and view state |
+| 6 | [loki-raster#18](https://github.com/AppThere/loki-raster/issues/18) dialogs and forms that start with the document's values |
+| 7 | [loki-raster#19](https://github.com/AppThere/loki-raster/issues/19) files, saving and recovery |
+| 8 | [loki-raster#20](https://github.com/AppThere/loki-raster/issues/20) app shell: icon, start screen, settings |
+| 9 | [loki-raster#21](https://github.com/AppThere/loki-raster/issues/21) keyboard: shortcuts and access keys |
+| 10 | [loki-raster#22](https://github.com/AppThere/loki-raster/issues/22) accessibility |
+| 11 | [loki-raster#23](https://github.com/AppThere/loki-raster/issues/23) translation |
+| 12 | [loki-raster#24](https://github.com/AppThere/loki-raster/issues/24) Android on phones and tablets |
+| 13 | [loki-raster#25](https://github.com/AppThere/loki-raster/issues/25) iOS |
+| 14 | done: `photothere/docs/parity.md` and `ParityDocTest` |
+
+### The other ten apps
+
+Issues are turned off in these repositories (GitHub's default for a fork), so nothing could be filed there. Each app's steps are ready to file once Issues are on:
+
+- Loki Grid (AppThere/loki-grid): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki Decks (AppThere/loki-decks): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki Vector (AppThere/loki-vector): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki Photo (AppThere/loki-photo): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki UX (AppThere/loki-ux): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki Animation (AppThere/loki-animation): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+- Loki Film (AppThere/loki-film): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+- Loki Sound (AppThere/loki-sound): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+- Loki Notes (AppThere/loki-notes): 15 steps (0a, 0b, 0c, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+- Loki Music (AppThere/loki-music): 16 steps (0a, 0b, 0c, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+
+## 7. Repositories looked at
+
+Every repository in AppThere whose name starts with `loki-` and that is an app was reachable and read:
+loki-text, loki-grid, loki-decks, loki-vector, loki-raster, loki-photo, loki-ux, loki-animation, loki-film,
+loki-sound, loki-notes and loki-music.
+
+Left out: `loki` (the earlier Loki app, not a Craft fork), `loki-file-access` (a library), `AppThere-Loki-Text`
+(archived), `fxthere` (an effects app still under its old name, last changed 31 October), `PRoot-IDE`,
+`openoffice`, `appthere-color`, `appthere-dcmetadata` and the website.
