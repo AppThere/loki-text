@@ -32,6 +32,8 @@ import com.appthere.loki.kit.tr
 import com.appthere.loki.kit.trf
 import com.appthere.loki.kit.RecoveryCopy
 import com.appthere.loki.kit.RecoveryList
+import com.appthere.loki.kit.RecentDocument
+import com.appthere.loki.kit.ageLabel
 
 /**
  * What the app shows on launch before any document is open: start a new document, open one, or pick up
