@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import java.io.File
 import java.io.InputStream
@@ -19,9 +19,9 @@ import kotlin.io.writeText as kotlinWriteText
 // On Android and the desktop the saving rules' files and streams are Java's own, and each function below is the Kotlin
 // standard library's, so moving the rules to shared code changed nothing they do here.
 
-internal actual typealias LocalFile = File
-internal actual typealias ByteInput = InputStream
-internal actual typealias ByteOutput = OutputStream
+actual typealias LocalFile = File
+actual typealias ByteInput = InputStream
+actual typealias ByteOutput = OutputStream
 
 internal actual fun LocalFile.normalized(): LocalFile = kotlinNormalize()
 internal actual fun LocalFile.isIn(other: LocalFile): Boolean = kotlinStartsWith(other)
@@ -40,7 +40,7 @@ internal actual class Sha256 actual constructor() {
     actual fun digest(): ByteArray = digest.digest()
 }
 
-internal actual class Lock actual constructor() {
+actual class Lock actual constructor() {
     private val lock = ReentrantLock()
     actual fun lock() = lock.lock()
     actual fun unlock() = lock.unlock()

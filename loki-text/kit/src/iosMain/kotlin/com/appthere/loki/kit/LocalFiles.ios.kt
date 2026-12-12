@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -45,7 +45,7 @@ internal actual class Sha256 actual constructor() {
     }
 }
 
-internal actual class Lock actual constructor() {
+actual class Lock actual constructor() {
     private val lock = NSRecursiveLock()
     actual fun lock() = lock.lock()
     actual fun unlock() = lock.unlock()

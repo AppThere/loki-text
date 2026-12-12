@@ -35,4 +35,3 @@ actual fun recentAvailable(r: RecentDocument): Boolean = File(r.path).isFile
 
 actual fun materializeRecent(r: RecentDocument): String? = r.path.takeIf { File(it).isFile }
 
-actual fun nowMillis(): Long = System.currentTimeMillis()

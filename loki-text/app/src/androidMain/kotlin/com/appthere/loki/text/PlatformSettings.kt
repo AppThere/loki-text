@@ -16,5 +16,3 @@ actual fun saveSettingsText(text: String) {
         java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
-
-actual fun nowMillis(): Long = System.currentTimeMillis()

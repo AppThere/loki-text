@@ -35,6 +35,7 @@ kit from its egui front end.
 | `AllCommandsDialog.kt` | Every command by place, with search. |
 | `Panes.kt` | `PaneContent`, `PaneRow`, `PaneAction`, `PaneStep` and `PaneList`: a task pane that lists a command's answer with actions on each row. |
 | `Shortcuts.kt` | `Chord`, `parseShortcuts`: the engine's own key bindings from `engine.commands`. |
+| `Staging.kt`, `SafeCopy.kt`, `LocalFiles.kt` | The saving rules of [`../docs/saving.md`](../docs/saving.md) for a platform that hands out documents, not paths (Android, iOS): `Staging` keeps the engine's working copies and the unsent version of each of the user's files and sends a save on to the file through a `CopyTarget` (the platform's document stream), keeping what the file held when a copy fails. `LocalFile`, `ByteInput`, `ByteOutput` and `Lock` are `java.io`'s and `java.util`'s own on the desktop and Android (`javaMain`) and POSIX calls on iOS (`PosixFiles.kt`). The app gives `Staging` its folders and turns `PublishResult` into its own words. |
 | `Theme.kt` | `CraftTheme` (light, dark or the system's, with the content colour set), `LocalBaseColors`. |
 | `jvmMain/ShotScript.kt` | `runShotScript`: draws an app off screen at any window size and saves PNGs. |
 

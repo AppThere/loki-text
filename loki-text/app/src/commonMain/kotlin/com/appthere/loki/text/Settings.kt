@@ -34,9 +34,6 @@ expect fun recentAvailable(r: RecentDocument): Boolean
 /** A path the engine can open for [r] (on Android a fresh copy of the document, so edits made elsewhere show), or null when it can't be had. */
 expect fun materializeRecent(r: RecentDocument): String?
 
-/** Milliseconds since 1970. */
-expect fun nowMillis(): Long
-
 /** A document that was opened lately: where it is and when it was last opened. */
 data class RecentDocument(val path: String, val openedAt: Long, val uri: String? = null) {
     /** What identifies the document: where it came from when that is not a file path, else the path. */
