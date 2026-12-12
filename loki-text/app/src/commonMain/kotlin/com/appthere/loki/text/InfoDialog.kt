@@ -30,6 +30,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import com.appthere.loki.kit.savedAtLabel
 
 /** The editable properties of a document (File › Info › Properties), as `file.info` reports them. */
 internal data class DocProperties(
