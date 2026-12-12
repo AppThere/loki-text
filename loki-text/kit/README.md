@@ -36,6 +36,7 @@ kit from its egui front end.
 | `Panes.kt` | `PaneContent`, `PaneRow`, `PaneAction`, `PaneStep` and `PaneList`: a task pane that lists a command's answer with actions on each row. |
 | `Shortcuts.kt` | `Chord`, `parseShortcuts`: the engine's own key bindings from `engine.commands`. |
 | `I18n.kt`, `Plurals.kt`, `KitText.kt` | Translation, with English as the key: `tr`, `trf` (`{name}` placeholders) and `trn` (counted strings by the language's plural rules) for the app's own strings, `kt` for the kit's, both through one table. The app sets `I18n.source` to a `TranslationSource` (its catalog files from craft-i18n, how to read its resources, and its engine's `loki.pluralTable`) and calls `I18n.load` with the saved choice; `LanguageDialog` is the interface-language picker and `I18n.version` changes when the language does. A string no catalog has shows in English. |
+| `About.kt`, `Updates.kt` | `AboutDialog`: the app's name and version, its engine's credit, how it is licensed with the full texts in tabs, and what it depends on, all from an `AboutInfo` the app fills in its own words. `UpdatesDialog`: the version and the app's own advice on how this platform is updated; `appPlatform` says which platform it is (`AppPlatform`). |
 | `Theme.kt` | `CraftTheme` (light, dark or the system's, with the content colour set), `LocalBaseColors`. |
 | `jvmMain/ShotScript.kt` | `runShotScript`: draws an app off screen at any window size and saves PNGs. |
 
