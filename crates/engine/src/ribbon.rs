@@ -437,9 +437,9 @@ pub fn has_picture_selected(s: &Session) -> bool {
     matches!(crate::cmd::objects::selected(s), Some((_, wordcraft_doc::para::InlineObject::Image { .. })))
 }
 
-/// Whether the selection is a shape, text box or Drawing Canvas (so Shape Format is shown).
+/// Whether Shape Format has a target: a selected shape or canvas, or the text box being edited.
 pub fn has_shape_selected(s: &Session) -> bool {
-    match crate::cmd::objects::selected(s) {
+    match crate::cmd::objects::selected_or_text_box(s) {
         Some((_, o)) => matches!(o, wordcraft_doc::para::InlineObject::Shape { .. }) || o.is_canvas(),
         None => false,
     }
