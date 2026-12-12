@@ -192,13 +192,67 @@ open pull request in each port (§2), so it has no issue.
 | 13 | [loki-raster#25](https://github.com/AppThere/loki-raster/issues/25) iOS |
 | 14 | done: `photothere/docs/parity.md` and `ParityDocTest` |
 
-### The other ten apps
+### Loki Grid (AppThere/loki-grid)
 
-Issues are turned off in these repositories (GitHub's default for a fork), so nothing could be filed there. Each app's steps are ready to file once Issues are on:
+| Step | Issue |
+|---|---|
+| 1 | [loki-grid#10](https://github.com/AppThere/loki-grid/issues/10) build on today's Loki Kit |
+| 2 | [loki-grid#11](https://github.com/AppThere/loki-grid/issues/11) Loki name and package |
+| 3 | [loki-grid#12](https://github.com/AppThere/loki-grid/issues/12) run its checks in CI |
+| 4 | [loki-grid#13](https://github.com/AppThere/loki-grid/issues/13) surface and pointer gestures |
+| 5 | [loki-grid#14](https://github.com/AppThere/loki-grid/issues/14) command state, engine requests and view state |
+| 6 | [loki-grid#15](https://github.com/AppThere/loki-grid/issues/15) dialogs and forms that start with the document's values |
+| 7 | [loki-grid#16](https://github.com/AppThere/loki-grid/issues/16) files, saving and recovery |
+| 8 | [loki-grid#17](https://github.com/AppThere/loki-grid/issues/17) app shell: icon, start screen, settings |
+| 9 | [loki-grid#18](https://github.com/AppThere/loki-grid/issues/18) keyboard: shortcuts and access keys |
+| 10 | [loki-grid#19](https://github.com/AppThere/loki-grid/issues/19) accessibility |
+| 11 | [loki-grid#20](https://github.com/AppThere/loki-grid/issues/20) translation |
+| 12 | [loki-grid#21](https://github.com/AppThere/loki-grid/issues/21) Android on phones and tablets |
+| 13 | [loki-grid#22](https://github.com/AppThere/loki-grid/issues/22) iOS |
+| 14 | [loki-grid#23](https://github.com/AppThere/loki-grid/issues/23) a parity record held by tests |
 
-- Loki Grid (AppThere/loki-grid): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-- Loki Decks (AppThere/loki-decks): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-- Loki Vector (AppThere/loki-vector): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+### Loki Decks (AppThere/loki-decks)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-decks#10](https://github.com/AppThere/loki-decks/issues/10) build on today's Loki Kit |
+| 2 | [loki-decks#11](https://github.com/AppThere/loki-decks/issues/11) Loki name and package |
+| 3 | [loki-decks#12](https://github.com/AppThere/loki-decks/issues/12) run its checks in CI |
+| 4 | [loki-decks#13](https://github.com/AppThere/loki-decks/issues/13) surface and pointer gestures |
+| 5 | [loki-decks#14](https://github.com/AppThere/loki-decks/issues/14) command state, engine requests and view state |
+| 6 | [loki-decks#15](https://github.com/AppThere/loki-decks/issues/15) dialogs and forms that start with the document's values |
+| 7 | [loki-decks#16](https://github.com/AppThere/loki-decks/issues/16) files, saving and recovery |
+| 8 | [loki-decks#17](https://github.com/AppThere/loki-decks/issues/17) app shell: icon, start screen, settings |
+| 9 | [loki-decks#18](https://github.com/AppThere/loki-decks/issues/18) keyboard: shortcuts and access keys |
+| 10 | [loki-decks#19](https://github.com/AppThere/loki-decks/issues/19) accessibility |
+| 11 | [loki-decks#20](https://github.com/AppThere/loki-decks/issues/20) translation |
+| 12 | [loki-decks#21](https://github.com/AppThere/loki-decks/issues/21) Android on phones and tablets |
+| 13 | [loki-decks#22](https://github.com/AppThere/loki-decks/issues/22) iOS |
+| 14 | [loki-decks#23](https://github.com/AppThere/loki-decks/issues/23) a parity record held by tests |
+
+### Loki Vector (AppThere/loki-vector)
+
+| Step | Issue |
+|---|---|
+| 1 | [loki-vector#12](https://github.com/AppThere/loki-vector/issues/12) build on today's Loki Kit |
+| 2 | [loki-vector#13](https://github.com/AppThere/loki-vector/issues/13) Loki name and package |
+| 3 | [loki-vector#14](https://github.com/AppThere/loki-vector/issues/14) run its checks in CI |
+| 4 | [loki-vector#15](https://github.com/AppThere/loki-vector/issues/15) surface and pointer gestures |
+| 5 | [loki-vector#16](https://github.com/AppThere/loki-vector/issues/16) command state, engine requests and view state |
+| 6 | [loki-vector#17](https://github.com/AppThere/loki-vector/issues/17) dialogs and forms that start with the document's values |
+| 7 | [loki-vector#18](https://github.com/AppThere/loki-vector/issues/18) files, saving and recovery |
+| 8 | [loki-vector#19](https://github.com/AppThere/loki-vector/issues/19) app shell: icon, start screen, settings |
+| 9 | [loki-vector#20](https://github.com/AppThere/loki-vector/issues/20) keyboard: shortcuts and access keys |
+| 10 | [loki-vector#21](https://github.com/AppThere/loki-vector/issues/21) accessibility |
+| 11 | [loki-vector#22](https://github.com/AppThere/loki-vector/issues/22) translation |
+| 12 | [loki-vector#23](https://github.com/AppThere/loki-vector/issues/23) Android on phones and tablets |
+| 13 | [loki-vector#24](https://github.com/AppThere/loki-vector/issues/24) iOS |
+| 14 | [loki-vector#25](https://github.com/AppThere/loki-vector/issues/25) a parity record held by tests |
+
+### The other seven apps
+
+Issues are turned off in these repositories as of 12 December (GitHub's default for a fork), so nothing could be filed there. Each app's steps are ready to file once Issues are on:
+
 - Loki Photo (AppThere/loki-photo): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 - Loki UX (AppThere/loki-ux): 14 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 - Loki Animation (AppThere/loki-animation): 15 steps (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
