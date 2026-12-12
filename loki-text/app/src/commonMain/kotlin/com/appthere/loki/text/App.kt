@@ -304,7 +304,7 @@ fun App(
     // A picked file that couldn't be got ready; may be told from another thread. Shown inside the app's theme.
     val pickFailure = remember { mutableStateOf<String?>(null) }
     val pickFailed: (String) -> Unit = remember { { pickFailure.value = it } }
-    CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale), LocalPickFailed provides pickFailed) {
+    CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale), LocalPickFailed provides pickFailed, LocalCommandIcon provides drawRibbonIcon) {
         AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device, restoredWindow, pickFailure)
     }
 }

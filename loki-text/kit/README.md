@@ -36,6 +36,7 @@ kit from its egui front end.
 | `Panes.kt` | `PaneContent`, `PaneRow`, `PaneAction`, `PaneStep` and `PaneList`: a task pane that lists a command's answer with actions on each row. |
 | `Shortcuts.kt` | `Chord`, `parseShortcuts`: the engine's own key bindings from `engine.commands`. |
 | `Keytips.kt` | Keytips: Alt on its own or F10 shows a letter on each tab, then on the open tab's controls; Esc goes back a step. `KeytipState` is a window's keytips (an app gives it its tabs' letters, `tabLetters`, any hidden menu sequences, `legacy`, and Search's letter); `rememberKeytip` and `KeytipTarget` make a control reachable, `KeytipDropdownMenu` gives a menu keytips of its own, `KeytipPaging` lets Page Up and Page Down bring a long menu's rows into view, and `assignKeytips` picks the letters. |
+| `RibbonControls.kt` | A ribbon's controls: `RibbonButton` (large, labelled or icon-only, with its tooltip, shortcut, the reason it is off and its keytip), `DropdownField` and `SizeField` (the font and size boxes), `IconMenuButton`, `SplitMenuButton`, `ColorSplitButton` with `ColorDialog`, and `MenuTextRow`. The app draws its commands' icons through `LocalCommandIcon`. |
 | `I18n.kt`, `Plurals.kt`, `KitText.kt` | Translation, with English as the key: `tr`, `trf` (`{name}` placeholders) and `trn` (counted strings by the language's plural rules) for the app's own strings, `kt` for the kit's, both through one table. The app sets `I18n.source` to a `TranslationSource` (its catalog files from craft-i18n, how to read its resources, and its engine's `loki.pluralTable`) and calls `I18n.load` with the saved choice; `LanguageDialog` is the interface-language picker and `I18n.version` changes when the language does. A string no catalog has shows in English. |
 | `Theme.kt` | `CraftTheme` (light, dark or the system's, with the content colour set), `LocalBaseColors`. |
 | `jvmMain/ShotScript.kt` | `runShotScript`: draws an app off screen at any window size and saves PNGs. |
@@ -45,8 +46,8 @@ kit from its egui front end.
 Still in Loki Text, to be moved when a second app shows where the seam is:
 
 * **The ribbon's composables** (`Ribbon`, `SimpleRibbon`, `GroupPanelButton`, `RibbonTabRow`,
-  `ScrollRow`, `CommandMenu`) and `RibbonControls.kt`. They are generic in shape but still take
-  Loki Text's `RibbonEnv`, `CommandState` and Styles gallery.
+  `ScrollRow`, `CommandMenu`). They are generic in shape but still take Loki Text's `RibbonEnv`,
+  `CommandState` and Styles gallery.
 * **The app shell**: the engine lock, the snapshot, `perform`, `handleUiRequest`, the size classes
   and the status bar (`App.kt`).
 * **The platform edge**: `NativeEngine` (JNA and cinterop), file pickers, clipboard, printing.
