@@ -1,5 +1,6 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.KeytipDropdownMenu
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1904,7 +1904,7 @@ private fun AppContent(
     LaunchedEffect(screen) { peekRibbon = false }
     val chrome = !screen.immersive
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
-    val keytips = remember { KeytipState() }
+    val keytips = remember { keytipState() }
     SideEffect {
         keytips.onCommand = { id -> sendAny(id) }
         keytips.onSearch = { sendAny("tools.search") }
