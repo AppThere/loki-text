@@ -67,7 +67,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
@@ -116,9 +115,6 @@ import kotlinx.serialization.json.put
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.key
-
-/** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
-expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -252,21 +248,6 @@ expect fun hasUnpublishedChanges(path: String): Boolean
  * reached the person's file. [path] itself where it is the file; null when it can't be had.
  */
 expect fun reopenedCopy(path: String): String?
-
-/** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
-expect fun printJobPath(): String
-
-/**
- * Hands the PDF at [path] to the platform's print service (Android's print dialog, the desktop's
- * print handler). Returns why it couldn't, or null once the job has been handed over. Call off the UI thread.
- */
-expect fun printPdf(path: String, jobName: String): String?
-
-/** The system clipboard's text, or null when it has none (or the platform has no binding yet). */
-expect fun clipboardText(): String?
-
-/** Puts [text] on the system clipboard. */
-expect fun setClipboardText(text: String)
 
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")

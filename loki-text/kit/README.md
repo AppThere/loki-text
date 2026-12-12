@@ -37,6 +37,7 @@ kit from its egui front end.
 | `Shortcuts.kt` | `Chord`, `parseShortcuts`: the engine's own key bindings from `engine.commands`. |
 | `I18n.kt`, `Plurals.kt`, `KitText.kt` | Translation, with English as the key: `tr`, `trf` (`{name}` placeholders) and `trn` (counted strings by the language's plural rules) for the app's own strings, `kt` for the kit's, both through one table. The app sets `I18n.source` to a `TranslationSource` (its catalog files from craft-i18n, how to read its resources, and its engine's `loki.pluralTable`) and calls `I18n.load` with the saved choice; `LanguageDialog` is the interface-language picker and `I18n.version` changes when the language does. A string no catalog has shows in English. |
 | `Theme.kt` | `CraftTheme` (light, dark or the system's, with the content colour set), `LocalBaseColors`. |
+| `PlatformServices.kt` | The system clipboard (`clipboardText`, `setClipboardText`), printing a PDF the engine wrote (`printJobPath`, then `printPdf`: Android's print dialog, the desktop's print handler, iOS's print sheet) and `rgbaToImageBitmap` for the engine's pictures. On Android these act through `HostActivity`, which the app attaches in its activity's `onCreate` and `onResume` and detaches in `onDestroy`. `iosMain/UiKit.kt` has the main-thread helpers they use (`onMain`, `awaitOnMain`, `topController`, `stagingDir`). |
 | `jvmMain/ShotScript.kt` | `runShotScript`: draws an app off screen at any window size and saves PNGs. |
 
 ## What is not in it yet
