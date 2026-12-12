@@ -73,9 +73,10 @@ What all nine share:
 * **Phase 6 is not started.** `loki.commandState` reports no toggles as on, and `loki.uiRequests` is always empty.
 * **None of Loki Text's polish.** No safe saving or recovery, settings, start screen, app icon, translations,
   accessibility names, keytips, CI, or iOS.
-* **An open pull request for the macOS menu bar** in each (the `suite-menu-bar` branch, 17 November), waiting on
-  review: loki-grid #9, loki-decks #9, loki-vector #11, loki-raster #11, loki-photo #6, loki-ux #6,
-  loki-animation #5, loki-film #5, loki-sound #5. No issue was filed for that step.
+* **A pull request for the macOS menu bar** in each (the `suite-menu-bar` branch, 17 November). Merged on
+  12 December in loki-vector #11, loki-photo #6, loki-ux #6, loki-animation #5, loki-film #5 and loki-sound #5.
+  Still open, because their checks fail: loki-grid #9, loki-decks #9, loki-raster #11. No issue was filed for that
+  step.
 
 Loki Notes (from NoteCraft): `egui2compose.py` found a command registry with 73 commands, 65 of whose params docs
 are prose rather than the form grammar, a headless backend in `crates/mcp`, and no request queue.
@@ -158,8 +159,8 @@ Within an app, steps 1 to 3 come first, then 4 to 6 (where the app's own nature 
 
 ## 6. Issues
 
-Filed 12 December 2026, one per step, labelled `enhancement` and `needs-triage`. The macOS menu bar step already has an
-open pull request in each port (§2), so it has no issue.
+Filed 12 December 2026, one per step, labelled `enhancement` and `needs-triage`. The macOS menu bar step already has a
+pull request in each port (§2), so it has no issue.
 
 ### Shared work (AppThere/loki-text)
 
