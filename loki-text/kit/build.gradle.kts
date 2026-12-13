@@ -35,17 +35,20 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        // Java's own files and streams, shared by the desktop and Android: the saving rules' files (LocalFiles.java.kt).
+        // Shared by the desktop and Android: the engine's binding through JNA (JnaSession.kt) and the kept settings'
+        // files (FileSettingsStore.kt).
         val javaMain by creating { dependsOn(commonMain.get()) }
         jvmMain { dependsOn(javaMain) }
         androidMain { dependsOn(javaMain) }
         jvmMain.dependencies {
             // The off-screen screenshot runner draws with the desktop's Skia.
             implementation(compose.desktop.currentOs)
+            implementation(libs.jna)
         }
         androidMain.dependencies {
             // Ink drawn straight to the display's front buffer while a pen moves (InkLayer.android.kt).
             implementation(libs.graphics.core)
+            implementation("${libs.jna.android.get()}@aar")
         }
     }
 }

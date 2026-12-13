@@ -1,11 +1,12 @@
-package com.appthere.loki.text.engine
+package com.appthere.loki.kit
 
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
+import java.util.concurrent.ConcurrentHashMap
 
-private interface Loki : Library {
+private interface LokiAbi : Library {
     fun loki_session_new(): Pointer?
     fun loki_session_free(s: Pointer?)
     fun loki_call(s: Pointer?, method: String, paramsJson: String?): Pointer?
@@ -15,18 +16,26 @@ private interface Loki : Library {
     fun loki_buffer_free(p: Pointer?, len: Long)
 }
 
-private val lib: Loki by lazy {
-    // Desktop: -Dloki.lib=<dir with libloki_ffi>. Android: the .so is in jniLibs, found by name.
-    System.getProperty("loki.lib")?.let { System.setProperty("jna.library.path", it) }
-    Native.load("loki_ffi", Loki::class.java)
+/** Each engine library, loaded once. */
+private val libraries = ConcurrentHashMap<String, LokiAbi>()
+
+private fun load(library: String, pathProperty: String): LokiAbi = libraries.getOrPut(library) {
+    // Desktop: -D<pathProperty>=<dir with the library>. Android: the .so is in jniLibs, found by name.
+    System.getProperty(pathProperty)?.let { System.setProperty("jna.library.path", it) }
+    Native.load(library, LokiAbi::class.java)
 }
 
-actual class NativeEngine actual constructor() : AutoCloseable {
+/**
+ * A session of the engine in [library] (`loki_ffi` finds `libloki_ffi.so`, `.dylib` or `loki_ffi.dll`), through JNA,
+ * on the desktop and Android. The system property [pathProperty] may name the folder the library is in.
+ */
+class JnaSession(library: String, pathProperty: String = "loki.lib") : NativeSession {
+    private val lib = load(library, pathProperty)
     private var handle: Pointer? = lib.loki_session_new()
     // Calls share the session; closing it waits for them, so a call running on another thread never uses a freed one.
     private val lock = java.util.concurrent.locks.ReentrantReadWriteLock()
 
-    actual fun callRaw(method: String, paramsJson: String?): String = lock.readLock().withLockDo {
+    override fun callRaw(method: String, paramsJson: String?): String = lock.readLock().withLockDo {
         val h = handle ?: return@withLockDo """{"ok":false,"error":"engine closed"}"""
         val out = lib.loki_call(h, method, paramsJson) ?: return@withLockDo """{"ok":false,"error":"engine returned null"}"""
         try {
@@ -36,9 +45,9 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual fun renderPage(page: Int, scale: Float): PageBitmap? = pixels { h, w, ht, n -> lib.loki_render_page(h, page, scale, w, ht, n) }
+    override fun renderPage(page: Int, scale: Float): PageBitmap? = pixels { h, w, ht, n -> lib.loki_render_page(h, page, scale, w, ht, n) }
 
-    actual fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? =
+    override fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? =
         if (top < 0 || rows <= 0) null else pixels { h, w, ht, n -> lib.loki_render_slice(h, page, scale, top, rows, w, ht, n) }
 
     private fun pixels(render: (Pointer, IntByReference, IntByReference, IntByReference) -> Pointer?): PageBitmap? = lock.readLock().withLockDo {
@@ -55,7 +64,7 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual override fun close() = lock.writeLock().withLockDo {
+    override fun close() = lock.writeLock().withLockDo {
         val h = handle ?: return@withLockDo
         handle = null
         lib.loki_session_free(h)
