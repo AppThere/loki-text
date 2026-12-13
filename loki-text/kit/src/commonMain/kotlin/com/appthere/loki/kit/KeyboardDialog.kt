@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,14 +30,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.appthere.loki.kit.CommandInfo
-import com.appthere.loki.kit.SheetDialog
-import com.appthere.loki.kit.chordOf
-import com.appthere.loki.kit.chordText
-import com.appthere.loki.kit.displayShortcut
-import com.appthere.loki.kit.isShortcutChord
-import com.appthere.loki.kit.tr
-import com.appthere.loki.kit.trf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -47,13 +39,13 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** The person's own key changes: each command whose keys they changed, with the keys it has now (none when they took them all away). */
-internal data class KeyCustom(val commands: List<Pair<String, List<String>>>)
+data class KeyCustom(val commands: List<Pair<String, List<String>>>)
 
 /**
  * What `tools.customizeKeyboard` reports. The engine answers `{custom: [{command, keys}]}`; its params doc describes
  * `{custom: {assigned: {key: id}, removed: [key]}}`, which is read too. Anything else is no changes.
  */
-internal fun parseKeyCustom(r: JsonElement?): KeyCustom {
+fun parseKeyCustom(r: JsonElement?): KeyCustom {
     fun str(e: JsonElement?) = (e as? JsonPrimitive)?.contentOrNull
     return when (val custom = (r as? JsonObject)?.get("custom")) {
         is JsonArray -> KeyCustom(custom.mapNotNull { e ->
@@ -68,10 +60,10 @@ internal fun parseKeyCustom(r: JsonElement?): KeyCustom {
 }
 
 /** A key as the engine writes it (`Cmd+Shift+K`, `Mod+B`) as this platform names it. */
-internal fun keyLabel(key: String) = displayShortcut(key.replace("Cmd+", "Mod+"))
+fun keyLabel(key: String) = displayShortcut(key.replace("Cmd+", "Mod+"))
 
 /** Commands whose name or id contains [query] (all words of it, any order), the closest first; at most [limit]. */
-internal fun findCommands(all: Collection<CommandInfo>, query: String, limit: Int = 8): List<CommandInfo> {
+fun findCommands(all: Collection<CommandInfo>, query: String, limit: Int = 8): List<CommandInfo> {
     val words = query.lowercase().split(' ').filter { it.isNotBlank() }
     if (words.isEmpty()) return emptyList()
     return all.filter { c -> words.all { w -> c.label.lowercase().contains(w) || c.id.lowercase().contains(w) } }
@@ -80,17 +72,17 @@ internal fun findCommands(all: Collection<CommandInfo>, query: String, limit: In
 }
 
 /** The `tools.customizeKeyboard` arguments for giving [key] to [command]. */
-internal fun assignParams(command: String, key: String) = buildJsonObject { put("assign", buildJsonObject { put("command", command); put("key", key) }) }
+fun assignParams(command: String, key: String) = buildJsonObject { put("assign", buildJsonObject { put("command", command); put("key", key) }) }
 
 /** The `tools.customizeKeyboard` arguments for taking [key] away from [command]. */
-internal fun removeParams(command: String, key: String) = buildJsonObject { put("remove", buildJsonObject { put("command", command); put("key", key) }) }
+fun removeParams(command: String, key: String) = buildJsonObject { put("remove", buildJsonObject { put("command", command); put("key", key) }) }
 
 /**
  * Customize Keyboard: the keys given to commands, a command to find and a key to press for it, and resetting
  * the built-in keys. [run] sends `tools.customizeKeyboard` arguments and returns the new state, or why it failed.
  */
 @Composable
-internal fun KeyboardDialog(
+fun KeyboardDialog(
     start: KeyCustom,
     catalog: Map<String, CommandInfo>,
     run: suspend (JsonObject) -> Result<KeyCustom>,

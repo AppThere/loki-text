@@ -47,9 +47,9 @@ absorb.
 
 | | WordCraft | The other ten |
 |---|---|---|
-| Where a command lives | `location: "Tab › Group"` | `menu: &["Edit", "Transform"]`, empty for a command on no menu |
+| Where a command lives | `location: "Tab › Group"` | `menu: &["Edit", "Transform"]`, empty for a command on no menu; a path in one string, `"Edit/Transform"` or `"Edit › Transform"` (LoopCraft) |
 | Changes the document? | `mutates` | `undoable` and/or `journal` |
-| Declared with | `CommandSpec::new(id, label, location, run).params(…).key(…)` | mostly a `cmd!(id, label, [menu], shortcut, params, enabled, run)` macro; also struct literals, `query!`/`toggle!`-style macros that expand to it, small helper functions and closures. CadCraft uses the builder, with ids that have no dot |
+| Declared with | `CommandSpec::new(id, label, location, run).params(…).key(…)` | mostly a `cmd!(id, label, [menu], shortcut, params, enabled, run)` macro; also struct literals, `query!`/`toggle!`-style macros that expand to it, small helper functions and closures. CadCraft uses the builder, with ids that have no dot. LoopCraft has its own command type (`Command`, not `CommandSpec`), helpers whose parameters are named `menu`, `shortcut`, `params`, and labels and menus in constants from other modules |
 | Params doc | `{"key"?: "a\|b"}`: quoted keys, quoted values | `{key?: a\|b, id}`: bare keys and values (eight apps); `{"key":"a\|b"?,"n":f64=5}`: optional and default after the type (FilmCraft, PhotoCraft) |
 | Main chrome | a ribbon | a ribbon (GridCraft, DeckCraft); a menu bar with dockable panels and a tool palette (the rest) |
 | Menu order | the engine's order is not the menu bar's | same: a table in the front end (`TABS`, `MENUS`) or code that builds the bar |
@@ -101,7 +101,7 @@ How to read it:
 
 | From the egui front end | Becomes | How it is read |
 |---|---|---|
-| The commands | `engine-commands.json` (the fixture), and through the kit: the command bar, the forms, the all-commands list | `--commands`, or the source: struct literals, builder calls, and calls to anything whose own definition builds a `CommandSpec` (so a look-alike helper that builds a preferences row is not taken for a command) |
+| The commands | `engine-commands.json` (the fixture), and through the kit: the command bar, the forms, the all-commands list | `--commands`, or the source: struct literals, builder calls, and calls to anything whose own definition builds a command (so a look-alike helper that builds a preferences row is not taken for a command). The command type is whichever struct in the engine has `id`, `label` and `run` fields; a helper's arguments are matched by its parameter names where it has them; a constant is looked up in the file, then in what the file imports, then in the one module that defines it |
 | The menu or tab order | `TABS` in `Profile.kt` | the list of strings in the front end that names the most menus; else File, Edit … View, Window, Help |
 | Pointer, state-reading and typing commands | first guesses at the profile's sets | by params (`x` and `y` required, on no menu), by name (`*.state`, `*.list` and not mutating), by id |
 | Panels and tools | `Workspace.kt`, shown as chips and a tool strip | `Panel`/`PanelKind`/`Tool` enums and the `Variant => "Title"` arms beside them; a source command when one matches by name (`layers.list`) |

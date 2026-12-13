@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
