@@ -343,11 +343,11 @@ another vendor's iconography** (Craft rule). A map `commandId → ImageVector` l
 
   | `expect fun` | JVM | Android | iOS |
   |---|---|---|---|
-  | `rgbaToImageBitmap` | Skia | Skia | Skia |
+  | `rgbaToImageBitmap` (the kit) | Skia | Skia | Skia |
   | `pickFile(save, suggestedName)` | AWT `FileDialog` | Storage Access Framework; copies to and from app storage because the engine takes paths | **TODO** (`UIDocumentPickerViewController`) |
   | `publishFile(path)` | nothing | copies what the engine wrote to the URI the person picked | **TODO** |
-  | `printJobPath`, `printPdf` | `Desktop.print` | `PrintManager` | **TODO** (`UIPrintInteractionController`) |
-  | `clipboardText`, `setClipboardText` | AWT | `ClipboardManager` | **TODO** (`UIPasteboard`) |
+  | `printJobPath`, `printPdf` (the kit) | `Desktop.print` | `PrintManager` | `UIPrintInteractionController` |
+  | `clipboardText`, `setClipboardText` (the kit) | AWT | `ClipboardManager` | `UIPasteboard` |
   | `previewFontFamily` | Skia | Android font | Skia |
 
 ## 6. Testing
@@ -452,7 +452,7 @@ the kit and 500 of Rust.
 | `CommandProfile`, `parseCommands`, `parseRibbon` | `RibbonControls.kt` (buttons, fields, menus) | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
 | `parseParamForm`, `CommandFormDialog`, `ResultDialog`, `SheetDialog` | the shell in `App.kt`: lock, snapshot, `perform`, `handleUiRequest`, size classes | `CommandCatalog.kt`: the profile and its named sets, `APP_DIALOGS`, `REQUEST_DIALOGS` | the bespoke groups and dialogs (`HomeRibbon.kt`, `TableRibbon.kt`, `FontDialog.kt`…) |
 | `AllCommandsDialog`, `PaneList` | `FileMenu.kt` (the mechanism) | `RibbonIcons.kt`: the id → icon map | `Ruler.kt`, `ImeInput.kt`, `SelectionHandles.kt` (documents only) |
-| `parseShortcuts`, `CraftTheme` | platform files: pickers, clipboard, print, the iOS engine binding | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
+| `parseShortcuts`, `CraftTheme`, the clipboard, printing and `rgbaToImageBitmap` (`PlatformServices.kt`; on Android the app sets `HostActivity`) | platform files: pickers, the iOS engine binding | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
 | `coverageProblems`, `runShotScript` | the fixture test in `ffi/src/tests.rs` | `Theme.kt`: the palette and bar token; `build.gradle.kts`: `namespace`, `applicationId` | |
 
 The second column is the work still to share. Whoever ports the second app should move each piece
