@@ -223,7 +223,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   the About box's license and third-party names, the iOS print messages, the kit's form validation messages, and what
   the engine and the kit's result dialogs report. The pinned catalogs have no `@plural` rows for the app's counts in
   the two files it loads, so counts show in English until craft-i18n adds them.
-  File › Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
+  File › Interface Language or the system's), and keytips (the kit's `Keytips.kt`, with Loki Text's letters in the app's: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
@@ -247,7 +247,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
   (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
   against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
-* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): a dialog shows the version and how
+* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`, in the kit's `UpdatesDialog`): a dialog shows the version and how
   this platform is updated. The desktop has no updater, so it says the app doesn't check, and to build the newer source
   from the project page. The mobile apps are to be distributed through Google Play and the App Store, which update
   them, so it names the store.
