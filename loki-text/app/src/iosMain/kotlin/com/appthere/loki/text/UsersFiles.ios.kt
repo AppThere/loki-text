@@ -23,6 +23,7 @@ import platform.Foundation.writeToURL
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_global_queue
 import platform.posix.memcpy
+import com.appthere.loki.kit.ensureDir
 import com.appthere.loki.kit.fileKeptAsItWas
 import com.appthere.loki.kit.fileMayBeDamaged
 

@@ -12,6 +12,7 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.timeIntervalSince1970
+import com.appthere.loki.kit.ensureDir
 
 private const val KEY = "com.appthere.loki.text.settings"
 
