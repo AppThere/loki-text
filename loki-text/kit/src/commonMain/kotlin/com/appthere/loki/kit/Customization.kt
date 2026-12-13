@@ -1,15 +1,8 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
-import com.appthere.loki.kit.Chord
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.appthere.loki.kit.CommandInfo
-import com.appthere.loki.kit.RibbonGroup
-import com.appthere.loki.kit.RibbonItem
-import com.appthere.loki.kit.RibbonTab
-import com.appthere.loki.kit.parseChord
-import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -22,12 +15,12 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /** One tab of the person's ribbon layout: a built-in tab (maybe hidden, maybe with groups of their own) or a tab they made. */
-internal data class LayoutTab(val name: String, val custom: Boolean, val hidden: Boolean, val groups: List<Pair<String, List<String>>>)
+data class LayoutTab(val name: String, val custom: Boolean, val hidden: Boolean, val groups: List<Pair<String, List<String>>>)
 
 /** The ribbon and Quick Access Toolbar as `tools.customizeRibbon` reports them: the tabs in order, and the toolbar's commands. */
-internal data class RibbonLayout(val tabs: List<LayoutTab>, val qat: List<String>)
+data class RibbonLayout(val tabs: List<LayoutTab>, val qat: List<String>)
 
-internal fun parseRibbonLayout(r: JsonElement?): RibbonLayout? {
+fun parseRibbonLayout(r: JsonElement?): RibbonLayout? {
     val o = r as? JsonObject ?: return null
     fun str(e: JsonElement?) = (e as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     val tabs = (o["tabs"] as? JsonArray ?: return null).mapNotNull { e ->
@@ -47,7 +40,7 @@ internal fun parseRibbonLayout(r: JsonElement?): RibbonLayout? {
 }
 
 /** The layout as `tools.customizeRibbon`'s `layout` takes it back. */
-internal fun RibbonLayout.toJson(): JsonObject = buildJsonObject {
+fun RibbonLayout.toJson(): JsonObject = buildJsonObject {
     put("qat", buildJsonArray { qat.forEach { add(JsonPrimitive(it)) } })
     put("tabs", buildJsonArray {
         for (t in tabs) add(buildJsonObject {
@@ -70,7 +63,7 @@ internal fun RibbonLayout.toJson(): JsonObject = buildJsonObject {
  * tool tabs that appear with a table or a picture) keep their place after the rest. Commands the engine doesn't
  * have, and groups left with none, are left out.
  */
-internal fun applyRibbonLayout(base: List<RibbonTab>, layout: RibbonLayout, catalog: Map<String, CommandInfo>): List<RibbonTab> {
+fun applyRibbonLayout(base: List<RibbonTab>, layout: RibbonLayout, catalog: Map<String, CommandInfo>): List<RibbonTab> {
     val byName = base.associateBy { it.name }
     fun groupsOf(t: LayoutTab) = t.groups.mapNotNull { (name, ids) ->
         val items = ids.mapNotNull { id -> catalog[id]?.let { RibbonItem(it.id, it.label, it.shortcut, it.needsInput) } }
@@ -92,7 +85,7 @@ internal fun applyRibbonLayout(base: List<RibbonTab>, layout: RibbonLayout, cata
  * The shortcuts with the person's key changes on top: each changed command keeps only the keys it has now, and a
  * key given to it is taken from whatever had it (as the engine does).
  */
-internal fun applyKeyOverrides(base: Map<Chord, String>, custom: KeyCustom): Map<Chord, String> {
+fun applyKeyOverrides(base: Map<Chord, String>, custom: KeyCustom): Map<Chord, String> {
     val out = LinkedHashMap(base)
     val changed = custom.commands.map { it.first }.toSet()
     out.entries.removeAll { it.value in changed }
@@ -105,7 +98,7 @@ internal fun applyKeyOverrides(base: Map<Chord, String>, custom: KeyCustom): Map
  * person's key changes on top. A changed command shows exactly the keys it has now (none when they took them all
  * away); one they didn't change loses a key that was given to another command, as the engine does.
  */
-internal fun shownShortcuts(builtIn: Map<String, String>, custom: KeyCustom): Map<String, String> {
+fun shownShortcuts(builtIn: Map<String, String>, custom: KeyCustom): Map<String, String> {
     if (custom.commands.isEmpty()) return builtIn
     val changed = custom.commands.associate { it.first to it.second }
     val given = changed.values.flatten().mapNotNull(::parseChord).toSet()
@@ -117,7 +110,7 @@ internal fun shownShortcuts(builtIn: Map<String, String>, custom: KeyCustom): Ma
 }
 
 /** [catalog] with each command's shortcut as the person's key changes have it now, for menus and tooltips. */
-internal fun applyKeyText(catalog: List<CommandInfo>, custom: KeyCustom): List<CommandInfo> {
+fun applyKeyText(catalog: List<CommandInfo>, custom: KeyCustom): List<CommandInfo> {
     if (custom.commands.isEmpty()) return catalog
     val shown = shownShortcuts(catalog.associate { it.id to it.shortcut }, custom)
     return catalog.map { c ->
@@ -127,7 +120,7 @@ internal fun applyKeyText(catalog: List<CommandInfo>, custom: KeyCustom): List<C
 }
 
 /** [tabs] with each item's shortcut as the person's key changes have it now. */
-internal fun applyRibbonKeyText(tabs: List<RibbonTab>, custom: KeyCustom): List<RibbonTab> {
+fun applyRibbonKeyText(tabs: List<RibbonTab>, custom: KeyCustom): List<RibbonTab> {
     if (custom.commands.isEmpty()) return tabs
     val shown = shownShortcuts(tabs.flatMap { t -> t.groups.flatMap { g -> g.items } }.associate { it.id to it.shortcut }, custom)
     return tabs.map { t ->
@@ -140,7 +133,7 @@ internal fun applyRibbonKeyText(tabs: List<RibbonTab>, custom: KeyCustom): List<
  * built-in keys ([defaults], as `engine.commands` lists them). Keys are taken away first, so a key moving from one
  * command to another is free when it is given.
  */
-internal fun keyReplay(custom: KeyCustom, defaults: Map<String, List<String>>): List<JsonObject> {
+fun keyReplay(custom: KeyCustom, defaults: Map<String, List<String>>): List<JsonObject> {
     fun same(a: String, b: String) = parseChord(a)?.let { it == parseChord(b) } ?: a.equals(b, ignoreCase = true)
     val removes = ArrayList<JsonObject>()
     val assigns = ArrayList<JsonObject>()
@@ -153,16 +146,16 @@ internal fun keyReplay(custom: KeyCustom, defaults: Map<String, List<String>>): 
 }
 
 /** Each command's built-in keys, from the catalog's shortcut text (`Mod+O / Mod+F12`). */
-internal fun builtInKeys(catalog: Collection<CommandInfo>): Map<String, List<String>> =
+fun builtInKeys(catalog: Collection<CommandInfo>): Map<String, List<String>> =
     catalog.filter { it.shortcut.isNotBlank() }.associate { c -> c.id to c.shortcut.split(" / ").map { it.trim() }.filter { it.isNotEmpty() } }
 
 /** [custom] as the settings file keeps it (the engine's `{command, keys}` list). */
-internal fun KeyCustom.toJson(): JsonArray = buildJsonArray {
+fun KeyCustom.toJson(): JsonArray = buildJsonArray {
     for ((id, keys) in commands) add(buildJsonObject { put("command", id); put("keys", buildJsonArray { keys.forEach { add(JsonPrimitive(it)) } }) })
 }
 
 /** The last customization a window saved, for the other open windows to take up: each has an engine of its own. */
-internal object CustomizationChanges {
+object CustomizationChanges {
     /** One saved change: the window that made it, told apart by identity. */
     class Change(val by: Any)
 
@@ -179,16 +172,17 @@ internal object CustomizationChanges {
 }
 
 /**
- * Makes this engine's ribbon, toolbar and keys what [saved] says, whatever they were: a fresh engine's at start-up, or
- * those of a window left behind by a change in another. What [saved] doesn't mention goes back to built in. [builtIn]
- * is each command's built-in keys ([builtInKeys]).
+ * Makes this engine's ribbon, toolbar and keys what was saved, whatever they were: a fresh engine's at start-up, or
+ * those of a window left behind by a change in another. [ribbon] is the layout `tools.customizeRibbon` reported and
+ * [keys] the key changes ([KeyCustom.toJson]); what they leave out goes back to built in. [builtIn] is each command's
+ * built-in keys ([builtInKeys]). For an engine with `tools.customizeRibbon` and `tools.customizeKeyboard`.
  */
-internal fun Engine.applyCustomization(saved: Settings, builtIn: Map<String, List<String>>) {
+fun EngineClient.applyCustomization(ribbon: JsonObject?, keys: JsonArray?, builtIn: Map<String, List<String>>) {
     fun attempt(command: String, params: JsonObject) { runCatching { execute(command, params) } }
     val reset = buildJsonObject { put("reset", true) }
-    attempt("tools.customizeRibbon", saved.ribbon?.let { buildJsonObject { put("layout", it) } } ?: reset)
+    attempt("tools.customizeRibbon", ribbon?.let { buildJsonObject { put("layout", it) } } ?: reset)
     attempt("tools.customizeKeyboard", reset)
-    saved.keys?.let { keys ->
-        for (op in keyReplay(parseKeyCustom(JsonObject(mapOf("custom" to keys))), builtIn)) attempt("tools.customizeKeyboard", op)
+    keys?.let { k ->
+        for (op in keyReplay(parseKeyCustom(JsonObject(mapOf("custom" to k))), builtIn)) attempt("tools.customizeKeyboard", op)
     }
 }

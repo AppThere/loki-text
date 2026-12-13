@@ -25,6 +25,11 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import com.appthere.loki.kit.SaveOutcome
+import com.appthere.loki.kit.fileMayBeDamaged
+import com.appthere.loki.kit.parseRecoveryState
+import com.appthere.loki.kit.restoreAndWait
+import com.appthere.loki.kit.saveToUsersFile
 
 /** Saving against a real engine, with the copy to the user's file standing in for Android's. */
 class SaveFlowTest {

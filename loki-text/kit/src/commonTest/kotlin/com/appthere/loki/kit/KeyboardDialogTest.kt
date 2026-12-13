@@ -1,6 +1,5 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
-import com.appthere.loki.kit.CommandInfo
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

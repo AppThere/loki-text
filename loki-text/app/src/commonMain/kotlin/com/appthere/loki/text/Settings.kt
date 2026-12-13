@@ -2,27 +2,27 @@ package com.appthere.loki.text
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.appthere.loki.kit.tr
-import com.appthere.loki.kit.trn
+import com.appthere.loki.kit.KeptSettings
+import com.appthere.loki.kit.RecentDocument
+import com.appthere.loki.kit.SettingsStore
+import com.appthere.loki.kit.UI_SIZES
+import com.appthere.loki.kit.parseRecents
+import com.appthere.loki.kit.recentsToJson
+import com.appthere.loki.kit.withRecent
+import com.appthere.loki.kit.withoutRecent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/** The text of the settings file, or null when there is none yet or it can't be read. Blocks briefly. */
-expect fun loadSettingsText(): String?
+/** Where this app's settings are kept: the platform's settings file, or the user defaults on iOS. */
+expect val settingsStore: SettingsStore
 
 /** A folder the app owns and keeps between runs (the one the settings file is in), or null when there is none yet. */
 expect fun profileDir(): String?
-
-/** Replaces the settings file. Failure is silent: a setting that can't be saved is only forgotten. */
-expect fun saveSettingsText(text: String)
 
 /**
  * Where the document open at [path] really lives, when that is not a file path (Android: the content URI the user picked,
@@ -38,17 +38,6 @@ expect fun materializeRecent(r: RecentDocument): String?
 
 /** Milliseconds since 1970. */
 expect fun nowMillis(): Long
-
-/** A document that was opened lately: where it is and when it was last opened. */
-data class RecentDocument(val path: String, val openedAt: Long, val uri: String? = null) {
-    /** What identifies the document: where it came from when that is not a file path, else the path. */
-    val key: String get() = uri ?: path
-
-    /** The file's name, as the start screen lists it. */
-    val name: String get() = path.substringAfterLast('/').substringAfterLast('\\').ifBlank { path }
-    /** The folder it is in, for telling apart two files of the same name. */
-    val folder: String get() = if (uri != null) "" else path.lastIndexOfAny(charArrayOf('/', '\\')).let { if (it < 0) "" else path.substring(0, it) }
-}
 
 /**
  * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
@@ -72,19 +61,16 @@ data class Settings(
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
-        val r = RecentDocument(path, at, uri)
-        return copy(recents = (listOf(r) + recents.filter { it.key != r.key }).take(MAX_RECENTS))
+        return copy(recents = recents.withRecent(path, at, uri, MAX_RECENTS))
     }
 
     /** These settings without [r] in the recent list. */
-    fun withoutRecent(r: RecentDocument): Settings = copy(recents = recents.filter { it.key != r.key })
+    fun withoutRecent(r: RecentDocument): Settings = copy(recents = recents.withoutRecent(r))
 
     fun toJson(): String = buildJsonObject {
         put("theme", theme)
         paperColor?.let { put("paperColor", it) }
-        put("recents", buildJsonArray {
-            for (r in recents) add(buildJsonObject { put("path", r.path); put("openedAt", r.openedAt); r.uri?.let { put("uri", it) } })
-        })
+        put("recents", recentsToJson(recents))
         keys?.let { put("keys", it) }
         ribbon?.let { put("ribbon", it) }
         if (uiScale != 1f) put("uiScale", uiScale)
@@ -100,14 +86,7 @@ data class Settings(
         fun parse(text: String?): Settings {
             val o = runCatching { Json.parseToJsonElement(text ?: return Settings()) as? JsonObject }.getOrNull() ?: return Settings()
             fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-            val recents = (o["recents"] as? JsonArray).orEmpty().mapNotNull { e ->
-                val r = e as? JsonObject ?: return@mapNotNull null
-                val path = (r["path"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                RecentDocument(
-                    path, r["openedAt"]?.jsonPrimitive?.longOrNull ?: 0L,
-                    (r["uri"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.isNotBlank() },
-                )
-            }.distinctBy { it.key }.take(MAX_RECENTS)
+            val recents = parseRecents(o["recents"], MAX_RECENTS)
             return Settings(
                 theme = str("theme")?.takeIf { it in setOf("system", "light", "dark") } ?: "system",
                 // The name `view.paperColor` answered with: one with no tint is nothing to keep.
@@ -124,36 +103,8 @@ data class Settings(
     }
 }
 
-/** The settings of this run, shared by every window: changing them writes the file. */
-object AppSettings {
-    private var current: Settings? = null
-
-    val value: Settings get() = current ?: Settings.parse(loadSettingsText()).also { current = it }
-
-    fun update(change: (Settings) -> Settings) {
-        val next = change(value)
-        if (next == current) return
-        current = next
-        saveSettingsText(next.toJson())
-    }
-}
-
-/** A recent document's age as the start screen words it: "Today", "Yesterday", "3 days ago", or "" when it has no date. */
-internal fun ageLabel(openedAt: Long, now: Long): String {
-    if (openedAt <= 0L) return ""
-    val days = ((now - openedAt) / 86_400_000L).toInt()
-    return when {
-        days < 1 -> tr("Today")
-        days == 1 -> tr("Yesterday")
-        // craft-i18n words these for its other apps in the same English, so a catalog row copied for this one fits.
-        days < 30 -> trn(days, "{n} day ago", "{n} days ago")
-        days < 365 -> trn(days / 30, "{n} month ago", "{n} months ago")
-        else -> trn(days / 365, "{n} year ago", "{n} years ago")
-    }
-}
-
-/** The interface sizes File offers: a name and how much larger than the system's size. */
-internal val UI_SIZES = listOf("small" to 0.85f, "normal" to 1f, "large" to 1.15f, "larger" to 1.3f)
+/** The settings of this run, shared by every window: changing them writes them to [settingsStore]. */
+object AppSettings : KeptSettings<Settings>(settingsStore, { Settings.parse(it) }, { it.toJson() })
 
 /** Whether every window's ribbon is down to its tab bar, kept in the settings file. */
 object RibbonCollapse {
