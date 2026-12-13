@@ -2,67 +2,23 @@
 
 package com.appthere.loki.text
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.ComposeUIViewController
+import com.appthere.loki.kit.awaitOnMain
+import com.appthere.loki.kit.ensureDir
+import com.appthere.loki.kit.pickedFileNotReady
+import com.appthere.loki.kit.stagingDir
+import com.appthere.loki.kit.topController
 import kotlinx.cinterop.ExperimentalForeignApi
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSTemporaryDirectory
-import platform.Foundation.NSThread
 import platform.Foundation.NSURL
-import platform.Foundation.NSUUID
-import platform.UIKit.UIApplication
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
-import platform.UIKit.UIPasteboard
-import platform.UIKit.UIPrintInfo
-import platform.UIKit.UIPrintInfoOutputType
-import platform.UIKit.UIPrintInteractionController
 import platform.UIKit.UIViewController
-import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
 import platform.UniformTypeIdentifiers.UTTypeItem
-import platform.darwin.DISPATCH_TIME_FOREVER
 import platform.darwin.NSObject
-import platform.darwin.dispatch_async
-import platform.darwin.dispatch_get_main_queue
-import platform.darwin.dispatch_semaphore_create
-import platform.darwin.dispatch_semaphore_signal
-import platform.darwin.dispatch_semaphore_wait
-
-actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap =
-    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
 
 /** Called from the Xcode host app (`iosApp/`): the whole app, opening on the start screen. */
 fun MainViewController(): UIViewController = ComposeUIViewController { App(startScreen = true) }
-
-/** The view controller on top, which a picker or the print sheet is presented from. Main thread only. */
-private fun topController(): UIViewController? {
-    val windows = UIApplication.sharedApplication.connectedScenes.filterIsInstance<UIWindowScene>()
-        .flatMap { scene -> scene.windows.filterIsInstance<UIWindow>() }
-    var vc = (windows.firstOrNull { it.keyWindow } ?: windows.firstOrNull())?.rootViewController ?: return null
-    while (true) vc = vc.presentedViewController ?: return vc
-}
-
-/** Runs [block] on the main thread and waits for the value it hands to its callback. Never call on the main thread. */
-private fun <T> awaitOnMain(block: (done: (T) -> Unit) -> Unit): T? {
-    if (NSThread.isMainThread) return null
-    val sem = dispatch_semaphore_create(0)
-    var out: T? = null
-    var finished = false
-    dispatch_async(dispatch_get_main_queue()) {
-        block { v ->
-            // A delegate can be told twice (a pick and then a dismissal); only the first answer counts.
-            if (!finished) { finished = true; out = v; dispatch_semaphore_signal(sem) }
-        }
-    }
-    dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER)
-    return out
-}
 
 /** UIKit holds a picker's delegate weakly, so the one in use is kept here until the picker closes. */
 private var livePicker: PickerDelegate? = null
@@ -93,20 +49,6 @@ private fun present(picker: () -> UIDocumentPickerViewController): NSURL? = awai
     // UIKit sets this at once for a presentation it accepts.
     from.presentViewController(p, animated = true, completion = null)
     if (p.presentingViewController == null) delegate.cancelled()
-}
-
-/** Creates [path] and the folders above it when missing; whether it is there now. */
-internal fun ensureDir(path: String): Boolean =
-    NSFileManager.defaultManager.createDirectoryAtPath(path, withIntermediateDirectories = true, attributes = null, error = null)
-
-/** File names from a picker are the user's; keep only what is safe as a single path segment. */
-internal fun safeName(name: String?, fallback: String) =
-    name.orEmpty().substringAfterLast('/').replace(Regex("[^\\w. -]"), "_").trim().ifEmpty { fallback }
-
-/** A new, empty folder of [kind] under the app's temporary directory, so two documents of one name never share a file. */
-private fun stagingDir(kind: String): String? {
-    val dir = NSTemporaryDirectory() + "$kind/" + NSUUID().UUIDString
-    return dir.takeIf { ensureDir(it) }
 }
 
 /** Reads or writes [url] inside its security scope (a document outside the app's sandbox needs one). */
@@ -151,34 +93,6 @@ private fun pickSave(suggestedName: String, failed: () -> Unit): String? {
     val dest = present { UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder)), asCopy = false) }
         ?: return null
     return stageForSave(dest, safeName(dest.lastPathComponent, name)) ?: cannot()
-}
-
-/** A new file per job: the print sheet reads it after printPdf returns, so a later job must not overwrite it. */
-actual fun printJobPath(): String = (stagingDir("print") ?: NSTemporaryDirectory().trimEnd('/')) + "/job.pdf"
-
-actual fun printPdf(path: String, jobName: String): String? {
-    if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return "The document was not exported for printing"
-    val url = NSURL.fileURLWithPath(path)
-    if (!UIPrintInteractionController.canPrintURL(url)) return "This device cannot print the document"
-    dispatch_async(dispatch_get_main_queue()) {
-        val controller = UIPrintInteractionController.sharedPrintController
-        controller.printInfo = UIPrintInfo.printInfo().apply {
-            this.jobName = jobName
-            outputType = UIPrintInfoOutputType.UIPrintInfoOutputGeneral
-        }
-        controller.printingItem = url
-        controller.presentAnimated(true, completionHandler = null)
-    }
-    return null
-}
-
-/** Runs [block] on the main thread (UIKit's pasteboard expects it, and asks there for permission to paste). */
-private fun <T> onMain(block: () -> T): T? = if (NSThread.isMainThread) block() else awaitOnMain<T> { done -> done(block()) }
-
-actual fun clipboardText(): String? = onMain { UIPasteboard.generalPasteboard.string }?.ifEmpty { null }
-
-actual fun setClipboardText(text: String) {
-    onMain { UIPasteboard.generalPasteboard.string = text }
 }
 
 actual fun previewFontFamily(identity: String, bytes: ByteArray): androidx.compose.ui.text.font.FontFamily? =

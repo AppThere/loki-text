@@ -1,6 +1,6 @@
 package com.appthere.loki.text
 
-import com.appthere.loki.text.engine.NativeEngine
+import com.appthere.loki.text.engine.nativeSession
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class EngineCloseTest {
     @Test fun closingWhileCallsRunIsSafe() {
         repeat(20) {
-            val e = NativeEngine()
+            val e = nativeSession()
             e.callRaw("engine.execute", """{"command":"text.insert","params":{"text":"Some words to lay out and draw."}}""")
             val busy = thread {
                 repeat(30) {

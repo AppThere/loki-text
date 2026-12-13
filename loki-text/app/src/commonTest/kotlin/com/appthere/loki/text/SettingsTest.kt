@@ -1,5 +1,6 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.RecentDocument
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,21 +49,6 @@ class SettingsTest {
     @Test fun forgettingRemovesOnlyThatDocument() {
         val s = Settings().withRecent("/a", 1).withRecent("/b", 2).withoutRecent(RecentDocument("/a", 1))
         assertEquals(listOf("/b"), s.recents.map { it.path })
-    }
-
-    @Test fun recentDocumentsNameAndFolder() {
-        val r = RecentDocument("/home/k/Documents/report.docx", 0)
-        assertEquals("report.docx", r.name)
-        assertEquals("/home/k/Documents", r.folder)
-    }
-
-    @Test fun ages() {
-        val day = 86_400_000L
-        assertEquals("", ageLabel(0, day))
-        assertEquals("Today", ageLabel(10 * day, 10 * day + 1000))
-        assertEquals("Yesterday", ageLabel(9 * day, 10 * day))
-        assertEquals("3 days ago", ageLabel(7 * day, 10 * day))
-        assertEquals("2 months ago", ageLabel(0 + 1, 61 * day + 1))
     }
 
     @Test fun aDocumentFromAnotherPlaceIsKeyedByWhereItCameFrom() {

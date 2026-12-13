@@ -40,25 +40,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.appthere.loki.kit.tr
 import com.appthere.loki.text.res.Res
 import com.appthere.loki.text.res.loki_text_icon
 import org.jetbrains.compose.resources.painterResource
 import java.awt.FileDialog
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
-import java.awt.datatransfer.StringSelection
 import java.awt.Frame
-import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
-import org.jetbrains.skia.ImageInfo
-
-actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap =
-    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
 
 actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
     val dialog = FileDialog(null as Frame?, if (save) tr("Save As") else tr("Open"), if (save) FileDialog.SAVE else FileDialog.LOAD)
@@ -78,34 +67,6 @@ actual fun preparePublish(path: String): (() -> Unit)? = {}
 actual fun discardUnpublished(path: String) {}
 
 actual fun reopenedCopy(path: String): String? = path
-
-actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
-
-actual fun printPdf(path: String, jobName: String): String? {
-    val file = java.io.File(path)
-    if (!file.isFile) return tr("The document was not exported for printing")
-    if (!java.awt.Desktop.isDesktopSupported()) return tr("This system has no print handler")
-    val desktop = java.awt.Desktop.getDesktop()
-    return try {
-        when {
-            desktop.isSupported(java.awt.Desktop.Action.PRINT) -> desktop.print(file)
-            // Many systems only open a PDF; its viewer has the print dialog.
-            desktop.isSupported(java.awt.Desktop.Action.OPEN) -> desktop.open(file)
-            else -> return tr("This system has no print handler")
-        }
-        null
-    } catch (e: Exception) {
-        trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))
-    }
-}
-
-actual fun clipboardText(): String? = runCatching {
-    Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String
-}.getOrNull()
-
-actual fun setClipboardText(text: String) {
-    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
-}
 
 /** One open document window; [path] is the file it opens with, or null for a new document. */
 private class DocWindow(val id: Int, val path: String?)

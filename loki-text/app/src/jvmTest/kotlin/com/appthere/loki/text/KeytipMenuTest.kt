@@ -1,5 +1,11 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.KeytipPhase
+import com.appthere.loki.kit.KeytipState
+import com.appthere.loki.kit.LocalKeytips
+import com.appthere.loki.kit.KeytipFocus
+import com.appthere.loki.kit.KeytipTarget
+import com.appthere.loki.kit.KeytipDropdownMenu
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,7 +78,7 @@ class KeytipMenuTest {
     }
 
     @Test fun pageDownReachesAFontFarDownTheList() = runComposeUiTest {
-        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val keytips = keytipState().apply { tabs = listOf("Home") }
         val picked = ArrayList<String>()
         // Names with no letters of their own to prefer, so every row is told apart by its text.
         val fonts = List(100) { "$it" }
@@ -90,7 +96,7 @@ class KeytipMenuTest {
     }
 
     @Test fun altShowsTheLettersOfAMenuOpenedWithThePointer() = runComposeUiTest {
-        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val keytips = keytipState().apply { tabs = listOf("Home") }
         val picked = ArrayList<String>()
         window(keytips) { SizeField(11f) { picked += "$it" } }
         onNodeWithTag("sizes", useUnmergedTree = true).performClick()
@@ -102,7 +108,7 @@ class KeytipMenuTest {
     }
 
     @Test fun aNumberBoxReachedByKeytipKeepsTheKeyboardAndTakesTheValue() = runComposeUiTest {
-        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val keytips = keytipState().apply { tabs = listOf("Home") }
         val picked = ArrayList<Float>()
         window(keytips) { InchField("app.rowHeight", "Height", 36f, null) { picked += it } }
         homeTab(keytips)
@@ -123,7 +129,7 @@ class KeytipMenuTest {
     }
 
     @Test fun aNumberBoxInAGroupPanelKeepsTheKeyboardToo() = runComposeUiTest {
-        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val keytips = keytipState().apply { tabs = listOf("Home") }
         val picked = ArrayList<Float>()
         window(keytips) {
             var open by remember { mutableStateOf(false) }
@@ -158,7 +164,7 @@ class KeytipMenuTest {
     )) + ('0'..'9').zip(listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine))).toMap().getValue(ch)
 
     @Test fun aSplitButtonsMenuIsReachedUsedAndLeftByKeys() = runComposeUiTest {
-        val keytips = KeytipState().apply { tabs = listOf("Home") }
+        val keytips = keytipState().apply { tabs = listOf("Home") }
         val picked = ArrayList<String>()
         window(keytips) { SplitMenuButton("para.bullets", "Bullets", false, null, listOf(MenuChoice("Square", "para.bullets")), onClick = {}) { picked += it.label } }
         homeTab(keytips)

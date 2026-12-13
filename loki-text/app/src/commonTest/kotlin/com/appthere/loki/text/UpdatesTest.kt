@@ -1,5 +1,6 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.AppPlatform
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
