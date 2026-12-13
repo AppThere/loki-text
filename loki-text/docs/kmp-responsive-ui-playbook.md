@@ -519,6 +519,39 @@ the two places where "one JSON call per action" may not be enough, and the ABI w
 (a shared frame buffer, a callback). Decide that with the first canvas or timeline app, with
 measurements, before copying this ABI to all of them.
 
+**Measured for playback (#156), 2026-12-13.** Loki Film's FFI, on its demo project (a 1920×1080
+sequence at 23.976 fps, so 41.7 ms a frame), driven the way a playing monitor would drive it: one
+`loki_call` to step the playhead, one `loki_render_page` for the picture, its bytes copied out
+(`cargo run --release -p loki-ffi --example playback_cost` in loki-film's `filmthere/`). A
+4-core 2.1 GHz Xeon cloud machine, desktop Linux only, 60 frames a row, milliseconds as median /
+95th percentile:
+
+| Scale | Picture | Step (JSON call) | Render and copy | Picture as base64 JSON |
+|---|---|---|---|---|
+| 0.25 | 480×270 | 0.02 / 0.02 | 5.2 / 10.0 | 1.2 / 1.6 |
+| 0.5 | 960×540 | 0.03 / 0.06 | 18.9 / 88.6 | 5.4 / 6.9 |
+| 1 | 1920×1080 | 0.03 / 0.07 | 249.5 / 332.4 | 27.3 / 36.9 |
+
+What it shows:
+
+* **The JSON call is not the limit.** Stepping the playhead costs well under a tenth of a
+  millisecond. Sending the picture inside a JSON reply would cost real time (27 ms at full size,
+  most of a frame), so pictures should keep travelling as raw buffers, as `loki_render_page`
+  already does.
+* **The render is the limit.** One synchronous render on the calling thread takes six times the
+  frame budget at full size and has long stalls at half size (89 ms at the 95th percentile).
+  FilmCraft's own window doesn't play this way: it renders on a pool of worker threads that
+  prefetch the frames playback will need, keeps them in a cache, plays at a draft scale and
+  composites on the GPU (`crates/ui-egui/src/frames.rs`). None of that is behind the FFI.
+* **Sound has no path at all.** The FFI has no audio call yet, so there was nothing to measure.
+
+Not measured: Android and iOS, and the Kotlin side (turning the bytes into an `ImageBitmap`;
+on Android that is a loop over every pixel in Kotlin today).
+
+So the choice between a shared frame buffer and a per-frame callback matters less than moving the
+playback pipeline (worker threads, prefetch, cache, draft scale) from FilmCraft's egui crate to
+where the FFI can use it, and adding an audio path. That is the next step to decide.
+
 ## 12. iOS and iPadOS: what is left
 
 Nothing here has been built. In order:
