@@ -1,10 +1,5 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
-import com.appthere.loki.kit.CommandInfo
-import com.appthere.loki.kit.RibbonGroup
-import com.appthere.loki.kit.RibbonItem
-import com.appthere.loki.kit.RibbonTab
-import com.appthere.loki.kit.parseChord
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test

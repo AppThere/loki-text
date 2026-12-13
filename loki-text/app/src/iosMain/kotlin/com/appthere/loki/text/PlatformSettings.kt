@@ -2,11 +2,13 @@
 
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.RecentDocument
+import com.appthere.loki.kit.SettingsStore
+import com.appthere.loki.kit.UserDefaultsSettingsStore
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSUserDomainMask
 
 private const val KEY = "com.appthere.loki.text.settings"
@@ -17,11 +19,7 @@ actual fun profileDir(): String? {
     return dir.takeIf { ensureDir(it) }
 }
 
-actual fun loadSettingsText(): String? = NSUserDefaults.standardUserDefaults.stringForKey(KEY)
-
-actual fun saveSettingsText(text: String) {
-    NSUserDefaults.standardUserDefaults.setObject(text, forKey = KEY)
-}
+actual val settingsStore: SettingsStore = UserDefaultsSettingsStore(KEY)
 
 actual fun recentAvailable(r: RecentDocument): Boolean =
     r.uri?.let(::sourceAvailable) ?: NSFileManager.defaultManager.fileExistsAtPath(r.path)

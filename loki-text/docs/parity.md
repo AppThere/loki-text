@@ -157,13 +157,13 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   * Customize Keyboard edits the engine's key changes; the app's own key map does not read them yet
     (see Customize Ribbon below). The engine answers `{custom: [{command, keys}]}`, not the
     `{assigned, removed}` its params doc describes; the dialog reads both.
-* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (`StartScreen.kt`: New, Open, templates, recent documents, unsaved
+* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (the kit's `StartScreen.kt`, given the app's name and template gallery: New, Open, templates, recent documents, unsaved
   documents), File › New from Template (`TemplateGallery.kt`: five built-in templates with first-page
   pictures, personal templates from `file.listTemplates`, theirs drawn when the gallery shows them and again
   when a file changes, up to 100 of them, Browse), File › Print (`PrintDialog.kt`: page
   preview, range, odd/even, pages to a sheet, paper, copies, what it comes to; the options go to
   `file.printPdf`), File › Info and Properties (`InfoDialog.kt`: the facts, and the properties to edit),
-  and recovery of unsaved documents (`Recovery.kt`).
+  and recovery of unsaved documents (the kit's `Recovery.kt`).
   Recovery: `loki-ffi` turns the engine's recovery on in the app's folder (`loki.enableRecovery`) and
   the app ticks it every two seconds (`loki.recoveryTick`); a copy of unsaved work is kept at most once
   in ten seconds (and at once when the window goes out of sight, `loki.recoveryCopyNow`), after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
@@ -185,12 +185,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   desktop's tiling, side by side and synchronous scrolling are covered by `DesktopWindowsTest`, not
   tried on a desktop. Untitled windows are numbered across the app while it runs: Document1, Document2…
 * **Customize Ribbon / Customize Keyboard / Quick Access Toolbar** now take effect: the app reads the
-  engine's layout and key changes after start-up and after each change (`Customization.kt`), shows the
+  engine's layout and key changes after start-up and after each change (the kit's `Customization.kt`), shows the
   ribbon in the person's order with hidden tabs left out and their tabs and groups added, takes the
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon has a dialog of its own (`RibbonDialog.kt`): the commands on one
+  assignments). Customize Ribbon has a dialog of its own (the kit's `RibbonDialog.kt`): the commands on one
   side; the tabs, the person's groups and the Quick Access Toolbar on the other; New tab, New group,
   Add, Remove, Rename, show or hide a tab, reset, and reordering by a drag handle or Move up and
   Move down. Menus,
@@ -213,9 +213,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   player on each sentence while the app reads it; the desktop keeps the engine's own voice), interface
   size (File menu; the pages keep the screen's density), the SmartArt Text Pane (`ShapePanes.kt`) and a
   Format Shape pane (fill, line colour and width, size and position), and interface language
-  (`I18n.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
+  (the kit's `I18n.kt`, fed by `Translations.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
   command labels, tabs, groups, the File menu, the kit's dialog words, the app's own dialogs, panes, bars,
-  messages and context menu, and counted strings by each language's plural rules (`Plurals.kt`;
+  messages and context menu, and counted strings by each language's plural rules (the kit's `Plurals.kt`;
   `loki.pluralTable` asks `craft-i18n` which form a count takes). A string the catalogs don't have shows in
   English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
   straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
@@ -258,12 +258,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saving on Android and iOS**: the engine writes a copy in the app's storage, which is then sent to the picked file.
-  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); `SaveFlow.kt`,
-  and the kit's `Staging.kt` and `SafeCopy.kt` apply them. A document stays unsaved (`loki.holdUnsaved`) until the
+  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); the kit's `SaveFlow.kt`,
+  `Staging.kt` and `SafeCopy.kt` apply them. A document stays unsaved (`loki.holdUnsaved`) until the
   user's file holds all of it (`loki.confirmSaved`). While a save is on its way the window doesn't close or change
   documents. A failure is said in a dialog, and a version that never reached its file opens as unsaved, saying so. iOS
   uses the same rules (its limits are in `saving.md`) but has not been run. Not tried with a cloud provider.
-* **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
+* **Saved settings** (`Settings.kt`, on the kit's `KeptSettings` and `Recents.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
   (`KeptView.kt`): the view mode, zoom or fit, ruler, gridlines, dark pages and the open panes, put back into each new

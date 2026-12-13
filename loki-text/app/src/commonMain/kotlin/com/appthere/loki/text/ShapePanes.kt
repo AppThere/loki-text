@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appthere.loki.kit.FORM_COLORS
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 import com.appthere.loki.text.engine.ObjectFrame
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray

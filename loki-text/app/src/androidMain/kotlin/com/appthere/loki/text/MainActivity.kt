@@ -36,6 +36,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.appthere.loki.kit.CopyTarget
 import com.appthere.loki.kit.PublishResult
 import com.appthere.loki.kit.Staging
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.fileKeptAsItWas
+import com.appthere.loki.kit.fileMayBeDamaged
+import com.appthere.loki.kit.pickedFileNotReady
+import com.appthere.loki.kit.RecentDocument
 
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
     val px = IntArray(width * height) { i ->

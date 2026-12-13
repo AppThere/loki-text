@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,9 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.appthere.loki.kit.CommandInfo
-import com.appthere.loki.kit.SheetDialog
-import com.appthere.loki.kit.announces
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import kotlinx.serialization.json.JsonElement
@@ -58,7 +55,7 @@ import kotlinx.serialization.json.put
 import kotlin.math.roundToInt
 
 /** Something the Customize Ribbon tree can have selected: a tab, a custom group or command, or the Quick Access Toolbar and its commands. */
-internal sealed interface RibbonNode {
+sealed interface RibbonNode {
     data class Tab(val tab: String) : RibbonNode
     data class Group(val tab: String, val group: String) : RibbonNode
     data class Command(val tab: String, val group: String, val id: String) : RibbonNode
@@ -67,7 +64,7 @@ internal sealed interface RibbonNode {
 }
 
 /** The tab [node] is on, or null for the toolbar. */
-internal fun tabOf(node: RibbonNode?): String? = when (node) {
+fun tabOf(node: RibbonNode?): String? = when (node) {
     is RibbonNode.Tab -> node.tab
     is RibbonNode.Group -> node.tab
     is RibbonNode.Command -> node.tab
@@ -75,7 +72,7 @@ internal fun tabOf(node: RibbonNode?): String? = when (node) {
 }
 
 /** [node] and the others it can be reordered among, in order; empty for the toolbar itself. */
-internal fun siblingsOf(layout: RibbonLayout, node: RibbonNode): List<RibbonNode> {
+fun siblingsOf(layout: RibbonLayout, node: RibbonNode): List<RibbonNode> {
     fun tab(name: String) = layout.tabs.firstOrNull { it.name == name }
     return when (node) {
         is RibbonNode.Tab -> layout.tabs.map { RibbonNode.Tab(it.name) }
@@ -88,7 +85,7 @@ internal fun siblingsOf(layout: RibbonLayout, node: RibbonNode): List<RibbonNode
 }
 
 /** Whether [node] can move [by] places and still be on the list. */
-internal fun canMove(layout: RibbonLayout, node: RibbonNode, by: Int): Boolean {
+fun canMove(layout: RibbonLayout, node: RibbonNode, by: Int): Boolean {
     val siblings = siblingsOf(layout, node)
     val i = siblings.indexOf(node)
     return by != 0 && i >= 0 && i + by in siblings.indices
@@ -110,11 +107,11 @@ private fun nodeFields(node: RibbonNode): Map<String, String?> = when (node) {
 }
 
 /** The `tools.customizeRibbon` arguments that move [node] [by] places among its siblings. */
-internal fun ribbonMove(node: RibbonNode, by: Int): JsonObject =
+fun ribbonMove(node: RibbonNode, by: Int): JsonObject =
     JsonObject.of(if (node is RibbonNode.ToolbarCommand) "qatMove" else "move", nodeFields(node), by)
 
 /** The arguments that take [node] away, or null when it can't be (a built-in tab can only be hidden). */
-internal fun ribbonRemove(layout: RibbonLayout, node: RibbonNode): JsonObject? = when (node) {
+fun ribbonRemove(layout: RibbonLayout, node: RibbonNode): JsonObject? = when (node) {
     RibbonNode.Toolbar -> null
     is RibbonNode.ToolbarCommand -> buildJsonObject { put("qatRemove", node.id) }
     is RibbonNode.Tab -> if (layout.tabs.any { it.name == node.tab && it.custom }) JsonObject.of("remove", nodeFields(node)) else null
@@ -125,7 +122,7 @@ internal fun ribbonRemove(layout: RibbonLayout, node: RibbonNode): JsonObject? =
  * The arguments that add command [id] where [node] says: into the selected group (after the selected command), or onto
  * the Quick Access Toolbar. Null when a tab or nothing is selected: commands go in groups.
  */
-internal fun ribbonAdd(node: RibbonNode?, id: String): JsonObject? = when (node) {
+fun ribbonAdd(node: RibbonNode?, id: String): JsonObject? = when (node) {
     is RibbonNode.Group -> JsonObject.of("add", mapOf("tab" to node.tab, "group" to node.group, "command" to id))
     is RibbonNode.Command -> JsonObject.of("add", mapOf("tab" to node.tab, "group" to node.group, "command" to id, "after" to node.id))
     RibbonNode.Toolbar, is RibbonNode.ToolbarCommand -> buildJsonObject { put("qatAdd", id) }
@@ -133,27 +130,27 @@ internal fun ribbonAdd(node: RibbonNode?, id: String): JsonObject? = when (node)
 }
 
 /** Whether [node] has a name the person can change: their own tabs, and their groups. */
-internal fun canRename(layout: RibbonLayout, node: RibbonNode?): Boolean = when (node) {
+fun canRename(layout: RibbonLayout, node: RibbonNode?): Boolean = when (node) {
     is RibbonNode.Tab -> layout.tabs.any { it.name == node.tab && it.custom }
     is RibbonNode.Group -> true
     else -> false
 }
 
-internal fun ribbonRename(node: RibbonNode, to: String): JsonObject = JsonObject.of("rename", nodeFields(node) + ("to" to to))
+fun ribbonRename(node: RibbonNode, to: String): JsonObject = JsonObject.of("rename", nodeFields(node) + ("to" to to))
 
-internal fun ribbonNewTab(after: String?): JsonObject = JsonObject.of("newTab", mapOf("after" to after))
+fun ribbonNewTab(after: String?): JsonObject = JsonObject.of("newTab", mapOf("after" to after))
 
-internal fun ribbonNewGroup(tab: String): JsonObject = JsonObject.of("newGroup", mapOf("tab" to tab))
+fun ribbonNewGroup(tab: String): JsonObject = JsonObject.of("newGroup", mapOf("tab" to tab))
 
 /**
  * How many places a row dragged to [draggedTo] moves: [centers] are the middles of the rows it is ordered among, top
  * to bottom, and it was the one at [from]. It lands after every other row whose middle it has passed.
  */
-internal fun dragSteps(centers: List<Float>, from: Int, draggedTo: Float): Int =
+fun dragSteps(centers: List<Float>, from: Int, draggedTo: Float): Int =
     centers.indices.count { it != from && centers[it] < draggedTo } - from
 
 /** Every command [query] finds, or all of them by name when it is blank. */
-internal fun commandChoices(catalog: Collection<CommandInfo>, query: String): List<CommandInfo> =
+fun commandChoices(catalog: Collection<CommandInfo>, query: String): List<CommandInfo> =
     if (query.isBlank()) catalog.sortedWith(compareBy({ it.label.lowercase() }, { it.location }))
     else findCommands(catalog, query, Int.MAX_VALUE)
 
@@ -164,7 +161,7 @@ internal fun commandChoices(catalog: Collection<CommandInfo>, query: String): Li
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RibbonDialog(
+fun RibbonDialog(
     start: RibbonLayout,
     catalog: Map<String, CommandInfo>,
     run: suspend (JsonObject) -> Result<JsonElement>,

@@ -3,7 +3,7 @@
 Android and iOS hand out documents, not paths. The engine reads and writes a copy in the app's storage, and that copy is
 then sent to the user's file, which can fail, be cut off, or take a long time. These are the rules that keep work from
 being lost on the way. On Android and iOS the kit's `Staging.kt` (with `SafeCopy.kt` and `LocalFiles.kt`, shared by every Loki app) is the one
-place that applies the rules for copies, and `SaveFlow.kt` the one for what counts as saved. The desktop writes the user's file itself.
+place that applies the rules for copies, and the kit's `SaveFlow.kt` the one for what counts as saved. The desktop writes the user's file itself.
 
 ## What there is, for each of the user's files
 
