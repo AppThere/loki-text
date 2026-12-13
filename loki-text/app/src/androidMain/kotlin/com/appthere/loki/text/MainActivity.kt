@@ -1,9 +1,6 @@
 package com.appthere.loki.text
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ContentResolver
-import android.graphics.Bitmap
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -14,14 +11,6 @@ import kotlin.concurrent.thread
 import java.util.concurrent.ConcurrentHashMap
 import android.os.Bundle
 import android.view.KeyEvent
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.print.PageRange
-import android.print.PrintAttributes
-import android.print.PrintDocumentAdapter
-import android.print.PrintDocumentInfo
-import android.print.PrintManager
-import java.io.FileOutputStream
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -31,9 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import com.appthere.loki.kit.CopyTarget
+import com.appthere.loki.kit.HostActivity
 import com.appthere.loki.kit.PublishResult
 import com.appthere.loki.kit.Staging
 import com.appthere.loki.kit.tr
@@ -41,18 +29,6 @@ import com.appthere.loki.kit.fileKeptAsItWas
 import com.appthere.loki.kit.fileMayBeDamaged
 import com.appthere.loki.kit.pickedFileNotReady
 import com.appthere.loki.kit.RecentDocument
-
-actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
-    val px = IntArray(width * height) { i ->
-        val o = i * 4
-        val r = rgba[o].toInt() and 0xFF
-        val g = rgba[o + 1].toInt() and 0xFF
-        val b = rgba[o + 2].toInt() and 0xFF
-        val a = rgba[o + 3].toInt() and 0xFF
-        (a shl 24) or (r shl 16) or (g shl 8) or b
-    }
-    return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
-}
 
 /** The running activity, which hosts the file pickers; null before onCreate and after onDestroy. */
 private var activity: MainActivity? = null
@@ -208,54 +184,6 @@ actual fun publishFile(path: String, document: Boolean): String? {
     }
 }
 
-/** A new file per job: the print service reads it after we return, so a later job must not overwrite it. */
-actual fun printJobPath(): String {
-    val dir = File((activity?.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".")), "print").apply { mkdirs() }
-    // Spooled jobs are done with their file long before an hour has passed.
-    val stale = System.currentTimeMillis() - 60 * 60 * 1000
-    dir.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
-    return File(dir, "job-${System.nanoTime()}.pdf").path
-}
-
-actual fun printPdf(path: String, jobName: String): String? {
-    val host = activity ?: return tr("No window to print from")
-    val file = File(path)
-    if (!file.isFile) return tr("The document was not exported for printing")
-    val manager = host.getSystemService(PrintManager::class.java) ?: return tr("This device has no print service")
-    host.runOnUiThread { manager.print(jobName, PdfPrintAdapter(file, jobName), null) }
-    return null
-}
-
-/** Feeds an already-made PDF to Android's print dialog, which handles printer choice and options. */
-private class PdfPrintAdapter(private val file: File, private val name: String) : PrintDocumentAdapter() {
-    override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?) {
-        if (cancel?.isCanceled == true) return callback.onLayoutCancelled()
-        val info = PrintDocumentInfo.Builder(name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build()
-        callback.onLayoutFinished(info, true)
-    }
-
-    override fun onWrite(pages: Array<PageRange>, destination: ParcelFileDescriptor, cancel: CancellationSignal?, callback: WriteResultCallback) {
-        try {
-            file.inputStream().use { input -> FileOutputStream(destination.fileDescriptor).use { input.copyTo(it) } }
-            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-        } catch (e: Exception) {
-            callback.onWriteFailed(e.message)
-        }
-    }
-}
-
-private fun clipboard(): ClipboardManager? = activity?.getSystemService(ClipboardManager::class.java)
-
-actual fun clipboardText(): String? {
-    val clip = clipboard()?.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    return clip.getItemAt(0).coerceToText(activity).toString().ifEmpty { null }
-}
-
-actual fun setClipboardText(text: String) {
-    clipboard()?.setPrimaryClip(ClipData.newPlainText("Loki Text", text))
-}
-
 private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
 
 /** The saved-state key for a window's document. */
@@ -336,6 +264,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         app = applicationContext
         activity = this
+        HostActivity.attach(this)
         // Edge to edge, the system bars' icons by the system's theme until the app says which theme it draws
         // (AndroidWindowHost.setDark), which can change without the activity being recreated.
         enableEdgeToEdge()
@@ -397,10 +326,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         activity = this
+        HostActivity.attach(this)
     }
 
     override fun onDestroy() {
         if (activity === this) activity = null
+        HostActivity.detach(this)
         super.onDestroy()
     }
 }

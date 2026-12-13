@@ -10,6 +10,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import com.appthere.loki.kit.ensureDir
 
 private const val KEY = "com.appthere.loki.text.settings"
 
