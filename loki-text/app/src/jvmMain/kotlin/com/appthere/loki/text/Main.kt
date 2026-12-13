@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 import com.appthere.loki.text.res.Res
 import com.appthere.loki.text.res.loki_text_icon
 import org.jetbrains.compose.resources.painterResource

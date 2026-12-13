@@ -47,6 +47,8 @@ import androidx.compose.ui.zIndex
 import com.appthere.loki.kit.CommandInfo
 import com.appthere.loki.kit.SheetDialog
 import com.appthere.loki.kit.announces
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import kotlinx.serialization.json.JsonElement

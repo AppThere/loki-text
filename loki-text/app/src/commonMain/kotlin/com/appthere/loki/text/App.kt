@@ -298,7 +298,7 @@ fun App(
     val scale = UiSize.scale
     // The interface language: the saved choice, or the system's; the kit's words follow it too.
     LaunchedEffect(Unit) {
-        KitText.translate = ::tr
+        I18n.source = LokiTextTranslations
         if (I18n.version == 0) I18n.load(AppSettings.value.language)
     }
     // A picked file that couldn't be got ready; may be told from another thread. Shown inside the app's theme.
@@ -1634,7 +1634,7 @@ private fun AppContent(
             exportCopyDialog = false
             scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
         }, onDismiss = { exportCopyDialog = false })
-        if (languageDialog) LanguageDialog(onPick = { code ->
+        if (languageDialog) LanguageDialog(AppSettings.value.language, onPick = { code ->
             languageDialog = false
             AppSettings.update { it.copy(language = code) }
             scope.launch { I18n.load(code) }

@@ -36,6 +36,8 @@ import com.appthere.loki.kit.chordOf
 import com.appthere.loki.kit.chordText
 import com.appthere.loki.kit.displayShortcut
 import com.appthere.loki.kit.isShortcutChord
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
