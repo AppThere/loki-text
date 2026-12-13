@@ -103,6 +103,52 @@ class Declarations(unittest.TestCase):
         # A macro's own body is not expanded: the toggle's params are not known, and say so.
         self.assertFalse(got["view.grid"]["paramsKnown"])
 
+    def test_an_engine_with_its_own_command_type_and_menu_paths(self):
+        # LoopCraft: a `Command` struct, a `cmd` helper whose parameters say what each argument is,
+        # menus as one path with slashes, params docs without braces, and constants from other modules.
+        got = self.scan({
+            "commands.rs": '''
+                use crate::package::{EXPORT_PARAMS, Format};
+                pub struct Command { pub id: &'static str, pub label: &'static str, pub menu: &'static str, pub shortcut: &'static str,
+                    pub params: &'static str, pub history: bool, pub run: fn(&mut Session, &Value) -> Result<Value> }
+                pub(crate) const fn cmd(id: &'static str, label: &'static str, menu: &'static str, shortcut: &'static str,
+                    params: &'static str, run: fn(&mut Session, &Value) -> Result<Value>) -> Command {
+                    Command { id, label, menu, shortcut, params, history: true, run }
+                }
+                pub(crate) const fn no_history(mut c: Command) -> Command { c.history = false; c }
+                pub const CORE: &[Command] = &[
+                    no_history(cmd("file.open", "Open…", "File/Open…", "Ctrl+O", "path", file_open)),
+                    cmd("file.export", "WAV file…", "File/Export/WAV file…", "Ctrl+R", EXPORT_PARAMS, |s, p| export(s, p, Format::Wav)),
+                    cmd("file.importMidi", "MIDI file…", "File/Import/MIDI file…", "", midiio::IMPORT_PARAMS, import_midi),
+                ];
+            ''',
+            "package.rs": 'pub(crate) const EXPORT_PARAMS: &str = "path, format? (wav|flac)";',
+            "midiio.rs": 'pub(crate) const IMPORT_PARAMS: &str = "path, mode?";\npub(crate) const EXPORT_PARAMS: &str = "path, what?";',
+            "patterns.rs": '''
+                const LABEL: &str = "Delete unused";
+                pub const COMMANDS: &[Command] = &[cmd("pattern.removeUnused", LABEL, "Patterns/Delete unused", "", "", remove_unused)];
+            ''',
+        })
+        self.assertEqual(sorted(got), ["file.export", "file.importMidi", "file.open", "pattern.removeUnused"])
+        self.assertEqual(got["file.open"]["menu"], ["File", "Open…"])
+        self.assertEqual(got["file.open"]["shortcut"], "Ctrl+O")
+        self.assertEqual(got["file.open"]["params"], "path")
+        self.assertFalse(got["file.open"]["mutates"])                              # no_history: no undo step
+        self.assertEqual(got["file.export"]["menu"], ["File", "Export", "WAV file…"])  # the closure's comma is not an argument
+        self.assertEqual(got["file.export"]["params"], "path, format? (wav|flac)")  # the module it was imported from
+        self.assertTrue(got["file.export"]["mutates"])
+        self.assertEqual(got["file.importMidi"]["params"], "path, mode?")           # named by its module
+        self.assertEqual(got["pattern.removeUnused"]["label"], "Delete unused")
+        self.assertTrue(got["pattern.removeUnused"]["paramsKnown"])
+
+    def test_a_listing_with_menu_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "commands.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump([{"id": "file.save", "label": "Save", "menu": "File/Save", "shortcut": "Ctrl+S", "params": "path?"}], f)
+            got = e.load_commands(p, [])
+        self.assertEqual(got[0]["menu"], ["File", "Save"])
+
     def test_widgets_are_read_in_order_with_labels_and_keys(self):
         body = '''{
             ui.label("Radius:");
