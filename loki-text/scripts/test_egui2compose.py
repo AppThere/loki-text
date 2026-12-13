@@ -6,6 +6,7 @@ repository: WordCraft's own (`app/src/jvmTest/resources/engine-commands.json`, w
 `cargo test -p loki-ffi` keeps in step with the engine).
 """
 import json
+import re
 import os
 import sys
 import tempfile
@@ -283,6 +284,40 @@ class DialogTargets(unittest.TestCase):
                 self.assertIn("noDialogInTheMenuRunsNothing", f.read())
             with open(os.path.join(out, "app/src/commonMain/kotlin/com/appthere/loki/x/dialogs/TranslatedDialogs.kt"), encoding="utf-8") as f:
                 self.assertIn("hidden", f.read())
+
+
+class Platforms(unittest.TestCase):
+    """The project builds for the desktop, Android and iOS, each opening on the recorded command list."""
+
+    def test_android_and_ios_open_on_the_fixture_the_project_ships(self):
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(e.main(["--repo", REPO, "--commands", FIXTURE, "--out", out, "--max-dialogs", "1", "--package", "com.appthere.loki.x",
+                                     "--name", 'Odd "Name" & <Co>']), 0)
+            with open(os.path.join(out, "app/build.gradle.kts"), encoding="utf-8") as f:
+                build = f.read()
+            for target in ("jvm()", "androidTarget()", "iosArm64()", "iosSimulatorArm64()"):
+                self.assertIn(target, build)
+            # Android reads engine-commands.json from its assets: the folder the build names holds it.
+            assets = re.search(r'assets\.srcDir\("([^"]+)"\)', build)
+            self.assertIsNotNone(assets)
+            self.assertTrue(os.path.isfile(os.path.join(out, "app", assets.group(1), "engine-commands.json")))
+            src = "kotlin/com/appthere/loki/x"
+            with open(os.path.join(out, "app/src/androidMain", src, "MainActivity.kt"), encoding="utf-8") as f:
+                self.assertIn('"engine-commands.json"', f.read())
+            with open(os.path.join(out, "app/src/iosMain", src, "MainViewController.kt"), encoding="utf-8") as f:
+                self.assertIn('"engine-commands"', f.read())
+            # The name is the app's label, and stays well-formed XML whatever it holds.
+            from xml.etree import ElementTree
+            app = ElementTree.parse(os.path.join(out, "app/src/androidMain/AndroidManifest.xml")).getroot().find("application")
+            self.assertEqual(app.get("{http://schemas.android.com/apk/res/android}label"), 'Odd "Name" & <Co>')
+            # Built with the kit's Gradle, by the one script CI runs.
+            for script in ("gradlew", "scripts/check.sh"):
+                self.assertTrue(os.access(os.path.join(out, script), os.X_OK), script)
+            self.assertTrue(os.path.isfile(os.path.join(out, "gradle/wrapper/gradle-wrapper.properties")))
+            with open(os.path.join(out, "scripts/check.sh"), encoding="utf-8") as f:
+                check = f.read()
+            self.assertIn("compileDebugKotlinAndroid", check)
+            self.assertNotIn('"', check.split("\n", 2)[1], "the app's name can't break out of the comment")
 
 
 class AgainstWordCraft(unittest.TestCase):

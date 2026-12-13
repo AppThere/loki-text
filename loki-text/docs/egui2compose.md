@@ -15,9 +15,9 @@ scripts/egui2compose.py --repo ../../vecthere --commands commands.json --out ~/v
 scripts/egui2compose.py --repo ../../vecthere --out ~/vecthere-compose
 
 cd ~/vecthere-compose
-gradle :app:jvmTest                                              # the coverage test
-LOKI_SHOTS=/tmp/shots gradle :app:jvmTest --tests '*CoverageTest*' --rerun   # phone, tablet, desktop PNGs
-gradle :app:run                                                  # the UI on the recorded command list
+scripts/check.sh                                                 # the coverage test and the Android compile
+LOKI_SHOTS=/tmp/shots ./gradlew :app:jvmTest --tests '*CoverageTest*' --rerun   # phone, tablet, desktop PNGs
+./gradlew :app:run                                               # the UI on the recorded command list
 ```
 
 Python 3.9+, standard library only. It reads source as text and never runs anything from the
@@ -37,7 +37,7 @@ forks, read from source).
 | The command lists it reads from the *other* engines are right | **not checked**: their engines were not run here, so there was no true list to compare with | unverified |
 | The generated apps do anything | **no**: they run on a recorded command list (`FixtureTransport`); nothing executes until the FFI crate exists | by design |
 | Carried through phases 1–4 on a real engine | Loki Grid, Loki Decks, VecThere and PhotoThere (the AppThere forks): an FFI crate per app, the fixture from the engine, the generated project, a JNA binding and a rendered surface. `cargo test -p loki-ffi` (6 tests each), `gradle :app:jvmTest` and off-screen renders on the engine library, Linux x86_64, JDK 21, Gradle 9.1 | verified, November 2026; each app's `README.md` lists what is left |
-| Android, iOS | the generated project is JVM-only | not attempted |
+| Android, iOS | the project has Android and iOS targets that open on the recorded command list (`MainActivity`, `MainViewController`), the kit's Gradle wrapper and `scripts/check.sh`, which compiles the Android app. Checked by a test that the files are written and point at the fixture; **not built**: Google's Maven repository was blocked where this was written, and iOS needs a Mac and an Xcode host app, which is not generated | written, December 2026; not built |
 
 ## How the other Craft front ends work (what the script was built from)
 
@@ -139,7 +139,8 @@ The script picks the window the desktop front end has (`--chrome auto|ribbon|wor
   Bold, Bring to Front, Group, Sort…) and the tools to Lucide icons, the same glyph Loki Text uses
   for the same action (`ICON_EXACT`, `ICON_SUFFIX`, `TOOL_ICONS` in the script). An app's own
   commands are named menu entries until someone adds them there.
-* **Platform code.** The generated project is JVM-only and has no FFI crate.
+* **Platform code.** No FFI crate or platform bindings: the desktop, Android and iOS apps open on the
+  recorded command list. No Xcode host app for iOS (Loki Text's `iosApp/` is one to copy).
 
 ### Dialogs: a start, not a result
 
