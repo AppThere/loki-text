@@ -36,9 +36,6 @@ expect fun recentAvailable(r: RecentDocument): Boolean
 /** A path the engine can open for [r] (on Android a fresh copy of the document, so edits made elsewhere show), or null when it can't be had. */
 expect fun materializeRecent(r: RecentDocument): String?
 
-/** Milliseconds since 1970. */
-expect fun nowMillis(): Long
-
 /**
  * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
  * documents are shown, and the person's key changes and ribbon layout (as the engine reports them; null while they

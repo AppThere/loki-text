@@ -9,5 +9,3 @@ private fun settingsFile(): File? = activityFilesDir()?.let { File(it, "settings
 actual fun profileDir(): String? = activityFilesDir()?.path
 
 actual val settingsStore: SettingsStore = FileSettingsStore(::settingsFile)
-
-actual fun nowMillis(): Long = System.currentTimeMillis()

@@ -7,11 +7,9 @@ import com.appthere.loki.kit.SettingsStore
 import com.appthere.loki.kit.UserDefaultsSettingsStore
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSApplicationSupportDirectory
-import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
-import platform.Foundation.timeIntervalSince1970
 import com.appthere.loki.kit.ensureDir
 
 private const val KEY = "com.appthere.loki.text.settings"
@@ -33,4 +31,3 @@ actual fun materializeRecent(r: RecentDocument): String? {
     return openCopy(source)
 }
 
-actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()

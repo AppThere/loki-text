@@ -1,10 +1,10 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 /**
  * A file or folder in the app's own storage, as the saving rules (`Staging.kt`, `SafeCopy.kt`, `docs/saving.md`) use
  * it: only what they use. On the JVM (Android and the desktop) it is `java.io.File` itself; iOS has its own.
  */
-internal expect class LocalFile(pathname: String) {
+expect class LocalFile(pathname: String) {
     constructor(parent: LocalFile, child: String)
 
     fun getName(): String
@@ -22,14 +22,14 @@ internal expect class LocalFile(pathname: String) {
 }
 
 /** Bytes read from a file or a document provider: `java.io.InputStream` on the JVM. */
-internal expect abstract class ByteInput {
+expect abstract class ByteInput {
     abstract fun read(): Int
     open fun read(b: ByteArray, off: Int, len: Int): Int
     open fun close()
 }
 
 /** Bytes written to a file or a document provider: `java.io.OutputStream` on the JVM. */
-internal expect abstract class ByteOutput {
+expect abstract class ByteOutput {
     abstract fun write(b: Int)
     open fun write(b: ByteArray, off: Int, len: Int)
     open fun flush()
@@ -63,12 +63,12 @@ internal expect class Sha256() {
 }
 
 /** A lock one thread holds at a time, which the thread holding it may take again. */
-internal expect class Lock() {
+expect class Lock() {
     fun lock()
     fun unlock()
 }
 
-internal inline fun <T> Lock.held(block: () -> T): T {
+inline fun <T> Lock.held(block: () -> T): T {
     lock()
     try {
         return block()

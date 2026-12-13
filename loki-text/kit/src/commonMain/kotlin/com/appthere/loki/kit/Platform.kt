@@ -1,5 +1,8 @@
 package com.appthere.loki.kit
 
+/** Milliseconds since 1970. */
+expect fun nowMillis(): Long
+
 /** True on Android and iOS, false on the desktop. */
 expect val platformIsTouch: Boolean
 

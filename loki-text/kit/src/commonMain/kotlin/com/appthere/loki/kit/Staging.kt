@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -40,7 +40,7 @@ private const val CUT_OFF_AFTER = 24L * 60 * 60 * 1000
 private val made = AtomicLong(0)
 
 /** How a copy to the user's file ended. [Done] also for a path that is the file itself. */
-internal enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayBeDamaged }
+enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayBeDamaged }
 
 /**
  * The app's copies of the user's files, for a system that hands out documents and not paths. It is the one place that
@@ -53,7 +53,7 @@ internal enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayB
  *
  * Changes to what is unsent are made one at a time, on this object: one per process.
  */
-internal class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, private val backups: LocalFile, private val keep: Int = 10) {
+class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, private val backups: LocalFile, private val keep: Int = 10) {
     private val lock = Lock()
 
     private fun key(source: String): String {

@@ -1,7 +1,7 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 /** The user's file as something that can only be read and written over, as a document provider gives it. */
-internal interface CopyTarget {
+interface CopyTarget {
     /** What the file holds now, or null when it can't be read. */
     fun read(): ByteInput?
 
