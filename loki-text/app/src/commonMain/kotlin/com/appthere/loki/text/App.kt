@@ -564,7 +564,7 @@ private fun AppContent(
         val saved = AppSettings.value
         engineLock.withLock {
             withContext(Dispatchers.Default) {
-                engine.applyCustomization(saved, builtInKeys(catalog))
+                engine.applyCustomization(saved.ribbon, saved.keys, builtInKeys(catalog))
                 runCatching { engine.uiRequests() }
             }
         }
