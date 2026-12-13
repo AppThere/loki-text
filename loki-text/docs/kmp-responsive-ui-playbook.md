@@ -482,9 +482,10 @@ time to go there. No timings are given: only one app has been done, and not in t
 
 Not done; recommendations for whoever starts the second app.
 
-* **The kit exists** ([`../kit`](../kit/README.md)); it lives inside Loki Text for now. Its own
-  repository, and whether it is published or included as a build, is the owner's decision. Until
-  then another app includes this build (`includeBuild`) and depends on `com.appthere.loki:kit`.
+* **The kit exists** ([`../kit`](../kit/README.md)) and lives inside Loki Text. Another app checks
+  out loki-text beside its own repository, includes this build (`includeBuild`) and depends on
+  `com.appthere.loki:kit`; its CI clones loki-text the same way. The kit's README has the recipe.
+  Publishing versioned builds is the next step if apps need to stay on a release.
 * **Finish the kit** with the second app: the ribbon's composables and the app shell (§8, second
   column) are the largest pieces still copied.
 * **Share the FFI shape too.** The six functions, `catch_unwind`, the reply format and the hostile
