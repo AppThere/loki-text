@@ -1,6 +1,4 @@
-package com.appthere.loki.text
-
-import com.appthere.loki.kit.*
+package com.appthere.loki.kit
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.testTag
@@ -31,6 +29,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
 import kotlinx.serialization.json.JsonObject
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
@@ -38,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -65,9 +65,49 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.Lucide
 
 private val CONTROL_HEIGHT = 28.dp
 private val CONTROL_SHAPE = RoundedCornerShape(4.dp)
+
+/**
+ * Draws a command's icon at a size: the app sets it, because which icon a command has is the app's
+ * choice. Without it a [RibbonButton] shows its caption alone, and an icon-only one its frame.
+ */
+val LocalCommandIcon = staticCompositionLocalOf<@Composable (id: String, size: Dp) -> Unit> { { _, _ -> } }
+
+/** The chevron that opens a box's or a split button's list. */
+@Composable
+private fun DropdownChevron(size: Dp) = Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(size))
+
+/** A size as it is written in the box: `11`, `10.5`. */
+fun sizeText(size: Float?): String = when {
+    size == null || !size.isFinite() -> ""
+    size == size.toInt().toFloat() -> size.toInt().toString()
+    else -> size.toString()
+}
+
+/** The point sizes in the Font Size menu; the engine's own list (`format.growFont` steps through it). */
+val FONT_SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72)
+
+/** What a typed size may be: Word allows 1 to 1638 pt. Anything else is ignored. */
+fun parseFontSize(text: String): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..1638f }
+
+/** A colour choice: the [name] it is announced by, the [param] the command takes, and how it looks. */
+class Swatch(val name: String, val param: String, val color: Color)
+
+/** `RRGGBB` or `#RRGGBB` as its three channels, or null when it isn't six hex digits. */
+fun parseHexColor(text: String): Triple<Int, Int, Int>? {
+    val h = text.trim().removePrefix("#")
+    if (h.length != 6 || !h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val v = h.toInt(16)
+    return Triple(v shr 16 and 0xFF, v shr 8 and 0xFF, v and 0xFF)
+}
+
+/** Three channels (clamped to 0..255) as `RRGGBB`. */
+fun hexOf(r: Int, g: Int, b: Int): String =
+    listOf(r, g, b).joinToString("") { it.coerceIn(0, 255).toString(16).padStart(2, '0') }.uppercase()
 
 /** How a [RibbonButton] is laid out. */
 enum class ButtonSize {
@@ -122,7 +162,7 @@ fun RibbonButton(
                     Modifier.widthIn(min = 52.dp, max = 72.dp).padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    RibbonIcon(iconId, 28.dp)
+                    LocalCommandIcon.current(iconId, 28.dp)
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
@@ -133,10 +173,10 @@ fun RibbonButton(
                     )
                 }
                 ButtonSize.Labeled -> Row(Modifier.height(CONTROL_HEIGHT).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RibbonIcon(iconId, 16.dp)
+                    LocalCommandIcon.current(iconId, 16.dp)
                     Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
                 }
-                ButtonSize.Icon -> Box(Modifier.size(CONTROL_HEIGHT + 4.dp), contentAlignment = Alignment.Center) { RibbonIcon(iconId) }
+                ButtonSize.Icon -> Box(Modifier.size(CONTROL_HEIGHT + 4.dp), contentAlignment = Alignment.Center) { LocalCommandIcon.current(iconId, 18.dp) }
             }
         }
         }
@@ -147,7 +187,7 @@ fun RibbonButton(
 
 /** The thin outlined frame behind the font and size boxes. */
 @Composable
-internal fun FieldFrame(width: Dp, content: @Composable () -> Unit) {
+fun FieldFrame(width: Dp, content: @Composable () -> Unit) {
     Surface(
         shape = CONTROL_SHAPE,
         color = MaterialTheme.colorScheme.surface,
@@ -177,7 +217,7 @@ fun DropdownField(text: String, width: Dp, options: List<String>, placeholder: S
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    RibbonIcon("ui.dropdown", 16.dp)
+                    DropdownChevron(16.dp)
                 }
             }
         }
@@ -230,7 +270,7 @@ fun SizeField(size: Float?, onPick: (Float) -> Unit) {
                         keyboardActions = KeyboardActions(onDone = { parseFontSize(typed)?.let(onPick) ?: run { typed = shown } }),
                         modifier = Modifier.weight(1f),
                     )
-                    Box(Modifier.size(24.dp).testTag("sizes").clickable { open = true }, contentAlignment = Alignment.Center) { RibbonIcon("ui.dropdown", 16.dp) }
+                    Box(Modifier.size(24.dp).testTag("sizes").clickable { open = true }, contentAlignment = Alignment.Center) { DropdownChevron(16.dp) }
                 }
             }
         }
@@ -284,7 +324,7 @@ private fun SplitArrow(label: String, disabledReason: String?, onOpen: () -> Uni
             Modifier.height(CONTROL_HEIGHT + 4.dp).width(14.dp).clickable(enabled = disabledReason == null, role = Role.Button, onClick = onOpen).semantics { contentDescription = name },
             contentAlignment = Alignment.Center,
         ) {
-            RibbonIcon("ui.dropdown", 12.dp)
+            DropdownChevron(12.dp)
         }
     }
 }
@@ -294,7 +334,7 @@ private fun SplitArrow(label: String, disabledReason: String?, onOpen: () -> Uni
  * null, is said to a screen reader as the row's state (a ticked choice), not only drawn as a tick.
  */
 @Composable
-internal fun MenuTextRow(text: String, name: String = text, selected: Boolean? = null, onClick: () -> Unit) {
+fun MenuTextRow(text: String, name: String = text, selected: Boolean? = null, onClick: () -> Unit) {
     KeytipTarget(name, onClick, badge = Alignment.CenterEnd) {
         val state = if (selected == null) Modifier else Modifier.semantics { this.selected = selected }
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().then(state).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
