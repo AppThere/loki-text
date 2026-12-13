@@ -11,6 +11,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.appthere.loki.kit.tr
 
 /** The kinds of platform the app runs on, which are updated in different ways. */
 internal enum class AppPlatform { Desktop, Android, Ios }

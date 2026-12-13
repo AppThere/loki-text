@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,36 +30,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
- * What the app shows on launch before any document is open: start a new document, open one, or pick up
- * one of the recent ones. A recent document whose file is gone is listed greyed with a note, and can be
- * removed from the list.
+ * What an app shows on launch before any document is open: start a new document, open one, restore unsaved work, start
+ * from a template, or pick up one of the recent documents. A recent document whose file is gone is listed greyed with a
+ * note, and can be removed from the list.
  *
- * [recents] is the list to show (newest first); [exists] says whether a file is still there; [now] dates them.
+ * [appName] heads it. [recents] is the list to show (newest first); [exists] says whether a file is still there; [now]
+ * dates them. [newLabel] names what New makes ("New drawing", say). [templates], when given, is the app's own gallery
+ * of a few templates, shown under a Templates heading.
  */
 @Composable
-internal fun StartScreen(
+fun StartScreen(
+    appName: String,
     recents: List<RecentDocument>,
     exists: (RecentDocument) -> Boolean,
     now: Long,
     recoveryCopies: List<RecoveryCopy>,
     onRestore: (RecoveryCopy) -> Unit,
     onDiscard: (RecoveryCopy) -> Unit,
-    personalTemplates: List<TemplateChoice.File>,
     onNew: () -> Unit,
-    onTemplate: (TemplateChoice) -> Unit,
-    onBrowseTemplate: () -> Unit,
-    onMoreTemplates: () -> Unit,
     onOpen: () -> Unit,
     onOpenRecent: (RecentDocument) -> Unit,
     onForget: (RecentDocument) -> Unit,
     modifier: Modifier = Modifier,
+    newLabel: String = tr("New document"),
+    templates: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
-            Text(APP_NAME, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { contentDescription = trf("{app} start", "app" to APP_NAME) })
+            Text(appName, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { contentDescription = trf("{app} start", "app" to appName) })
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onNew) { Text(tr("New document")) }
+                Button(onClick = onNew) { Text(newLabel) }
                 OutlinedButton(onClick = onOpen) { Text(tr("Open…")) }
             }
             if (recoveryCopies.isNotEmpty()) {
@@ -69,10 +70,12 @@ internal fun StartScreen(
                 Spacer(Modifier.height(4.dp))
                 RecoveryList(recoveryCopies, onRestore, onDiscard)
             }
-            Spacer(Modifier.height(24.dp))
-            Text(tr("Templates"), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(8.dp))
-            TemplateGallery(personalTemplates, onTemplate, onBrowseTemplate, limit = 4, onMore = onMoreTemplates)
+            if (templates != null) {
+                Spacer(Modifier.height(24.dp))
+                Text(tr("Templates"), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                templates()
+            }
             Spacer(Modifier.height(24.dp))
             Text(tr("Recent"), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))

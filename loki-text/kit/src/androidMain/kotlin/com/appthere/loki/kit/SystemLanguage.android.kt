@@ -1,3 +1,3 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 actual fun systemLanguage(): String = java.util.Locale.getDefault().toLanguageTag()

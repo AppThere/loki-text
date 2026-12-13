@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 
 /**
  * The tabs' letters, as the desktop front end gives them (Word for Windows' after Alt): Home H, Insert N, Draw D,

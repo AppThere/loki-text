@@ -33,6 +33,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.fileKeptAsItWas
+import com.appthere.loki.kit.fileMayBeDamaged
+import com.appthere.loki.kit.pickedFileNotReady
+import com.appthere.loki.kit.RecentDocument
 
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
     val px = IntArray(width * height) { i ->

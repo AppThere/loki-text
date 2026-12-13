@@ -1,4 +1,4 @@
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,7 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.appthere.loki.kit.announces
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,8 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.runtime.staticCompositionLocalOf
-import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
@@ -33,7 +30,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
 /** What came of a command that writes a file. [requests] are what the engine asked of the window meanwhile. */
-internal sealed class SaveOutcome(val requests: List<JsonObject>) {
+sealed class SaveOutcome(val requests: List<JsonObject>) {
     /** The engine wrote nothing: it has no path yet, say, and asks for one. */
     class NotSaved(val result: JsonElement?, requests: List<JsonObject>) : SaveOutcome(requests)
 
@@ -56,59 +53,29 @@ internal sealed class SaveOutcome(val requests: List<JsonObject>) {
  * Does [command] with [params] save the document itself, so that it counts as saved afterwards? Exports and templates
  * don't, and nor does a Save or Save As with `copy` (Export a Copy): the document keeps its own file and unsaved state.
  */
-internal fun savesDocument(command: String, params: JsonObject): Boolean =
+fun savesDocument(command: String, params: JsonObject): Boolean =
     (command == "file.save" || command == "file.saveAs") && !isCopy(params)
 
 /** Do [params] ask for a copy (`copy: true`), which leaves the document its own file? */
-internal fun isCopy(params: JsonObject): Boolean = (params["copy"] as? JsonPrimitive)?.booleanOrNull == true
+fun isCopy(params: JsonObject): Boolean = (params["copy"] as? JsonPrimitive)?.booleanOrNull == true
 
 /** Whether [a] and [b] are, or may be, one file: the same [destination], or the same file name. */
-internal fun sameFile(a: String, b: String, destination: (String) -> String): Boolean =
+fun sameFile(a: String, b: String, destination: (String) -> String): Boolean =
     destination(a) == destination(b) || fileName(a).equals(fileName(b), ignoreCase = true)
 
 private fun fileName(path: String) = path.substringAfterLast('/').substringAfterLast('\\')
 
 /** Why a copy can't go where the document's own file is. */
-internal fun copyOverOwnFile(): String = tr("A copy can't have the same name as this document's file. Choose another name, or use Save.")
+fun copyOverOwnFile(): String = tr("A copy can't have the same name as this document's file. Choose another name, or use Save.")
 
 /** What to tell the person when a platform's copy to their file fails. */
-internal fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
-internal fun keptLessThanAll(): String =
-    tr("Saved as a copy: that format doesn't keep everything in the document, so it still counts as unsaved. To keep all of it, save it as a Word document.")
+fun fileMayBeDamaged(): String = tr("The file couldn't be written, and may now be incomplete. Don't rely on it: save to somewhere else.")
 /** What to say when the engine refused a command without saying why. */
-internal fun engineFailed(e: Throwable): String = e.message ?: tr("That didn't work, and no reason was given.")
-internal fun fileKeptAsItWas(): String = tr("The file couldn't be written. It still holds what it held before. Try again, or save to somewhere else.")
-internal fun neverReachedTheFile(): String =
+fun engineFailed(e: Throwable): String = e.message ?: tr("That didn't work, and no reason was given.")
+fun fileKeptAsItWas(): String = tr("The file couldn't be written. It still holds what it held before. Try again, or save to somewhere else.")
+fun neverReachedTheFile(): String =
     tr("This is your version that never reached your file, so it is not saved. Save to write it there.")
-internal fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a record of the save. Free some storage and try again.")
-internal fun fileAccessLost(): String =
-    tr("Loki Text may no longer change this file, so it still holds what it held before. Use Save As to choose the file again.")
-internal fun fileLinkLost(): String = tr("Loki Text no longer knows which file this is a copy of. Use Save As to choose the file again.")
-
-/**
- * What the app does with the person's files, by the platform's means (see [publishFile] and its neighbours). A test
- * provides its own in [LocalUsersFiles], to hold a save open or make it fail inside the running app.
- */
-internal interface UsersFiles {
-    fun pick(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String? = pickFile(save, suggestedName, failed)
-    fun prepare(path: String): (() -> Unit)? = preparePublish(path)
-    fun publish(path: String, document: Boolean): String? = publishFile(path, document)
-    fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
-    fun discard(path: String) = discardUnpublished(path)
-    /** What [path] is sent to: saves to one destination take turns. */
-    fun destination(path: String): String = documentSource(path) ?: path
-    fun currentCopy(path: String): String? = reopenedCopy(path)
-}
-
-internal object PlatformFiles : UsersFiles
-
-internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { PlatformFiles }
-
-/** Opens [path]; a staged copy that never got to the person's file is shown as unsaved. */
-internal fun Engine.openFile(path: String, files: UsersFiles) {
-    execute("file.open", JsonObject(mapOf("path" to JsonPrimitive(path))))
-    if (files.isUnsent(path)) call("loki.holdUnsaved")
-}
+fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a record of the save. Free some storage and try again.")
 
 /**
  * Restores the recovery copy [id] and waits until it has been loaded and opened. Recovery does one thing at a time and
@@ -116,7 +83,7 @@ internal fun Engine.openFile(path: String, files: UsersFiles) {
  * called off, and a copy that arrived after the wait was given up would replace what the window shows by then. The
  * copies are files of the app's own.
  */
-internal suspend fun Engine.restoreAndWait(id: String) {
+suspend fun EngineClient.restoreAndWait(id: String) {
     suspend fun waitUntilIdle() {
         while (parseRecoveryState(execute("file.recover")).busy) {
             delay(20)
@@ -130,16 +97,13 @@ internal suspend fun Engine.restoreAndWait(id: String) {
 }
 
 /** Why a picked file couldn't be got ready: for saving to, or for reading. */
-internal fun pickedFileNotReady(save: Boolean): String =
+fun pickedFileNotReady(save: Boolean): String =
     if (save) tr("That file couldn't be got ready, so nothing was saved to it. Free some storage and try again.")
     else tr("That file couldn't be read. Try again when it is available.")
 
-/** Where [pickFile] says that: the app shows it, so that it isn't taken for a picker the person closed. */
-internal val LocalPickFailed = staticCompositionLocalOf<(String) -> Unit> { { println("a picked file couldn't be used: $it") } }
-
 /** Stands in for the editor while a window brought back fetches its document: there is nothing to type on yet. */
 @Composable
-internal fun OpeningDocument(onStopWaiting: () -> Unit) {
+fun OpeningDocument(onStopWaiting: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -156,7 +120,7 @@ internal fun OpeningDocument(onStopWaiting: () -> Unit) {
 
 /** Says that a file didn't get to or from where the person has it: a dialog, which can't be missed or cut short. */
 @Composable
-internal fun SaveFailureDialog(message: String, title: String = tr("Not saved"), onDismiss: () -> Unit) {
+fun SaveFailureDialog(message: String, title: String = tr("Not saved"), onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -181,8 +145,8 @@ private suspend fun turnFor(destination: String): Mutex = turnsLock.withLock { t
  * [prepare] marks the app's copy of it as not yet in the person's file; it answers how to take that back, or null when
  * the mark can't be made, and then nothing is written. An engine refusal is thrown as it is.
  */
-internal suspend fun saveToUsersFile(
-    engine: Engine,
+suspend fun saveToUsersFile(
+    engine: EngineClient,
     engineLock: Mutex,
     command: String,
     params: JsonObject,
@@ -215,7 +179,7 @@ internal suspend fun saveToUsersFile(
 }
 
 private suspend fun writeAndSend(
-    engine: Engine,
+    engine: EngineClient,
     engineLock: Mutex,
     command: String,
     params: JsonObject,

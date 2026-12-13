@@ -35,7 +35,8 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
-        // Shared by the desktop and Android: the engine's binding through JNA (JnaSession.kt).
+        // Shared by the desktop and Android: the engine's binding through JNA (JnaSession.kt) and the kept settings'
+        // files (FileSettingsStore.kt).
         val javaMain by creating { dependsOn(commonMain.get()) }
         jvmMain { dependsOn(javaMain) }
         androidMain { dependsOn(javaMain) }

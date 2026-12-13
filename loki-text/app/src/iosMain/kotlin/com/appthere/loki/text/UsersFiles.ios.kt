@@ -23,6 +23,8 @@ import platform.Foundation.writeToURL
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_global_queue
 import platform.posix.memcpy
+import com.appthere.loki.kit.fileKeptAsItWas
+import com.appthere.loki.kit.fileMayBeDamaged
 
 // The user's files on iOS: the picker hands out URLs that may lie outside the app, so the engine works on the app's
 // copies, by the rules of `docs/saving.md` (see [Staging]). A document is known by its URL, and its bookmark is what

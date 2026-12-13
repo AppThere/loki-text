@@ -34,6 +34,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
+import com.appthere.loki.kit.trn
 
 private val PER_SHEET = listOf("1" to "1", "2" to "2", "4" to "4", "6" to "6", "9" to "9", "16" to "16", "booklet" to "Booklet", "bookletReverse" to "Booklet (reversed)")
 private val PAPERS = listOf("none" to "Document size", "Letter" to "Letter", "A4" to "A4", "Legal" to "Legal")

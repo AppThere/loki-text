@@ -6,6 +6,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
+import com.appthere.loki.kit.tr
 import java.awt.GraphicsEnvironment
 import java.awt.Window
 import kotlin.math.ceil
