@@ -1,6 +1,14 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.kit.parseCommands
+import com.appthere.loki.kit.RibbonLayout
+import com.appthere.loki.kit.assignParams
+import com.appthere.loki.kit.builtInKeys
+import com.appthere.loki.kit.parseKeyCustom
+import com.appthere.loki.kit.parseRibbonLayout
+import com.appthere.loki.kit.removeParams
+import com.appthere.loki.kit.applyCustomization
+import com.appthere.loki.kit.toJson
 import com.appthere.loki.text.engine.Engine
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -24,7 +32,7 @@ class CustomizationSyncTest {
         Engine().use { b ->
             val fresh = a.layout()
             val builtIn = builtInKeys(parseCommands(a.commands()))
-            check(a, b) { b.applyCustomization(saved(a, fresh), builtIn) }
+            check(a, b) { saved(a, fresh).let { b.applyCustomization(it.ribbon, it.keys, builtIn) } }
         }
     }
 

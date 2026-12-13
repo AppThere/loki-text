@@ -5,6 +5,7 @@ package com.appthere.loki.text
 import androidx.compose.ui.window.ComposeUIViewController
 import com.appthere.loki.kit.awaitOnMain
 import com.appthere.loki.kit.ensureDir
+import com.appthere.loki.kit.pickedFileNotReady
 import com.appthere.loki.kit.stagingDir
 import com.appthere.loki.kit.topController
 import kotlinx.cinterop.ExperimentalForeignApi

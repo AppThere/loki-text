@@ -22,6 +22,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import com.appthere.loki.kit.HostActivity
 import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.fileKeptAsItWas
+import com.appthere.loki.kit.fileMayBeDamaged
+import com.appthere.loki.kit.pickedFileNotReady
+import com.appthere.loki.kit.RecentDocument
 
 /** The running activity, which hosts the file pickers; null before onCreate and after onDestroy. */
 private var activity: MainActivity? = null
