@@ -163,7 +163,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   when a file changes, up to 100 of them, Browse), File › Print (`PrintDialog.kt`: page
   preview, range, odd/even, pages to a sheet, paper, copies, what it comes to; the options go to
   `file.printPdf`), File › Info and Properties (`InfoDialog.kt`: the facts, and the properties to edit),
-  and recovery of unsaved documents (`Recovery.kt`).
+  and recovery of unsaved documents (the kit's `Recovery.kt`).
   Recovery: `loki-ffi` turns the engine's recovery on in the app's folder (`loki.enableRecovery`) and
   the app ticks it every two seconds (`loki.recoveryTick`); a copy of unsaved work is kept at most once
   in ten seconds (and at once when the window goes out of sight, `loki.recoveryCopyNow`), after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
@@ -258,7 +258,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saving on Android and iOS**: the engine writes a copy in the app's storage, which is then sent to the picked file.
-  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); `SaveFlow.kt`,
+  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); the kit's `SaveFlow.kt`,
   `Staging.kt` and `SafeCopy.kt` apply them. A document stays unsaved (`loki.holdUnsaved`) until the
   user's file holds all of it (`loki.confirmSaved`). While a save is on its way the window doesn't close or change
   documents. A failure is said in a dialog, and a version that never reached its file opens as unsaved, saying so. iOS
