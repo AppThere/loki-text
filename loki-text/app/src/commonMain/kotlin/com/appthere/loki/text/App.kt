@@ -67,7 +67,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
@@ -116,9 +115,6 @@ import kotlinx.serialization.json.put
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.key
-
-/** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
-expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -252,21 +248,6 @@ expect fun hasUnpublishedChanges(path: String): Boolean
  * reached the person's file. [path] itself where it is the file; null when it can't be had.
  */
 expect fun reopenedCopy(path: String): String?
-
-/** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
-expect fun printJobPath(): String
-
-/**
- * Hands the PDF at [path] to the platform's print service (Android's print dialog, the desktop's
- * print handler). Returns why it couldn't, or null once the job has been handed over. Call off the UI thread.
- */
-expect fun printPdf(path: String, jobName: String): String?
-
-/** The system clipboard's text, or null when it has none (or the platform has no binding yet). */
-expect fun clipboardText(): String?
-
-/** Puts [text] on the system clipboard. */
-expect fun setClipboardText(text: String)
 
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
@@ -564,7 +545,7 @@ private fun AppContent(
         val saved = AppSettings.value
         engineLock.withLock {
             withContext(Dispatchers.Default) {
-                engine.applyCustomization(saved, builtInKeys(catalog))
+                engine.applyCustomization(saved.ribbon, saved.keys, builtInKeys(catalog))
                 runCatching { engine.uiRequests() }
             }
         }
@@ -1608,8 +1589,8 @@ private fun AppContent(
     val pickTableTool: (String?) -> Unit = ::setTableTool
     // About, printing, the document, other windows, languages, recovery copies and templates.
     val fileDialogs: @Composable () -> Unit = {
-        if (showAbout) AboutDialog { showAbout = false }
-        if (showUpdates) UpdatesDialog { showUpdates = false }
+        if (showAbout) AboutDialog(lokiTextAbout()) { showAbout = false }
+        if (showUpdates) UpdatesDialog(APP_NAME, APP_VERSION, updateAdvice(appPlatform)) { showUpdates = false }
         if (printDialog) PrintDialog(
             preview = { page ->
                 engineLock.withLock {
@@ -1850,13 +1831,10 @@ private fun AppContent(
     }
     val startScreenView: @Composable () -> Unit = {
         if (start) StartScreen(
+            appName = APP_NAME,
             recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
             recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
-            personalTemplates = personalTemplates,
             onNew = { start = false },
-            onTemplate = ::newFromTemplate,
-            onBrowseTemplate = ::browseTemplate,
-            onMoreTemplates = { templateDialog = true },
             onOpen = {
                 scope.launch {
                     // Cancelling the picker leaves the start screen where it is.
@@ -1879,6 +1857,7 @@ private fun AppContent(
                 }
             },
             onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
+            templates = { TemplateGallery(personalTemplates, ::newFromTemplate, ::browseTemplate, limit = 4, onMore = { templateDialog = true }) },
             modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
         )
     }

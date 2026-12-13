@@ -20,6 +20,7 @@ kit from its egui front end.
 | File | Gives an app |
 |---|---|
 | `EngineClient.kt` | `EngineClient`: `call`, `execute`, `commands`, `commandState`, `uiRequests`; `EngineException`. An app extends it with what its surface needs (rendering, selection geometry). |
+| `NativeSession.kt`, `javaMain/JnaSession.kt` | `NativeSession`: one session of an engine's C ABI (the JSON call, `renderPage`, `renderStrip`, close), and `PageBitmap`. `JnaSession(library)` binds it on the desktop and Android by the library's name (`"loki_ffi"`), loading each library once; `-Dloki.lib=<dir>` (or the `pathProperty` it is given) names the folder on the desktop. Closing waits for calls running on other threads, and calls after it are refused. |
 | `Commands.kt` | `CommandInfo`, `CommandProfile`, `parseCommands`; the ribbon model (`RibbonItem`, `RibbonGroup`, `RibbonTab`, `parseRibbon`); `catalogSections`, `matchesQuery`; results (`isInformative`, `describeResult`); `fitZoom`; `displayShortcut`; and **`coverageProblems`**, the check that every command has a way to it. |
 | `CommandParams.kt` | `parseParamForm`: a params doc into form fields; `buildParams`: the filled form into JSON. The grammar is in the playbook, §5.3. |
 | `CommandBar.kt` | `CommandBar`: tabs, then one scrolling row of each group's buttons and menu. Works for a ribbon's tabs and a menu bar's menus, at every width. The floor an app starts from. |
@@ -35,10 +36,16 @@ kit from its egui front end.
 | `AllCommandsDialog.kt` | Every command by place, with search. |
 | `Panes.kt` | `PaneContent`, `PaneRow`, `PaneAction`, `PaneStep` and `PaneList`: a task pane that lists a command's answer with actions on each row. |
 | `Shortcuts.kt` | `Chord`, `parseShortcuts`: the engine's own key bindings from `engine.commands`. |
+| `Customization.kt`, `RibbonDialog.kt`, `KeyboardDialog.kt` | The person's ribbon, Quick Access Toolbar and keys, for an engine with `tools.customizeRibbon` and `tools.customizeKeyboard`: `parseRibbonLayout` and `applyRibbonLayout` (the ribbon in their order, hidden tabs left out, their tabs and groups added), `KeyCustom` with `applyKeyOverrides`, `applyKeyText` and `applyRibbonKeyText` (their keys over the built-in ones, in shortcuts, menus and the ribbon), `applyCustomization` (puts a saved layout and keys back into a fresh engine) and `CustomizationChanges` (a change in one window reaching the others). `RibbonDialog` (Customize Ribbon) and `KeyboardDialog` (Customize Keyboard) send the commands' arguments through the app's `run`. |
 | `Keytips.kt` | Keytips: Alt on its own or F10 shows a letter on each tab, then on the open tab's controls; Esc goes back a step. `KeytipState` is a window's keytips (an app gives it its tabs' letters, `tabLetters`, any hidden menu sequences, `legacy`, and Search's letter); `rememberKeytip` and `KeytipTarget` make a control reachable, `KeytipDropdownMenu` gives a menu keytips of its own, `KeytipPaging` lets Page Up and Page Down bring a long menu's rows into view, and `assignKeytips` picks the letters. |
 | `RibbonControls.kt` | A ribbon's controls: `RibbonButton` (large, labelled or icon-only, with its tooltip, shortcut, the reason it is off and its keytip), `DropdownField` and `SizeField` (the font and size boxes), `IconMenuButton`, `SplitMenuButton`, `ColorSplitButton` with `ColorDialog`, and `MenuTextRow`. The app draws its commands' icons through `LocalCommandIcon`. |
 | `I18n.kt`, `Plurals.kt`, `KitText.kt` | Translation, with English as the key: `tr`, `trf` (`{name}` placeholders) and `trn` (counted strings by the language's plural rules) for the app's own strings, `kt` for the kit's, both through one table. The app sets `I18n.source` to a `TranslationSource` (its catalog files from craft-i18n, how to read its resources, and its engine's `loki.pluralTable`) and calls `I18n.load` with the saved choice; `LanguageDialog` is the interface-language picker and `I18n.version` changes when the language does. A string no catalog has shows in English. |
+| `SaveFlow.kt`, `Recovery.kt` | What counts as saved, by the rules of [`../docs/saving.md`](../docs/saving.md): `saveToUsersFile` runs a command that writes a file and gets it to the person's own through the app's `prepare` and `publish`, with saves to one destination taking turns in every window, and answers a `SaveOutcome`; `restoreAndWait`, `OpeningDocument`, `SaveFailureDialog` and the messages a failed save shows. Recovery of unsaved work: `parseRecoveryState`, `RecoveryList` (for a start screen) and `RecoveryDialog`. They take any `EngineClient` whose engine answers `file.info` (`path`), writes with the command's `path` and `copy` params, holds a document unsaved with `loki.holdUnsaved` until `loki.confirmSaved` (`saved`, `keepsAll`), and keeps copies through `file.recover` and `loki.recoveryTick`; that is part of the FFI crate's shape. The app keeps how it reaches the person's files (pickers, `UsersFiles`) and the messages that name it. |
+| `KeptSettings.kt`, `Recents.kt`, `StartScreen.kt` | Settings kept between runs: a `SettingsStore` (`FileSettingsStore` on the desktop and Android, with `desktopConfigDir` for the desktop's folder; `UserDefaultsSettingsStore` on iOS) and `KeptSettings`, which an app gives its own settings type, how to read it and how to write it, and which every window then shares. The recent documents: `RecentDocument`, `withRecent`, `withoutRecent`, `parseRecents` and `recentsToJson` for the settings file, and `ageLabel` for the start screen. `UI_SIZES`, the interface sizes. `StartScreen`: what shows before a document is open (New, Open, unsaved work to restore, the app's own template gallery if it gives one, and the recent documents). |
+| `About.kt`, `Updates.kt` | `AboutDialog`: the app's name and version, its engine's credit, how it is licensed with the full texts in tabs, and what it depends on, all from an `AboutInfo` the app fills in its own words. `UpdatesDialog`: the version and the app's own advice on how this platform is updated; `appPlatform` says which platform it is (`AppPlatform`). |
+| `Staging.kt`, `SafeCopy.kt`, `LocalFiles.kt` | The saving rules of [`../docs/saving.md`](../docs/saving.md) for a platform that hands out documents, not paths (Android, iOS): `Staging` keeps the engine's working copies and the unsent version of each of the user's files and sends a save on to the file through a `CopyTarget` (the platform's document stream), keeping what the file held when a copy fails. `LocalFile`, `ByteInput`, `ByteOutput` and `Lock` are `java.io`'s and `java.util`'s own on the desktop and Android (`javaMain`) and POSIX calls on iOS (`PosixFiles.kt`). The app gives `Staging` its folders and turns `PublishResult` into its own words. |
 | `Theme.kt` | `CraftTheme` (light, dark or the system's, with the content colour set), `LocalBaseColors`. |
+| `PlatformServices.kt` | The system clipboard (`clipboardText`, `setClipboardText`), printing a PDF the engine wrote (`printJobPath`, then `printPdf`: Android's print dialog, the desktop's print handler, iOS's print sheet) and `rgbaToImageBitmap` for the engine's pictures. On Android these act through `HostActivity`, which the app attaches in its activity's `onCreate` and `onResume` and detaches in `onDestroy`. `iosMain/UiKit.kt` has the main-thread helpers they use (`onMain`, `awaitOnMain`, `topController`, `stagingDir`). |
 | `jvmMain/ShotScript.kt` | `runShotScript`: draws an app off screen at any window size and saves PNGs. |
 
 ## What is not in it yet
@@ -50,21 +57,52 @@ Still in Loki Text, to be moved when a second app shows where the seam is:
   `CommandState` and Styles gallery.
 * **The app shell**: the engine lock, the snapshot, `perform`, `handleUiRequest`, the size classes
   and the status bar (`App.kt`).
-* **The platform edge**: `NativeEngine` (JNA and cinterop), file pickers, clipboard, printing.
+* **The platform edge**: the iOS engine binding (cinterop, which needs the app's header at build time), file pickers,
+  clipboard, printing.
 * **The FFI crate's shape** (`../ffi`): the six functions and their hostile-argument tests.
 
 ## Using it from an app
 
-Inside this build it is `implementation(project(":kit"))`. From another Craft repository, until
-the kit has a home of its own, include this build and depend on the coordinates:
+Inside this build it is `implementation(project(":kit"))`. Another Craft app builds against it
+from a checkout of loki-text beside its own repository: the kit is not published, and an app
+follows loki-text's `main` (#148 kept it this way for now). Three pieces:
+
+```text
+work/
+  loki-text/            AppThere/loki-text, at main
+  loki-grid/            the other app's repository
+    loki-grid/          its Compose folder (settings.gradle.kts is here)
+```
 
 ```kotlin
-// settings.gradle.kts of the other app
-includeBuild("../loki-text/loki-text")          // wherever this folder is checked out
+// settings.gradle.kts of the other app's Compose folder
+dependencyResolutionManagement {
+    versionCatalogs {
+        // One set of versions for the suite: the kit's.
+        create("libs") { from(files("../../loki-text/loki-text/gradle/libs.versions.toml")) }
+    }
+}
+includeBuild("../../loki-text/loki-text")       // this folder, from the app's Compose folder
 
-// build.gradle.kts, commonMain
+// app/build.gradle.kts, commonMain
 implementation("com.appthere.loki:kit")
 ```
+
+Gradle substitutes the coordinates `com.appthere.loki:kit` with the `:kit` project of the
+included build, so no version is named and nothing is downloaded for it.
+
+In the app's CI, clone loki-text beside the repository before the build, in the command its
+workflow gives the suite's gate (as `.github/workflows/loki-grid.yml` in loki-grid does):
+
+```sh
+git clone --depth 1 https://github.com/AppThere/loki-text.git ../loki-text
+loki-grid/scripts/check.sh
+```
+
+What following `main` means: a kit change reaches every app at its next build, and can break one
+that this repository's checks don't build. Before merging a change to the kit's public API, build
+one port against it. When the suite needs releases an app can stay on, the kit can be published
+(GitHub Packages or Maven Central) under the same coordinates, and only each app's settings change.
 
 Then, in the app:
 
@@ -77,10 +115,8 @@ val PROFILE = CommandProfile(
     stateReaders = setOf("view.state"),
 )
 
-class Engine(native: NativeEngine) : EngineClient(object : EngineTransport {
-    override fun callRaw(method: String, paramsJson: String?) = native.callRaw(method, paramsJson)
-    override fun close() = native.close()
-})
+// Desktop and Android; on iOS, a cinterop NativeSession of the app's own.
+class Engine(native: NativeSession = JnaSession("myapp_ffi")) : EngineClient(native)
 
 val commands = parseCommands(engine.commands(), PROFILE)
 val ribbon = parseRibbon(engine.commands(), PROFILE)
@@ -107,6 +143,5 @@ Compiled and tested on the JVM (`./gradlew :kit:jvmTest`, 21 tests; Loki Text's 
 of it, and the app was re-rendered through it at phone and desktop sizes). Eleven projects
 generated by [`scripts/egui2compose.py`](../docs/egui2compose.md), one per Craft repository,
 compile against it and pass their coverage tests. The Android and iOS
-targets are declared but **have not been compiled**: no Android SDK or macOS was available. The
-composite-build recipe above is the standard Gradle mechanism but has not been tried from a second
-repository.
+targets are declared but **have not been compiled**: no Android SDK or macOS was available. Loki
+Grid builds against it from its own repository by the recipe above, in its CI (loki-grid#26).

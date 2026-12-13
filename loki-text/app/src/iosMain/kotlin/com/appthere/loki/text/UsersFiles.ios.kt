@@ -2,6 +2,15 @@
 
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.ByteInput
+import com.appthere.loki.kit.ByteOutput
+import com.appthere.loki.kit.CopyTarget
+import com.appthere.loki.kit.LocalFile
+import com.appthere.loki.kit.Lock
+import com.appthere.loki.kit.PublishResult
+import com.appthere.loki.kit.Staging
+import com.appthere.loki.kit.held
+import com.appthere.loki.kit.nowMillis
 import kotlinx.cinterop.BooleanVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -23,6 +32,9 @@ import platform.Foundation.writeToURL
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_global_queue
 import platform.posix.memcpy
+import com.appthere.loki.kit.ensureDir
+import com.appthere.loki.kit.fileKeptAsItWas
+import com.appthere.loki.kit.fileMayBeDamaged
 
 // The user's files on iOS: the picker hands out URLs that may lie outside the app, so the engine works on the app's
 // copies, by the rules of `docs/saving.md` (see [Staging]). A document is known by its URL, and its bookmark is what

@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-package com.appthere.loki.text
+package com.appthere.loki.kit
 
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -37,7 +37,7 @@ private fun tidied(path: String): String {
     return if (one.length > 1) one.removeSuffix("/") else one
 }
 
-internal actual class LocalFile actual constructor(pathname: String) {
+actual class LocalFile actual constructor(pathname: String) {
     private val path = tidied(pathname)
 
     actual constructor(parent: LocalFile, child: String) : this("${parent.path}/$child")
@@ -102,7 +102,7 @@ internal actual class LocalFile actual constructor(pathname: String) {
     override fun toString(): String = path
 }
 
-internal actual abstract class ByteInput {
+actual abstract class ByteInput {
     actual abstract fun read(): Int
 
     actual open fun read(b: ByteArray, off: Int, len: Int): Int {
@@ -118,7 +118,7 @@ internal actual abstract class ByteInput {
     actual open fun close() {}
 }
 
-internal actual abstract class ByteOutput {
+actual abstract class ByteOutput {
     actual abstract fun write(b: Int)
     actual open fun write(b: ByteArray, off: Int, len: Int) {
         for (i in off until off + len) write(b[i].toInt())

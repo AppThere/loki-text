@@ -2,6 +2,7 @@
 
 package com.appthere.loki.text.engine
 
+import com.appthere.loki.kit.NativeSession
 import com.appthere.loki.text.native.loki_buffer_free
 import com.appthere.loki.text.native.loki_call
 import com.appthere.loki.text.native.loki_render_page
@@ -17,10 +18,13 @@ import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.value
 
-actual class NativeEngine actual constructor() : AutoCloseable {
+internal actual fun nativeSession(): NativeSession = CinteropSession()
+
+/** The engine linked into the framework, through the cinterop binding of `ffi/include/loki.h`. */
+private class CinteropSession : NativeSession {
     private var handle = loki_session_new()
 
-    actual fun callRaw(method: String, paramsJson: String?): String {
+    override fun callRaw(method: String, paramsJson: String?): String {
         val h = handle ?: return """{"ok":false,"error":"engine closed"}"""
         val out = loki_call(h, method, paramsJson) ?: return """{"ok":false,"error":"engine returned null"}"""
         try {
@@ -30,7 +34,7 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual fun renderPage(page: Int, scale: Float): PageBitmap? = memScoped {
+    override fun renderPage(page: Int, scale: Float): PageBitmap? = memScoped {
         val h = handle ?: return null
         val w = alloc<kotlinx.cinterop.UIntVar>()
         val ht = alloc<kotlinx.cinterop.UIntVar>()
@@ -44,7 +48,7 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? = memScoped {
+    override fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? = memScoped {
         val h = handle ?: return null
         if (top < 0 || rows <= 0) return null
         val w = alloc<kotlinx.cinterop.UIntVar>()
@@ -59,7 +63,7 @@ actual class NativeEngine actual constructor() : AutoCloseable {
         }
     }
 
-    actual override fun close() {
+    override fun close() {
         handle?.let { loki_session_free(it) }
         handle = null
     }

@@ -2,8 +2,8 @@
 
 Android and iOS hand out documents, not paths. The engine reads and writes a copy in the app's storage, and that copy is
 then sent to the user's file, which can fail, be cut off, or take a long time. These are the rules that keep work from
-being lost on the way. On Android and iOS `Staging.kt` (with `SafeCopy.kt`) is the one place that applies the rules for
-copies, and `SaveFlow.kt` the one for what counts as saved. The desktop writes the user's file itself.
+being lost on the way. On Android and iOS the kit's `Staging.kt` (with `SafeCopy.kt` and `LocalFiles.kt`, shared by every Loki app) is the one
+place that applies the rules for copies, and the kit's `SaveFlow.kt` the one for what counts as saved. The desktop writes the user's file itself.
 
 ## What there is, for each of the user's files
 
@@ -89,7 +89,7 @@ Settled facts about the engine, which reviews have otherwise had to find again:
 - A provider that doesn't read back at once what was written makes a good save look failed, and the file's earlier
   contents are then put back over it. The work stays unsent, to be saved again.
 - **The iOS saving code has never been run.** It type-checks, and no test in the repository covers its own parts
-  (`PosixFiles.kt`, `UsersFiles.ios.kt`).
+  (the kit's `PosixFiles.kt`, the app's `UsersFiles.ios.kt`).
 - On iOS, Save As puts an empty file at the chosen place before the document is written. Replacing an existing file
   that way loses its contents even when the save then fails, and the failure says the file is as it was.
 - iOS copies nothing as the app goes to the background: recovery keeps only what its usual schedule had copied.

@@ -13,6 +13,9 @@ group = "com.appthere.loki"
 version = "0.1.0"
 
 kotlin {
+    // Declared before the targets and the javaMain edges below, which would otherwise switch the default hierarchy off
+    // and leave iosMain out of the iOS compilations.
+    applyDefaultHierarchyTemplate()
     jvm()
     androidTarget()
     iosArm64()
@@ -32,13 +35,20 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        // Shared by the desktop and Android: the engine's binding through JNA (JnaSession.kt) and the kept settings'
+        // files (FileSettingsStore.kt).
+        val javaMain by creating { dependsOn(commonMain.get()) }
+        jvmMain { dependsOn(javaMain) }
+        androidMain { dependsOn(javaMain) }
         jvmMain.dependencies {
             // The off-screen screenshot runner draws with the desktop's Skia.
             implementation(compose.desktop.currentOs)
+            implementation(libs.jna)
         }
         androidMain.dependencies {
             // Ink drawn straight to the display's front buffer while a pen moves (InkLayer.android.kt).
             implementation(libs.graphics.core)
+            implementation("${libs.jna.android.get()}@aar")
         }
     }
 }

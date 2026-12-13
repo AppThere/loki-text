@@ -1,0 +1,80 @@
+package com.appthere.loki.kit
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
+import java.io.FileOutputStream
+
+actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
+    val px = IntArray(width * height) { i ->
+        val o = i * 4
+        val r = rgba[o].toInt() and 0xFF
+        val g = rgba[o + 1].toInt() and 0xFF
+        val b = rgba[o + 2].toInt() and 0xFF
+        val a = rgba[o + 3].toInt() and 0xFF
+        (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+/** A new file per job: the print service reads it after we return, so a later job must not overwrite it. */
+actual fun printJobPath(): String {
+    val dir = File((HostActivity.current?.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".")), "print").apply { mkdirs() }
+    // Spooled jobs are done with their file long before an hour has passed.
+    val stale = System.currentTimeMillis() - 60 * 60 * 1000
+    dir.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
+    return File(dir, "job-${System.nanoTime()}.pdf").path
+}
+
+actual fun printPdf(path: String, jobName: String): String? {
+    val host = HostActivity.current ?: return tr("No window to print from")
+    val file = File(path)
+    if (!file.isFile) return tr("The document was not exported for printing")
+    val manager = host.getSystemService(PrintManager::class.java) ?: return tr("This device has no print service")
+    host.runOnUiThread { manager.print(jobName, PdfPrintAdapter(file, jobName), null) }
+    return null
+}
+
+/** Feeds an already-made PDF to Android's print dialog, which handles printer choice and options. */
+private class PdfPrintAdapter(private val file: File, private val name: String) : PrintDocumentAdapter() {
+    override fun onLayout(old: PrintAttributes?, new: PrintAttributes?, cancel: CancellationSignal?, callback: LayoutResultCallback, extras: Bundle?) {
+        if (cancel?.isCanceled == true) return callback.onLayoutCancelled()
+        val info = PrintDocumentInfo.Builder(name).setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(PrintDocumentInfo.PAGE_COUNT_UNKNOWN).build()
+        callback.onLayoutFinished(info, true)
+    }
+
+    override fun onWrite(pages: Array<PageRange>, destination: ParcelFileDescriptor, cancel: CancellationSignal?, callback: WriteResultCallback) {
+        try {
+            file.inputStream().use { input -> FileOutputStream(destination.fileDescriptor).use { input.copyTo(it) } }
+            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (e: Exception) {
+            callback.onWriteFailed(e.message)
+        }
+    }
+}
+
+private fun clipboard(): ClipboardManager? = HostActivity.current?.getSystemService(ClipboardManager::class.java)
+
+actual fun clipboardText(): String? {
+    val clip = clipboard()?.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(HostActivity.current).toString().ifEmpty { null }
+}
+
+actual fun setClipboardText(text: String) {
+    val host = HostActivity.current ?: return
+    // The clip's label is the app's name, which the system may show beside it.
+    val label = host.applicationInfo.loadLabel(host.packageManager)
+    clipboard()?.setPrimaryClip(ClipData.newPlainText(label, text))
+}

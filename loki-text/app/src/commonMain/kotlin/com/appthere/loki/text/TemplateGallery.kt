@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.appthere.loki.kit.tr
 import com.appthere.loki.kit.trf
+import com.appthere.loki.kit.rgbaToImageBitmap
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
