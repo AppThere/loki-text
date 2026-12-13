@@ -247,7 +247,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
   (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
   against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
-* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): a dialog shows the version and how
+* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`, in the kit's `UpdatesDialog`): a dialog shows the version and how
   this platform is updated. The desktop has no updater, so it says the app doesn't check, and to build the newer source
   from the project page. The mobile apps are to be distributed through Google Play and the App Store, which update
   them, so it names the store.

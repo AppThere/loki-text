@@ -1608,8 +1608,8 @@ private fun AppContent(
     val pickTableTool: (String?) -> Unit = ::setTableTool
     // About, printing, the document, other windows, languages, recovery copies and templates.
     val fileDialogs: @Composable () -> Unit = {
-        if (showAbout) AboutDialog { showAbout = false }
-        if (showUpdates) UpdatesDialog { showUpdates = false }
+        if (showAbout) AboutDialog(lokiTextAbout()) { showAbout = false }
+        if (showUpdates) UpdatesDialog(APP_NAME, APP_VERSION, updateAdvice(appPlatform)) { showUpdates = false }
         if (printDialog) PrintDialog(
             preview = { page ->
                 engineLock.withLock {
