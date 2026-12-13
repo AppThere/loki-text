@@ -290,12 +290,57 @@ def const_tables(src: str) -> dict:
     return out
 
 
+class SharedConsts(dict):
+    """A file's constants, falling back to the other modules' (`module::NAME`, or a name only one module has)."""
+
+    def __init__(self, own: dict, shared: dict, imports: dict | None = None):
+        super().__init__(own)
+        self.shared, self.imports = shared, imports or {}
+
+    def lookup(self, path: str):
+        parts = path.split("::")
+        if len(parts) == 1 and parts[0] in self:
+            return self[parts[0]]
+        if len(parts) == 1 and (self.imports.get(parts[0]), parts[0]) in self.shared:
+            return self.shared[(self.imports[parts[0]], parts[0])]
+        if len(parts) > 1 and (parts[-2], parts[-1]) in self.shared:
+            return self.shared[(parts[-2], parts[-1])]
+        return self.get(parts[-1], self.shared.get(parts[-1]))
+
+
+def imported_consts(src: str) -> dict:
+    """The constants a file takes from another module by name: `use crate::package::{EXPORT_PARAMS, …};` maps it to `package`."""
+    out = {}
+    for m in re.finditer(r"\buse\s+(?:crate|super|self)::((?:\w+::)*)(\w+)::\{([^}]*)\}", src):
+        for name in re.findall(r"\b([A-Z][A-Z0-9_]*)\b(?!\s+as\b)", m.group(3)):
+            out[name] = m.group(2)
+    for m in re.finditer(r"\buse\s+(?:crate|super|self)::((?:\w+::)*)(\w+)::([A-Z][A-Z0-9_]*)\s*;", src):
+        out[m.group(3)] = m.group(2)
+    return out
+
+
+def shared_consts(engine_src: str) -> dict:
+    """Every module's constants, by (module, name), and by name alone where only one module has it."""
+    out, seen = {}, {}
+    for path in rust_files(engine_src):
+        module = os.path.splitext(os.path.basename(path))[0]
+        if module in ("mod", "lib"):
+            module = os.path.basename(os.path.dirname(path))
+        for name, val in const_tables(drop_test_modules(blank_comments(read_text(path)))).items():
+            out[(module, name)] = val
+            seen.setdefault(name, []).append(val)
+    for name, vals in seen.items():
+        if len(vals) == 1:
+            out[name] = vals[0]
+    return out
+
+
 def resolve(expr: str, consts: dict, kind):
     """`expr` as a string or a list of strings: written out, or a constant of the file that holds one."""
     e = expr.strip()
     val = string_value(e) if kind is str else string_list(e)
     if val is None and re.fullmatch(r"(?:\w+::)*[A-Z][A-Z0-9_]*", e):
-        c = consts.get(e.split("::")[-1])
+        c = consts.lookup(e) if isinstance(consts, SharedConsts) else consts.get(e.split("::")[-1])
         val = c if isinstance(c, kind) else None
     return val
 
@@ -313,16 +358,39 @@ def shortcut_of(expr: str, consts: dict):
     return found[-1] if re.search(r"\bmac(_or|os)?\b|\bcfg!", e) else found[0]
 
 
-def declaring_callees(engine_src: str) -> set:
+def command_types(engine_src: str) -> set:
     """
-    Macros and functions that declare a command: ones whose own definition builds a `CommandSpec`,
-    and macros that expand to one of those. A helper shaped the same way that builds something else
+    The engine's command type: `CommandSpec`, or a struct of its own shaped like one, with an id, a
+    label and what it runs (LoopCraft's `Command`).
+    """
+    out = {"CommandSpec"}
+    for path in rust_files(engine_src):
+        src = blank_comments(read_text(path))
+        for m in re.finditer(r"\bstruct\s+([A-Z][A-Za-z0-9]*)\s*\{", src):
+            end = match_close(src, m.end() - 1)
+            fields = set(re.findall(r"(?:^|[,{]|\bpub(?:\([^)]*\))?)\s*([a-z_]+)\s*:", src[m.end():end])) if end > 0 else set()
+            if {"id", "label", "run"} <= fields:
+                out.add(m.group(1))
+    return out
+
+
+def type_rx(types: set) -> str:
+    return "(?:" + "|".join(sorted(re.escape(t) for t in types)) + ")"
+
+
+def declaring_callees(engine_src: str, types: set | None = None, param_names: dict | None = None) -> set:
+    """
+    Macros and functions that declare a command: ones whose own definition builds a `CommandSpec`
+    (or the engine's own command type, `types`), and macros that expand to one of those. The
+    parameter names of each such function go into `param_names`. A helper shaped the same way that builds something else
     (a preferences entry, a gallery item) is not one, so its ids are not taken for commands.
     """
+    types = types or {"CommandSpec"}
+    ty = type_rx(types)
     macros, fns = {}, set()
     for path in rust_files(engine_src):
         src = blank_comments(read_text(path))
-        if "CommandSpec" not in src and "macro_rules!" not in src:
+        if not any(t in src for t in types) and "macro_rules!" not in src:
             continue
         for m in re.finditer(r"macro_rules!\s+([a-z_][a-z0-9_]*)\s*\{", src):
             end = match_close(src, m.end() - 1)
@@ -335,13 +403,15 @@ def declaring_callees(engine_src: str) -> set:
             brace = src.find("{", close)
             if brace < 0:
                 continue
-            if re.search(r"->\s*(?:Vec<\s*)?(?:\w+::)*CommandSpec\b", src[close:brace]):
+            if re.search(r"->\s*(?:Vec<\s*)?(?:\w+::)*%s\b" % ty, src[close:brace]):
                 fns.add(m.group(1))
+                if param_names is not None:
+                    param_names[m.group(1)] = [a.split(":")[0].strip().lstrip("_") for a in split_args(src[m.end():close])]
         # let c = |id, label, params, run| CommandSpec { … };
         for m in re.finditer(r"\blet\s+([a-z_][a-z0-9_]*)\s*=\s*(?:move\s*)?\|[^|]{0,200}\|", src):
-            if "CommandSpec" in src[m.end():m.end() + 600].split(";")[0]:
+            if re.search(r"\b%s\b" % ty, src[m.end():m.end() + 600].split(";")[0]):
                 fns.add(m.group(1))
-    out = {name + "!" for name, body in macros.items() if "CommandSpec" in body}
+    out = {name + "!" for name, body in macros.items() if re.search(r"\b%s\b" % ty, body)}
     changed = True
     while changed:
         changed = False
@@ -354,8 +424,46 @@ def declaring_callees(engine_src: str) -> set:
     return out | fns
 
 
-def spec_from_args(callee: str, args: list[str], consts: dict):
+# A declaring function's parameters by name: what each one says about the command.
+MENU_PARAMS = ("menu", "location", "place")
+SHORTCUT_PARAMS = ("shortcut", "key", "keys", "accel")
+DOC_PARAMS = ("params", "doc", "args")
+
+
+def menu_path(text: str) -> list[str]:
+    """A menu written as one path: "File/Export/WAV file…" or "Layout › Page Setup"."""
+    return [p.strip() for p in re.split(r"\s*(?:›|/)\s*", text) if p.strip()]
+
+
+def spec_from_named_args(callee: str, args: list[str], names: list[str], consts: dict):
+    """A command from a declaring function whose parameters say what each argument is (`cmd(id, label, menu, shortcut, params, run)`)."""
+    by_name = dict(zip(names, args))
+    cid, label = string_value(by_name.get("id", "")), resolve(by_name.get("label", ""), consts, str)
+    if cid is None or label is None or not ID.match(cid) or not looks_like_label(label):
+        return None
+    spec = {"id": cid, "label": label, "menu": [], "shortcut": "", "params": "{}", "mutates": True, "declaredBy": callee,
+            "paramsKnown": False, "menuKnown": False}
+    for name, arg in by_name.items():
+        if name in MENU_PARAMS:
+            lst = resolve(arg, consts, list)
+            text = resolve(arg, consts, str) if lst is None else None
+            if lst is not None or text is not None:
+                spec["menu"], spec["menuKnown"] = (lst if lst is not None else menu_path(text)), True
+        elif name in SHORTCUT_PARAMS:
+            m = re.fullmatch(r"Some\((.*)\)", arg.strip(), re.S)
+            spec["shortcut"] = shortcut_of(m.group(1) if m else arg, consts) or ""
+        elif name in DOC_PARAMS:
+            doc = resolve(arg, consts, str)
+            if doc is not None:
+                spec["params"], spec["paramsKnown"] = doc, True
+    return spec
+
+
+def spec_from_args(callee: str, args: list[str], consts: dict, names: list[str] | None = None):
     """A command from the arguments of a declaring call (`cmd!(id, label, [menu], shortcut, params, …)`), or None."""
+    # A closure as the last argument (`|s, p| export(s, p)`) splits at its own comma: only arguments after the ones named are extra.
+    if names and "id" in names and "label" in names and len(args) >= len(names):
+        return spec_from_named_args(callee, args, names, consts)
     kind = ""
     if args and re.fullmatch(r"(query|noundo|view|pure)\s+.*", args[0], re.S):
         kind, args[0] = args[0].split(None, 1)
@@ -388,7 +496,11 @@ def spec_from_args(callee: str, args: list[str], consts: dict):
 def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
     """Commands read from the engine crate's source: struct literals, builder calls, and declaring macros or helpers."""
     found: "OrderedDict[str, dict]" = OrderedDict()
-    declaring = declaring_callees(engine_src)
+    types = command_types(engine_src)
+    ty = type_rx(types)
+    param_names: dict = {}
+    declaring = declaring_callees(engine_src, types, param_names)
+    shared = shared_consts(engine_src)
 
     def keep(spec: dict, path: str):
         spec["source"] = os.path.relpath(path, engine_src)
@@ -400,11 +512,12 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
 
     for path in rust_files(engine_src):
         src = drop_test_modules(blank_comments(read_text(path)))
-        if "CommandSpec" not in src and not re.search(r'[a-z_]+!?\(\s*(?:query\s+|noundo\s+)?"[a-z]\w*\.', src):
+        if not any(t in src for t in types) and not re.search(r'[a-z_]+!?\(\s*(?:query\s+|noundo\s+)?"[a-z]\w*\.', src):
             continue
-        consts = const_tables(src)
+        # The file's own constants first, then another module's that a declaration names (`midiio::IMPORT_PARAMS`).
+        consts = SharedConsts(const_tables(src), shared, imported_consts(src))
         # CommandSpec { id: "…", label: "…", menu: &[…], shortcut: …, params: "…", … }
-        for m in re.finditer(r"\bCommandSpec\s*\{", src):
+        for m in re.finditer(r"(?<!struct )\b%s\s*\{" % ty, src):
             end = match_close(src, m.end() - 1)
             if end < 0:
                 continue
@@ -473,8 +586,11 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
             end = match_close(src, m.end() - 1)
             if end < 0:
                 continue
-            spec = spec_from_args(callee, split_args(src[m.end():end]), consts)
+            spec = spec_from_args(callee, split_args(src[m.end():end]), consts, param_names.get(callee))
             if spec:
+                # LoopCraft's `no_history(cmd(…))`: a command whose changes are no undo step.
+                if re.search(r"\bno_?(?:history|undo)\s*\(\s*$", src[max(0, m.start() - 40):m.start()]):
+                    spec["mutates"] = False
                 keep(spec, path)
     specs = list(found.values())
     helpers = sorted({s["declaredBy"] for s in specs})
@@ -495,6 +611,8 @@ def load_commands(path: str, notes: list[str]) -> list[dict]:
         if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not c["id"]:
             continue
         menu = c.get("menu")
+        if isinstance(menu, str):
+            menu = menu_path(menu)  # one path, as LoopCraft, FigCraft and SoundCraft list it: "File/Save"
         if not isinstance(menu, list):
             menu = [p for p in re.split(r"\s*›\s*", c.get("location") or "") if p]
         mut = c.get("mutates", c.get("undoable", c.get("journal", True)))
