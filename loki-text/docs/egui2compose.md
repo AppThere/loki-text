@@ -21,7 +21,8 @@ LOKI_SHOTS=/tmp/shots ./gradlew :app:jvmTest --tests '*CoverageTest*' --rerun   
 ```
 
 Python 3.9+, standard library only. It reads source as text and never runs anything from the
-repository it reads. Tests: `python3 scripts/test_egui2compose.py`.
+repository it reads. Tests: `python3 scripts/test_egui2compose.py`, which Loki Text's `scripts/check.sh` runs, so
+CI does too.
 
 ## Status
 
@@ -106,7 +107,7 @@ How to read it:
 | Pointer, state-reading and typing commands | first guesses at the profile's sets | by params (`x` and `y` required, on no menu), by name (`*.state`, `*.list` and not mutating), by id |
 | Panels and tools | `Workspace.kt`, shown as chips and a tool strip | `Panel`/`PanelKind`/`Tool` enums and the `Variant => "Title"` arms beside them; a source command when one matches by name (`layers.list`) |
 | Dialogs | one composable each in `dialogs/` | functions under `dialogs/` (and prefs, options) that call input widgets |
-| A dialog's widgets | the same controls in the same order | `checkbox`, `Slider::new`, `DragValue::new`, `ComboBox` with its `selectable_value`s, `radio_value`, `text_edit_*`, `button`; the label from the call or the `label(…)` before it |
+| A dialog's widgets | the same controls in the same order | `checkbox`, `Slider::new`, `DragValue::new`, `ComboBox` with its `selectable_value`s, `radio_value`, `text_edit_*`, `button`; the label from the call or the `label(…)` before it. craft::ui's widgets, which WordCraft's dialogs use: `Checkbox`, `TextField`, `NumberField`, `Select`, `ComboBox` and `RadioGroup` with its `Radio`s, the key from the `Bind`, the label from the call, its `.label(…)` or the `Field` around it |
 | Icons | `Icons.kt`: Lucide icons (the kit's package) for commands and tools; an icon and no value to ask makes a command a button in the bar, with its name in a tooltip; Undo and Redo beside the menu | the last part of the command id (`*.bold`, `*.bringToFront`), a few whole ids, and the tool's name |
 | The theme | `Theme.kt`: a light and a dark scheme | `name: Color32::from_rgb(…)` in theme files: the accent, and the lightest and darkest backgrounds |
 | Front-end-only methods | a list in `REPORT.md` | `ui.*` / `window.*` names the desktop's control channel answers |
@@ -207,9 +208,10 @@ They are the candidates to move into the generator and the kit next.
 
 ## Changing the script
 
-* A new declaring form, widget or enum name goes in `scan_commands`, `WIDGETS` or `scan_enums`,
+* A new declaring form, widget or enum name goes in `scan_commands`, `WIDGETS` (`CRAFT_WIDGETS` for craft::ui's) or `scan_enums`,
   with a case in `scripts/test_egui2compose.py`.
-* `AgainstWordCraft` holds the floors (every command found, nothing extra, 99% of params docs).
+* `AgainstWordCraft` holds the floors (every engine command found, nothing extra, 99% of params docs). The
+  `ui.` commands Loki Text's own bridge adds to the listing (Zotero's) are not the engine's, so they are left out.
   They may rise, not fall.
 * It must keep working on a repository it has never seen: every reader tolerates source it cannot
   parse (`test_hostile_source_never_raises`) and says in the report what it could not find.

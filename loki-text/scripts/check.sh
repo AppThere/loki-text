@@ -7,6 +7,8 @@ set -eu
 cd "$(dirname "$0")/.."
 # Gradle builds the engine with cargo: a lockfile it had to change is not the one in the repository.
 lock=$(cksum Cargo.lock)
+# egui2compose, the generator, against WordCraft's own source and command listing.
+python3 scripts/test_egui2compose.py
 cargo fmt --all --check
 cargo clippy -p loki-ffi --all-targets --locked -- -D warnings
 # A debug build, with its overflow checks and debug assertions: the bridge must turn any failure into an error.

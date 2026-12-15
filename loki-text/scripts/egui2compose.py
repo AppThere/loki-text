@@ -545,7 +545,8 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
             args = split_args(src[m.end():end])
             if len(args) < 2:
                 continue
-            cid, label = string_value(args[0]), string_value(args[1])
+            # The id and label may be the file's constants (`CommandSpec::new(TOGGLE, LABEL, …)`).
+            cid, label = resolve(args[0], consts, str), resolve(args[1], consts, str)
             if cid is None or label is None or not ANY_ID.match(cid):
                 continue
             spec = {"id": cid, "label": label, "menu": [], "shortcut": "", "params": "{}", "mutates": True, "declaredBy": "CommandSpec::new",
@@ -709,6 +710,17 @@ WIDGETS = [
     ("button", re.compile(r"(?<![\w_])(?:small_)?button\s*\(")),
     ("label", re.compile(r"(?<![\w_])(?:label|heading|strong)\s*\(")),
 ]
+# craft::ui's widgets (craft-libs), which the Craft apps' dialogs are drawn with since WordCraft moved to them: the value
+# is bound by `Bind::bound(&mut x)` or shown from `Bind::given(x)`, and the label is an argument or a `.label(…)` call
+# that follows. A `ComboBox::new` with a `Bind` argument is craft's too (egui's takes none).
+CRAFT_WIDGETS = [
+    ("craft_checkbox", re.compile(r"\bCheckbox::new\s*\(")),
+    ("craft_text", re.compile(r"\bTextField::new\s*\(")),
+    ("craft_number", re.compile(r"\bNumberField::new\s*\(")),
+    ("craft_choice", re.compile(r"\b(?:Select|RadioGroup)::new\s*\(")),
+    ("craft_option", re.compile(r"\bRadio::new\s*\(")),
+    ("craft_field", re.compile(r"\bField::new\s*\(")),
+]
 
 
 def binding_key(expr: str) -> str:
@@ -722,18 +734,86 @@ def binding_key(expr: str) -> str:
     return parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])
 
 
+def bound_key(expr: str) -> str:
+    """The parameter name of a craft::ui binding: `Bind::bound(&mut self.opts.radius)`, `Bind::given(self.name.clone())`."""
+    m = re.fullmatch(r"\s*Bind::\w+\s*\((.*)\)\s*", expr, re.S)
+    inner = m.group(1) if m else expr
+    inner = re.sub(r"(?:\s*\.\s*(?:clone|cloned|copied|to_string|to_owned|as_str|as_deref|unwrap_or_default)\s*\(\s*\))+\s*$", "", inner)
+    m = re.fullmatch(r"\s*Some\s*\((.*)\)\s*", inner, re.S)
+    return binding_key(m.group(1) if m else inner)
+
+
+def builder_calls(body: str, i: int) -> tuple[dict, int]:
+    """The builder calls after a constructor that ends before `i` (`.label(…).range(…)`), up to `.show(` or the
+    expression's end: their arguments by name, and where they end."""
+    calls = {}
+    while True:
+        bm = re.match(r"\s*\.\s*([a-z_]+)\s*\(", body[i:])
+        if not bm or bm.group(1) == "show":
+            return calls, i
+        bend = match_close(body, i + bm.end() - 1)
+        if bend < 0:
+            return calls, i
+        calls.setdefault(bm.group(1), body[i + bm.end():bend])
+        i = bend + 1
+
+
+def craft_label(expr: str):
+    """The text of a craft::ui label argument (`Label::from(tl!("Size:"))`, `lab("Style:")`), without its colon, or None."""
+    txt = first_string(expr) if expr else None
+    txt = txt.rstrip(": ") if txt else txt
+    return txt if txt and looks_like_label(txt) else None
+
+
 def scan_function_widgets(body: str, known_ids: set) -> dict:
     """The widgets a function draws, in order, and the commands it names."""
     hits = []
-    for kind, pat in WIDGETS:
+    for kind, pat in WIDGETS + CRAFT_WIDGETS:
         for m in pat.finditer(body):
             end = match_close(body, m.end() - 1)
             if end < 0:
                 continue
-            hits.append((m.start(), kind, split_args(body[m.end():end]), end))
+            args = split_args(body[m.end():end])
+            if kind == "combo" and any(a.strip().startswith("Bind::") for a in args):
+                kind = "craft_choice"
+            hits.append((m.start(), kind, args, end))
     hits.sort(key=lambda h: h[0])
-    widgets, last_label, pending_combo = [], "", None
+    widgets, last_label, pending_combo, pending_group, chain_end = [], "", None, None, -1
     for pos, kind, args, end in hits:
+        # A craft widget's own `.label(…)` is not a label of the widget after it.
+        if pos < chain_end:
+            continue
+        if kind.startswith("craft_"):
+            calls, chain_end = builder_calls(body, end + 1)
+            bind = next((n for n, a in enumerate(args) if a.strip().startswith("Bind::")), None)
+            own = craft_label(args[0]) if bind != 0 and args else None
+            label = own or craft_label(calls.get("label", "")) or ""
+            if kind == "craft_field":
+                last_label = label or last_label
+                continue
+            if kind == "craft_option":
+                # `Radio::new("square".to_string())`: the value, without the conversion around it.
+                raw = re.sub(r"(?:\s*\.\s*(?:to_string|to_owned|into)\s*\(\s*\))+\s*$", "", args[0]) if args else ""
+                m = re.fullmatch(r"\s*String::from\s*\((.*)\)\s*", raw, re.S)
+                value = string_value(m.group(1) if m else raw) if raw else None
+                text = label or value
+                target = pending_group
+                if target is None:
+                    target = {"kind": "choice", "label": last_label, "key": "", "options": []}
+                    widgets.append(target)
+                    pending_group = target
+                if text and len(target["options"]) < 60:
+                    target["options"].append({"label": text, "value": (value if value is not None else text)[:60]})
+                continue
+            w = {"kind": kind[len("craft_"):], "label": label or last_label, "key": bound_key(args[bind]) if bind is not None else "", "options": []}
+            rng = re.match(r"\s*(?:f64::from\()?(-?[\d._]+)(?:f32|f64|u8|i32|u32|usize)?\)?\s*\.\.=?\s*(?:f64::from\()?(-?[\d._]+)", calls.get("range", ""))
+            if rng:
+                w["min"], w["max"] = rng.group(1).replace("_", ""), rng.group(2).replace("_", "")
+            pending_group = w if kind == "craft_choice" else None
+            pending_combo = None
+            last_label = "" if w["label"] == last_label else last_label
+            widgets.append(w)
+            continue
         if kind == "label":
             txt = first_string(args[0]) if args else None
             if txt and looks_like_label(txt.rstrip(":")):
@@ -1140,7 +1220,7 @@ def field_ui(i: int, w: dict) -> str:
         return f'''            Text({kt(label)} + ": " + (kotlin.math.round(f{i} * 100f) / 100f), style = MaterialTheme.typography.labelLarge)
             Slider(f{i}, {{ f{i} = it }}, valueRange = minOf({lo}, {hi})..maxOf({lo}, {hi}))
 '''
-    if k == "choice":
+    if k == "choice" and w["options"]:
         chips = "".join(f"                FilterChip(f{i} == {kt(o['value'])}, {{ f{i} = {kt(o['value'])} }}, label = {{ Text({kt(o['label'])}) }})\n" for o in w["options"][:40])
         return f'''            Text({kt(label)}, style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {{

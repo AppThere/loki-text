@@ -179,6 +179,28 @@ class Declarations(unittest.TestCase):
         self.assertEqual(got["commands"], ["filter.blur"])
 
 
+    def test_craft_widgets_are_read_with_their_labels_and_bindings(self):
+        # WordCraft's dialogs are drawn with craft::ui's widgets: a `Bind` for the value, the label an argument or a call.
+        body = '''{
+            Field::new(Label::from(tl!("Base text:"))).show(ui, |ui, _| {
+                TextField::new(name, Bind::given(self.base.clone())).id_salt("base").show(ui);
+            });
+            NumberField::new(label(tl!("Size:")), Bind::bound(&mut size)).range(1.0..=1638.0).step(0.5).show(ui);
+            Checkbox::new(Bind::bound(&mut *hidden)).label(Label::from(tl!("Hidden bookmarks"))).show(ui);
+            RadioGroup::new(Label::from(tl!("Text wrapping")), Bind::given(f.wrapping.clone())).show(ui, |ui, _| {
+                Radio::new("square".to_string()).label(Label::from(tl!("Square"))).show(ui);
+                Radio::new("tight".to_string()).label(Label::from(tl!("Tight"))).show(ui);
+            });
+            Select::new(lab("Style:"), Bind::given(current), &styles).show(ui);
+        }'''
+        got = e.scan_function_widgets(body, set())
+        kinds = [(w["kind"], w["label"], w["key"]) for w in got["widgets"]]
+        self.assertEqual(kinds, [("text", "Base text", "base"), ("number", "Size", "size"), ("checkbox", "Hidden bookmarks", "hidden"),
+                                 ("choice", "Text wrapping", "wrapping"), ("choice", "Style", "current")])
+        self.assertEqual((got["widgets"][1]["min"], got["widgets"][1]["max"]), ("1.0", "1638.0"))
+        self.assertEqual([(o["label"], o["value"]) for o in got["widgets"][3]["options"]], [("Square", "square"), ("Tight", "tight")])
+
+
 class Kotlin(unittest.TestCase):
     def test_strings_and_names_are_safe_kotlin(self):
         self.assertEqual(e.kt('a"b$c\\d\ne'), '"a\\"b\\$c\\\\d\\ne"')
@@ -327,18 +349,22 @@ class AgainstWordCraft(unittest.TestCase):
     def setUpClass(cls):
         with open(FIXTURE, encoding="utf-8") as f:
             cls.true = {c["id"]: c for c in json.load(f)}
+        # The listing also holds the `ui.` commands Loki Text's own bridge adds (Zotero's, `loki-text/ffi/src/zotero.rs`):
+        # the engine crate declares none, so the reader of it is measured against the rest.
+        cls.engine = {i: c for i, c in cls.true.items() if not i.startswith(e.FOREIGN_PREFIX)}
         cls.read = {c["id"]: c for c in e.scan_commands(os.path.join(REPO, "crates", "engine", "src"), [])}
 
     def test_every_command_is_found_and_nothing_else(self):
-        self.assertEqual(sorted(set(self.true) - set(self.read)), [], "commands the reader missed")
-        self.assertEqual(sorted(set(self.read) - set(self.true)), [], "things the reader took for commands")
+        self.assertEqual(sorted(set(self.engine) - set(self.read)), [], "commands the reader missed")
+        self.assertEqual(sorted(set(self.read) - set(self.engine)), [], "things the reader took for commands")
 
     def test_what_is_read_about_each_is_right(self):
-        n = len(self.true)
-        same = lambda f: sum(1 for i in self.true if i in self.read and f(self.true[i], self.read[i]))
+        n = len(self.engine)
+        same = lambda f: sum(1 for i in self.engine if i in self.read and f(self.engine[i], self.read[i]))
         self.assertEqual(same(lambda t, r: t["label"] == r["label"]), n)
         self.assertEqual(same(lambda t, r: t["location"] == " › ".join(r["menu"])), n)
-        self.assertEqual(same(lambda t, r: t["shortcut"] == r["shortcut"]), n)
+        # No shortcuts: the listing leaves them out, as the engine picks them for the platform it is built for
+        # (loki-ffi's `kotlin_command_fixture_follows_the_engine`). Declarations checks how they are read.
         self.assertEqual(same(lambda t, r: t["mutates"] == r["mutates"]), n)
         # Params docs built with `concat!` or a function are not read; nearly all are literals.
         self.assertGreaterEqual(same(lambda t, r: t["params"].strip() == r["params"].strip()), n * 99 // 100)
