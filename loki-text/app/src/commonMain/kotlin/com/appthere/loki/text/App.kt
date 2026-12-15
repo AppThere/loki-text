@@ -1930,7 +1930,7 @@ private fun AppContent(
             }
         // Collapsed, the ribbon's tab bar holds these, and the row of their own goes too.
         } else if (chrome && sizeClass == SizeClass.Expanded && !RibbonCollapse.collapsed) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
-        if (chrome || peekRibbon) Ribbon(
+        if (chrome || peekRibbon) LokiRibbon(
             tabs = shownRibbon,
             styles = styles,
             state = commandState,
