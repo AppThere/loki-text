@@ -217,9 +217,9 @@ fn body(app: &mut WordApp, ui: &mut Ui, form: &mut SpellingForm) {
         if let Some(row) = form.menu_row {
             let mut entries = vec![Entry::new(MORE_CHANGE, tl!("Change…"))];
             if spelling {
-                entries.push(Entry::new(MORE_ADD, tl!("Add to AutoCorrect")));
+                entries.push(Entry::new(MORE_ADD, tl!("Add to Typing Corrections")));
             }
-            entries.push(Entry::new(MORE_OPTIONS, tl!("AutoCorrect Options…")));
+            entries.push(Entry::new(MORE_OPTIONS, tl!("Typing Correction Options…")));
             let target = suggestions.get(row).cloned().unwrap_or_default();
             let menu = Menu::context(tl!("More options"), &listed.response).pick(ui, &entries);
             match menu.picked {

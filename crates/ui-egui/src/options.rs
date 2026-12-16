@@ -427,7 +427,7 @@ impl PreferencesModel for OptionsModel<'_> {
             "proofing",
             tl!("Proofing"),
             vec![
-                GroupSpec::new(Some(tl!("AutoCorrect")), vec![custom("proofing.autoCorrect", tl!("AutoCorrect Options"))]),
+                GroupSpec::new(Some(tl!("Typing Corrections")), vec![custom("proofing.autoCorrect", tl!("Typing Correction Options"))]),
                 GroupSpec::new(
                     Some(tl!("Spelling")),
                     vec![
@@ -739,7 +739,7 @@ impl PreferencesModel for OptionsModel<'_> {
         match key {
             "general.interfaceSize" => self.interface_size_row(ui),
             "general.defaultApp" => default_app_row(self.app, ui),
-            "proofing.autoCorrect" => self.command_button(ui, tl!("AutoCorrect Options"), "tools.autocorrect"),
+            "proofing.autoCorrect" => self.command_button(ui, tl!("Typing Correction Options"), "tools.autocorrect"),
             "proofing.customDictionaryFile" => self.custom_dictionary_file(ui),
             "save.defaultFileLocation" => self.default_file_location(ui),
             "language.dictionariesFolder" => {

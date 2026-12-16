@@ -384,7 +384,7 @@ pub(super) fn from_text(s: &mut Session, v: &Value) -> CmdResult {
     let fit = match p::str(v, "autofit") {
         None | Some("initial") => None,
         Some(m @ ("fixed" | "contents" | "window")) => Some(m),
-        Some(x) => return Err(CmdError::Params(format!("unknown AutoFit behavior `{x}`"))),
+        Some(x) => return Err(CmdError::Params(format!("unknown fit behavior `{x}`"))),
     };
     // Initial column width: 0 (or none) is Auto, the text width shared out; Word takes 0 to 22 in.
     let col_width = match v.get("width") {

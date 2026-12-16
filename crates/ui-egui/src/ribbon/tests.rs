@@ -1570,7 +1570,7 @@ fn table_ribbon_menu_buttons_disable_when_unselected() {
         } else {
             assert!(table_button_disabled(&h, "Select"), "Select button should be disabled when not in table");
             assert!(table_button_disabled(&h, "Delete"), "Delete button should be disabled when not in table");
-            assert!(table_button_disabled(&h, "AutoFit"), "AutoFit button should be disabled when not in table");
+            assert!(table_button_disabled(&h, "Fit Table"), "AutoFit button should be disabled when not in table");
             assert!(
                 table_button_hint(&h, "Select").to_ascii_lowercase().contains("the cursor isn't in a table"),
                 "Select should indicate outside table in disabled hint"
@@ -1594,7 +1594,7 @@ fn table_layout_menu_buttons_enabled_in_table() {
     let mut h = table_tab_harness("Table Layout", false);
     assert!(!table_button_disabled(&h, "Select"), "Select button should be enabled in table");
     assert!(!table_button_disabled(&h, "Delete"), "Delete button should be enabled in table");
-    assert!(!table_button_disabled(&h, "AutoFit"), "AutoFit button should be enabled in table");
+    assert!(!table_button_disabled(&h, "Fit Table"), "AutoFit button should be enabled in table");
     click_button(&mut h, "Delete");
     assert!(h.query_all(menu_row("Delete Rows")).next().is_some(), "an enabled Delete opens its menu");
 }
@@ -1603,8 +1603,8 @@ fn table_layout_menu_buttons_enabled_in_table() {
 #[test]
 fn table_layout_autofit_opens_menu_in_table() {
     let mut h = table_tab_harness("Table Layout", false);
-    click_button(&mut h, "AutoFit");
-    assert!(h.query_all(menu_row("AutoFit Window")).next().is_some(), "an enabled AutoFit opens its menu");
+    click_button(&mut h, "Fit Table");
+    assert!(h.query_all(menu_row("Fit to Window")).next().is_some(), "an enabled AutoFit opens its menu");
 }
 
 /// Under read-only protection the Table Design buttons disable and say why.
@@ -1623,12 +1623,12 @@ fn table_layout_menu_buttons_disable_when_protected() {
     let mut h = table_tab_harness("Table Layout", true);
     assert!(!table_button_disabled(&h, "Select"), "Select button should remain enabled under protection");
     assert!(table_button_disabled(&h, "Delete"), "Delete button should be disabled under protection");
-    assert!(table_button_disabled(&h, "AutoFit"), "AutoFit button should be disabled under protection");
+    assert!(table_button_disabled(&h, "Fit Table"), "AutoFit button should be disabled under protection");
     assert!(table_button_hint(&h, "Delete").contains("protected"), "Delete should indicate protection in disabled hint");
     click_button(&mut h, "Delete");
     assert!(h.query_all(menu_row("Delete Rows")).next().is_none(), "a disabled Delete opens no menu");
-    click_button(&mut h, "AutoFit");
-    assert!(h.query_all(menu_row("AutoFit Window")).next().is_none(), "a disabled AutoFit opens no menu");
+    click_button(&mut h, "Fit Table");
+    assert!(h.query_all(menu_row("Fit to Window")).next().is_none(), "a disabled AutoFit opens no menu");
 }
 
 /// #7374: the Decorative Text / WordArt Styles dropdown menu renders compact tiles (~40×36 pt)

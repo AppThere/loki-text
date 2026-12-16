@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .params(INSERT),
         CommandSpec::new("developer.picture", "Picture Content Control", LOC, |s, v| insert(s, v, ControlKind::Picture)).params(INSERT),
         CommandSpec::new("developer.buildingBlock", "Building Block Gallery Content Control", LOC, |s, v| {
-            insert(s, v, ControlKind::Gallery { list: true, gallery: "Quick Parts".into(), category: "General".into(), unique: false })
+            insert(s, v, ControlKind::Gallery { list: true, gallery: wordcraft_doc::QUICK_PARTS_CONTROL_GALLERY.into(), category: "General".into(), unique: false })
         })
         .params(INSERT),
         CommandSpec::new("developer.checkBox", "Check Box Content Control", LOC, |s, v| insert(s, v, ControlKind::check_box()))

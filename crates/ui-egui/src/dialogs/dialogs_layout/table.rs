@@ -423,9 +423,9 @@ impl WordForm for TextToTableForm {
             count_field(ui, tl!("Number of columns:"), &mut self.columns, 1..=63, true);
             Text::new(format!("{} {}", tl!("Number of rows:"), self.rows)).show(ui);
         });
-        Section::new(tl!("AutoFit behavior").to_string()).show(ui, |ui, _| {
-            let fits = [("initial", tl!("Initial column width:")), ("contents", tl!("AutoFit to contents")), ("window", tl!("AutoFit to window"))];
-            RadioGroup::new(tl!("AutoFit behavior").to_string(), Bind::bound(&mut self.autofit)).show(ui, |ui, _| {
+        Section::new(tl!("Fit behavior").to_string()).show(ui, |ui, _| {
+            let fits = [("initial", tl!("Initial column width:")), ("contents", tl!("Fit to contents")), ("window", tl!("Fit to window"))];
+            RadioGroup::new(tl!("Fit behavior").to_string(), Bind::bound(&mut self.autofit)).show(ui, |ui, _| {
                 Stack::new().show(ui, |ui, cx| {
                     for (at, (v, l)) in fits.iter().enumerate() {
                         cx.labelled(ui, at, Label::from(*l), SideLabel::new().layout(FieldLayout::After), Radio::new((*v).to_string()));

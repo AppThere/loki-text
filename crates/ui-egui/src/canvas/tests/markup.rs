@@ -1107,13 +1107,13 @@ fn the_context_menu_rows_follow_the_target() {
             make: cell_target,
             before: nothing,
             present: &["Insert", "Delete", "Split Cells", "Text Direction", "Table Properties…"],
-            absent: &["Merge Cells", "Distribute Rows", "AutoFit", "Select", "Cell Alignment"],
+            absent: &["Merge Cells", "Distribute Rows", "Fit Table", "Select", "Cell Alignment"],
         },
         Target {
             name: "whole table",
             make: table_target,
             before: nothing,
-            present: &["Delete", "Distribute Rows", "Distribute Columns", "AutoFit", "Insert Caption…", "Table Properties…"],
+            present: &["Delete", "Distribute Rows", "Distribute Columns", "Fit Table", "Insert Caption…", "Table Properties…"],
             absent: &["Split Cells", "Merge Cells"],
         },
     ];
@@ -1214,7 +1214,7 @@ fn a_right_click_keeps_selected_cells_only_on_them() {
     right_click(&mut h, at);
     assert_eq!(h.state().session.cell_range().map(|r| r.cols), Some((0, 0)), "still the column");
     assert_menu(&h, &["Merge Cells", "Distribute Rows", "Distribute Columns", "Text Direction"], true);
-    assert_menu(&h, &["Split Cells", "AutoFit"], false);
+    assert_menu(&h, &["Split Cells", "Fit Table"], false);
     let depth = h.state().session.undo_depth();
     pick(&mut h, &["Text Direction"]);
     assert_eq!(h.state().session.undo_depth(), depth + 1);

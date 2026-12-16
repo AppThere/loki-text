@@ -275,9 +275,9 @@ pub(super) fn table_layout(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         });
     });
     row.group(RibbonGroup::new("cellSize", tl!("Cell Size").to_string(), IconId::new("autofit").into()), |ui| {
-        let face = Button::new(tl!("AutoFit").to_string()).icon(IconId::new("autofit")).arrangement(Arrangement::Stacked);
-        let _ = menu_button(ui, face, tl!("AutoFit").to_string(), Some("table.autofit"), |ui, _| {
-            for (label, mode) in [("AutoFit Contents", "contents"), ("AutoFit Window", "window"), ("Fixed Column Width", "fixed")] {
+        let face = Button::new(tl!("Fit Table").to_string()).icon(IconId::new("autofit")).arrangement(Arrangement::Stacked);
+        let _ = menu_button(ui, face, tl!("Fit Table").to_string(), Some("table.autofit"), |ui, _| {
+            for (label, mode) in [("Fit to Contents", "contents"), ("Fit to Window", "window"), ("Fixed Column Width", "fixed")] {
                 MenuItem::command(CommandRef::with_params("table.autofit", json!({"mode": mode}))).label(tl!(label).to_string()).show(ui);
             }
         });
