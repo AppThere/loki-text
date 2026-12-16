@@ -25,3 +25,35 @@ interface NativeSession : EngineTransport {
  * looked up there.
  */
 expect fun nativeSession(library: String): NativeSession
+
+/**
+ * This session, one call at a time. The native session is not thread-safe, and [JnaSession] only keeps a call from
+ * meeting `close`; an app whose commands and whose surface's renders reach the session from different threads, with no
+ * lock of its own around both, uses this.
+ */
+fun NativeSession.oneCallAtATime(): NativeSession = this as? OneCallAtATime ?: OneCallAtATime(this)
+
+private class OneCallAtATime(private val native: NativeSession) : NativeSession {
+    private val lock = Lock()
+
+    override fun callRaw(method: String, paramsJson: String?): String = lock.held { native.callRaw(method, paramsJson) }
+
+    override fun renderPage(page: Int, scale: Float): PageBitmap? = lock.held { native.renderPage(page, scale) }
+
+    override fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap? = lock.held { native.renderStrip(page, scale, top, rows) }
+
+    override fun close() = lock.held { native.close() }
+}
+
+/**
+ * This engine for a user that must not close it when it is done with it, as an app drawn again at each size by a
+ * screenshot harness: calls go through, and `close` does nothing.
+ */
+fun EngineTransport.borrowed(): EngineTransport {
+    val owner = this
+    return object : EngineTransport {
+        override fun callRaw(method: String, paramsJson: String?): String = owner.callRaw(method, paramsJson)
+
+        override fun close() {}
+    }
+}
