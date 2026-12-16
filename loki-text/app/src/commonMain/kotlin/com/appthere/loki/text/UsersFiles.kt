@@ -1,32 +1,60 @@
 package com.appthere.loki.text
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.appthere.loki.kit.FilesConfig
 import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.usersFiles
 import com.appthere.loki.text.engine.Engine
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-// What stays with Loki Text when the save flow is in the kit (see kit's SaveFlow.kt): how this app reaches the
-// person's files on each platform, and the messages that name the app or its formats.
+// What stays with Loki Text when the save flow and the platform's files are in the kit (see the kit's SaveFlow.kt and
+// UsersFiles.kt): what the kit needs to know of the app's files, and the messages that name the app or its formats.
+
+private const val DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+/** Loki Text's files, for the kit's pickers: a new file is a Word document, and each format it writes has its media type. */
+internal val TEXT_FILES = FilesConfig(
+    id = "com.appthere.loki.text",
+    defaultName = "Untitled.docx",
+    unnamed = "document.docx",
+    mimeTypes = mapOf(
+        "docx" to DOCX,
+        "pdf" to "application/pdf",
+        "png" to "image/png",
+        "dotx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
+        "odt" to "application/vnd.oasis.opendocument.text",
+        "rtf" to "application/rtf",
+        "txt" to "text/plain",
+        "md" to "text/markdown",
+        "html" to "text/html",
+        "htm" to "text/html",
+    ),
+    linkLost = ::fileLinkLost,
+    accessLost = ::fileAccessLost,
+)
+
+/** The person's files by this platform's means: the kit's file dialog, Storage Access Framework or document picker. */
+internal val PlatformFiles: com.appthere.loki.kit.UsersFiles = usersFiles(TEXT_FILES)
 
 /**
- * What the app does with the person's files, by the platform's means (see [publishFile] and its neighbours). A test
- * provides its own in [LocalUsersFiles], to hold a save open or make it fail inside the running app.
+ * What the app does with the person's files: [PlatformFiles] unless a test provides its own in [LocalUsersFiles], to hold
+ * a save open or make it fail inside the running app.
  */
 internal interface UsersFiles {
-    fun pick(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String? = pickFile(save, suggestedName, failed)
-    fun prepare(path: String): (() -> Unit)? = preparePublish(path)
-    fun publish(path: String, document: Boolean): String? = publishFile(path, document)
-    fun isUnsent(path: String): Boolean = hasUnpublishedChanges(path)
-    fun discard(path: String) = discardUnpublished(path)
+    fun pick(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String? = PlatformFiles.pick(save, suggestedName, failed)
+    fun prepare(path: String): (() -> Unit)? = PlatformFiles.prepare(path)
+    fun publish(path: String, document: Boolean): String? = PlatformFiles.publish(path, document)
+    fun isUnsent(path: String): Boolean = PlatformFiles.isUnsent(path)
+    fun discard(path: String) = PlatformFiles.discard(path)
     /** What [path] is sent to: saves to one destination take turns. */
-    fun destination(path: String): String = documentSource(path) ?: path
-    fun currentCopy(path: String): String? = reopenedCopy(path)
+    fun destination(path: String): String = PlatformFiles.destination(path)
+    fun currentCopy(path: String): String? = PlatformFiles.currentCopy(path)
 }
 
-internal object PlatformFiles : UsersFiles
+internal object AppFiles : UsersFiles
 
-internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { PlatformFiles }
+internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { AppFiles }
 
 /** Opens [path]; a staged copy that never got to the person's file is shown as unsaved. */
 internal fun Engine.openFile(path: String, files: UsersFiles) {
@@ -34,7 +62,7 @@ internal fun Engine.openFile(path: String, files: UsersFiles) {
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
 
-/** Where [pickFile] says that: the app shows it, so that it isn't taken for a picker the person closed. */
+/** Where a picker says that: the app shows it, so that it isn't taken for a picker the person closed. */
 internal val LocalPickFailed = staticCompositionLocalOf<(String) -> Unit> { { println("a picked file couldn't be used: $it") } }
 
 internal fun keptLessThanAll(): String =

@@ -1,7 +1,6 @@
 package com.appthere.loki.text
 
 import com.appthere.loki.kit.FileSettingsStore
-import com.appthere.loki.kit.RecentDocument
 import com.appthere.loki.kit.SettingsStore
 import com.appthere.loki.kit.desktopConfigDir
 import java.io.File
@@ -12,10 +11,3 @@ private fun settingsFile(): File = File(desktopConfigDir("loki-text"), "settings
 actual fun profileDir(): String? = settingsFile().parentFile?.path
 
 actual val settingsStore: SettingsStore = FileSettingsStore(::settingsFile)
-
-actual fun documentSource(path: String): String? = null
-
-actual fun recentAvailable(r: RecentDocument): Boolean = File(r.path).isFile
-
-actual fun materializeRecent(r: RecentDocument): String? = r.path.takeIf { File(it).isFile }
-

@@ -9,24 +9,19 @@ plugins {
 }
 
 kotlin {
-    // Declared before the targets and the jnaMain edges below, which would otherwise switch the default hierarchy off
-    // and leave iosMain out of the iOS compilations.
+    // The default source-set hierarchy (iosMain shared by the two iOS targets).
     applyDefaultHierarchyTemplate()
     jvm()
     androidTarget()
 
-    // The Rust engine is linked as a static library into the iOS framework. `cargo xtask`-style
-    // build scripts in ../scripts produce target/<triple>/release/libloki_ffi.a first.
+    // The Rust engine is linked as a static library into the iOS framework, which the kit's binding calls.
+    // `cargo xtask`-style build scripts in ../scripts produce target/<triple>/release/libloki_ffi.a first.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         val triple = if (target.name == "iosArm64") "aarch64-apple-ios" else "aarch64-apple-ios-sim"
         target.binaries.framework {
             baseName = "LokiApp"
             isStatic = true
             linkerOpts("-L${rootDir}/target/$triple/release", "-lloki_ffi")
-        }
-        target.compilations.getByName("main").cinterops.create("loki") {
-            definitionFile.set(file("src/nativeInterop/cinterop/loki.def"))
-            includeDirs(rootDir.resolve("ffi/include"))
         }
     }
 
@@ -50,10 +45,7 @@ kotlin {
             @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
             implementation(compose.uiTest)
         }
-        // JNA binding shared by the two JVM-based targets.
-        val jnaMain by creating { dependsOn(commonMain.get()) }
         jvmMain {
-            dependsOn(jnaMain)
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.jna)
@@ -63,7 +55,6 @@ kotlin {
             }
         }
         androidMain {
-            dependsOn(jnaMain)
             dependencies {
                 implementation(libs.androidx.activity.compose)
                 implementation("${libs.jna.android.get()}@aar")

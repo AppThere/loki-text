@@ -79,3 +79,5 @@ private inline fun <T> java.util.concurrent.locks.Lock.withLockDo(block: () -> T
         unlock()
     }
 }
+
+actual fun nativeSession(library: String): NativeSession = JnaSession(library)
