@@ -211,43 +211,9 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
 
-/**
- * Asks the user for a file path: an existing file to open, or (when [save]) a destination.
- * Null when cancelled or when the platform has no picker yet. Blocks; call off the UI thread.
- */
-expect fun pickFile(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String?
-
 /** Clipboards round-trip text with different line endings and trailing newlines; ignore those. */
 private fun sameClipboardText(a: String, b: String) =
     a.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') == b.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
-
-/**
- * Called after the engine has written [path]. Android and iOS copy it to the file the person picked; the desktop picked
- * a real path, so there is nothing to do. Null when the file is where they put it, else why it isn't, to be shown.
- * Blocks; call off the UI thread.
- */
-expect fun publishFile(path: String, document: Boolean): String?
-
-/**
- * Called before the engine writes the document to [path]: marks it as not yet in the person's file, so a later run knows
- * if this one ends first. Answers how to take that back, or null when it can't be marked, and then nothing is written.
- */
-expect fun preparePublish(path: String): (() -> Unit)?
-
-/** The person gave up the changes in the document at [path]: opening it again fetches their file. */
-expect fun discardUnpublished(path: String)
-
-/**
- * Does the file at [path] hold what never got to the person's file: a staged copy left by a save that failed, or was cut
- * off, which a later run has opened again?
- */
-expect fun hasUnpublishedChanges(path: String): Boolean
-
-/**
- * The copy to open for a window brought back on [path] after the app was ended: fetched afresh, or the version that never
- * reached the person's file. [path] itself where it is the file; null when it can't be had.
- */
-expect fun reopenedCopy(path: String): String?
 
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
@@ -1028,7 +994,7 @@ private fun AppContent(
             if (snap.path != null || snap.dirty) unreached = null
             windowHost?.setDocument(snap.path ?: unreached)
         }
-        snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
+        snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), PlatformFiles.source(p)) } }
         pages = snap.pages
         if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
         else if (status == tr(PAGES_NOT_SHOWN)) status = ""
@@ -1174,7 +1140,7 @@ private fun AppContent(
     // Asks for a template file, then makes a document from it.
     fun browseTemplate() {
         scope.launch {
-            val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+            val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
             newFromTemplate(TemplateChoice.File(path, path.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')))
         }
     }
@@ -1352,7 +1318,7 @@ private fun AppContent(
         params: JsonObject = JsonObject(emptyMap()),
     ) {
         val c = catalogById[id] ?: return
-        val path = withContext(Dispatchers.IO) { pickFile(save = true, suggestedName = name, failed = pickFailed) } ?: return
+        val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = true, suggestedName = name, failed = pickFailed) } ?: return
         executeFromUi(c, JsonObject(params + ("path" to JsonPrimitive(path))), showResult = false)?.let { status = it }
     }
 
@@ -1652,7 +1618,7 @@ private fun AppContent(
         // The form opens once the current values it starts with have been read (a moment, or none for most commands).
         val formStart = formInitial
         commandForm?.let { c ->
-            if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> pickFile(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
+            if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> PlatformFiles.pick(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
         }
         commandResult?.let { (c, result) ->
             ResultDialog(c, result, onChange = if (c.hasParams) ({ commandResult = null; commandForm = c }) else null, onDismiss = { commandResult = null })
@@ -1832,23 +1798,23 @@ private fun AppContent(
     val startScreenView: @Composable () -> Unit = {
         if (start) StartScreen(
             appName = APP_NAME,
-            recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
+            recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = PlatformFiles::available, now = nowMillis(),
             recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
             onNew = { start = false },
             onOpen = {
                 scope.launch {
                     // Cancelling the picker leaves the start screen where it is.
-                    val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+                    val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
                     start = false
                     openHere(path)
                 }
             },
             onOpenRecent = { r ->
                 scope.launch {
-                    val path = withContext(Dispatchers.IO) { materializeRecent(r) }
+                    val path = withContext(Dispatchers.IO) { PlatformFiles.reopen(r) }
                     if (path == null) {
                         // Out of reach for now is not gone: it stays listed.
-                        if (recentAvailable(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
+                        if (PlatformFiles.available(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
                         else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
                         return@launch
                     }

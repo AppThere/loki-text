@@ -88,11 +88,9 @@ One C ABI serves every target: JNA on JVM and Android, Kotlin/Native cinterop on
     src/commonTest          # pure-Kotlin tests (parsers), run with :app:jvmTest
     src/jvmTest             # tests that read files: the engine coverage test, the screenshot harness
     src/jvmTest/resources/engine-commands.json   # the engine's command list, written by a Rust test
-    src/jnaMain             # nativeSession() for JVM + Android: the kit's JnaSession
-    src/jvmMain             # desktop entry point, file picker, clipboard
-    src/androidMain         # MainActivity, manifest, jniLibs/<abi>/lib<name>_ffi.so (built, gitignored)
-    src/iosMain             # MainViewController, NativeSession via cinterop
-    src/nativeInterop/cinterop/<name>.def
+    src/jvmMain             # desktop entry point
+    src/androidMain         # MainActivity (attaches HostActivity), manifest, jniLibs/<abi>/lib<name>_ffi.so (built, gitignored)
+    src/iosMain             # MainViewController
   gradle/libs.versions.toml
   scripts/build-desktop.sh, build-android.sh, build-ios.sh
   docs/parity.md            # the app's own measured parity and gaps
@@ -139,9 +137,9 @@ void         loki_buffer_free(uint8_t *p, size_t len);
 
 ### 5.1 Engine.kt (commonMain)
 
-* `internal expect fun nativeSession(): NativeSession`, the kit's interface (`callRaw(method, paramsJson)`,
-  `renderPage(...)`, close), with `actual`s in `jnaMain` (`JnaSession("<name>_ffi")`, from the kit) and `iosMain`
-  (a cinterop binding of the app's own header).
+* `internal fun nativeSession(): NativeSession = com.appthere.loki.kit.nativeSession("<name>_ffi")`: the kit's
+  interface (`callRaw(method, paramsJson)`, `renderPage(...)`, close), bound by the kit on every platform (JNA on the
+  desktop and Android, cinterop on iOS against the C ABI's seven functions). The app has no binding of its own.
 * `class Engine(native)`: `call(method, params)` parses the reply and throws `EngineException` on
   `ok:false`; `execute(command, params)`, `commands()`, `commandState()`, `selection()`, `uiRequests()`.
 * **Defensive parsing everywhere.** Replies are untrusted: use `as? JsonObject`,
@@ -339,13 +337,12 @@ another vendor's iconography** (Craft rule). A map `commandId → ImageVector` l
 * Pointer: taps and drags convert pixel offsets to surface units and call hit-testing commands; a
   finger's drag scrolls, a mouse's drag selects. Tools that draw (Draw Table, pens) take every press
   while they are in hand.
-* Everything the platform does is an `expect fun`, six in all:
+* Everything the platform does is in the kit, except the app's own font preview:
 
-  | `expect fun` | JVM | Android | iOS |
+  | Function | JVM | Android | iOS |
   |---|---|---|---|
   | `rgbaToImageBitmap` (the kit) | Skia | Skia | Skia |
-  | `pickFile(save, suggestedName)` | AWT `FileDialog` | Storage Access Framework; copies to and from app storage because the engine takes paths | **TODO** (`UIDocumentPickerViewController`) |
-  | `publishFile(path)` | nothing | copies what the engine wrote to the URI the person picked | **TODO** |
+  | `usersFiles(FilesConfig)` (the kit): `pick`, `publish` and the rest of `UsersFiles` | AWT `FileDialog`; the engine writes the person's file itself | Storage Access Framework; copies to and from app storage because the engine takes paths | `UIDocumentPickerViewController`, with security-scoped bookmarks and copies in the app container (not yet built) |
   | `printJobPath`, `printPdf` (the kit) | `Desktop.print` | `PrintManager` | `UIPrintInteractionController` |
   | `clipboardText`, `setClipboardText` (the kit) | AWT | `ClipboardManager` | `UIPasteboard` |
   | `previewFontFamily` | Skia | Android font | Skia |
@@ -452,7 +449,7 @@ the kit and 500 of Rust.
 | `CommandProfile`, `parseCommands`, `parseRibbon`, `RibbonControls.kt` (buttons, fields, menus; the app's icons through `LocalCommandIcon`) | | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
 | `parseParamForm`, `CommandFormDialog`, `ResultDialog`, `SheetDialog` | the shell in `App.kt`: lock, snapshot, `perform`, `handleUiRequest`, size classes | `CommandCatalog.kt`: the profile and its named sets, `APP_DIALOGS`, `REQUEST_DIALOGS` | the bespoke groups and dialogs (`HomeRibbon.kt`, `TableRibbon.kt`, `FontDialog.kt`…) |
 | `AllCommandsDialog`, `PaneList` | `FileMenu.kt` (the mechanism) | `RibbonIcons.kt`: the id → icon map | `Ruler.kt`, `ImeInput.kt`, `SelectionHandles.kt` (documents only) |
-| `parseShortcuts`, `CraftTheme`, the clipboard, printing and `rgbaToImageBitmap` (`PlatformServices.kt`; on Android the app sets `HostActivity`) | platform files: pickers, the iOS engine binding | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
+| `parseShortcuts`, `CraftTheme`, the clipboard, printing and `rgbaToImageBitmap` (`PlatformServices.kt`; on Android the app sets `HostActivity`) | | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
 | `coverageProblems`, `runShotScript` | the fixture test in `ffi/src/tests.rs` | `Theme.kt`: the palette and bar token; `build.gradle.kts`: `namespace`, `applicationId` | |
 
 The second column is the work still to share. Whoever ports the second app should move each piece
@@ -559,10 +556,10 @@ where the FFI can use it, and adding an audio path. That is the next step to dec
 Nothing here has been built. In order:
 
 1. An Xcode host project that embeds the `LokiApp` framework and calls `MainViewController()`.
-2. Build `libloki_ffi.a` (`scripts/build-ios.sh`) and link it; confirm the cinterop binding in
-   `iosMain/engine/NativeSession.ios.kt` against `ffi/include/loki.h`.
-3. The four `TODO` rows of §5.9's table: document picker (with security-scoped URLs copied to and
-   from the app container, as Android does), `UIPasteboard`, `UIPrintInteractionController`.
+2. Build `libloki_ffi.a` (`scripts/build-ios.sh`) and link it; confirm the kit's cinterop binding
+   (`kit/src/iosMain/CinteropSession.kt`, `kit/src/nativeInterop/cinterop/lokiAbi.def`) against `ffi/include/loki.h`.
+3. Try the kit's iOS platform pieces, written but never compiled: the document picker (`IosFiles`, with
+   security-scoped URLs copied to and from the app container, as Android does), `UIPasteboard`, `UIPrintInteractionController`.
 4. The software keyboard and IME through Compose's iOS text input; hardware keyboard shortcuts on
    iPadOS; pointer (trackpad) support, which should behave as the mouse path does.
 5. iPadOS multitasking (Split View, Slide Over, Stage Manager): the size class already follows the

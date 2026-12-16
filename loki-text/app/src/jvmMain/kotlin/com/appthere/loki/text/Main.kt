@@ -42,31 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.appthere.loki.kit.tr
 import com.appthere.loki.text.res.Res
 import com.appthere.loki.text.res.loki_text_icon
 import org.jetbrains.compose.resources.painterResource
-import java.awt.FileDialog
-import java.awt.Frame
-
-actual fun pickFile(save: Boolean, suggestedName: String, failed: (String) -> Unit): String? {
-    val dialog = FileDialog(null as Frame?, if (save) tr("Save As") else tr("Open"), if (save) FileDialog.SAVE else FileDialog.LOAD)
-    if (save && suggestedName.isNotBlank()) dialog.file = suggestedName
-    dialog.isVisible = true
-    val name = dialog.file ?: return null
-    return java.io.File(dialog.directory ?: "", name).path
-}
-
-// The picker gave a real path, which the engine has written.
-actual fun publishFile(path: String, document: Boolean): String? = null
-
-actual fun hasUnpublishedChanges(path: String): Boolean = false
-
-actual fun preparePublish(path: String): (() -> Unit)? = {}
-
-actual fun discardUnpublished(path: String) {}
-
-actual fun reopenedCopy(path: String): String? = path
 
 /** One open document window; [path] is the file it opens with, or null for a new document. */
 private class DocWindow(val id: Int, val path: String?)

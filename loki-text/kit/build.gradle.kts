@@ -53,6 +53,8 @@ kotlin {
         androidMain.dependencies {
             // Ink drawn straight to the display's front buffer while a pen moves (InkLayer.android.kt).
             implementation(libs.graphics.core)
+            // The document pickers' activity results (UsersFiles.android.kt).
+            implementation(libs.androidx.activity.compose)
             implementation("${libs.jna.android.get()}@aar")
         }
     }

@@ -25,18 +25,6 @@ expect val settingsStore: SettingsStore
 expect fun profileDir(): String?
 
 /**
- * Where the document open at [path] really lives, when that is not a file path (Android: the content URI the user picked,
- * which [path] is a copy of); null when the path is the document.
- */
-expect fun documentSource(path: String): String?
-
-/** Whether [r] can still be opened: its file is there, or the system still lets the app read where it came from. */
-expect fun recentAvailable(r: RecentDocument): Boolean
-
-/** A path the engine can open for [r] (on Android a fresh copy of the document, so edits made elsewhere show), or null when it can't be had. */
-expect fun materializeRecent(r: RecentDocument): String?
-
-/**
  * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
  * documents are shown, and the person's key changes and ribbon layout (as the engine reports them; null while they
  * have changed nothing).

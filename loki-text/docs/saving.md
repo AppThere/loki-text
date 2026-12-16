@@ -89,7 +89,7 @@ Settled facts about the engine, which reviews have otherwise had to find again:
 - A provider that doesn't read back at once what was written makes a good save look failed, and the file's earlier
   contents are then put back over it. The work stays unsent, to be saved again.
 - **The iOS saving code has never been run.** It type-checks, and no test in the repository covers its own parts
-  (the kit's `PosixFiles.kt`, the app's `UsersFiles.ios.kt`).
+  (the kit's `PosixFiles.kt` and `UsersFiles.ios.kt`).
 - On iOS, Save As puts an empty file at the chosen place before the document is written. Replacing an existing file
   that way loses its contents even when the save then fails, and the failure says the file is as it was.
 - iOS copies nothing as the app goes to the background: recovery keeps only what its usual schedule had copied.
