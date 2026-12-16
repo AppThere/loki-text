@@ -21,8 +21,8 @@ import kotlinx.serialization.json.put
 /** A rendered page: the kit's, straight-alpha RGBA8. */
 typealias PageBitmap = com.appthere.loki.kit.PageBitmap
 
-/** A new session of the Rust `loki-ffi` C ABI, per platform (JNA, cinterop). One per open document. */
-internal expect fun nativeSession(): NativeSession
+/** A new session of the Rust `loki-ffi` C ABI, through the kit's binding for this platform. One per open document. */
+internal fun nativeSession(): NativeSession = com.appthere.loki.kit.nativeSession("loki_ffi")
 
 /**
  * A page's size in points, the colour its paper is drawn, as `RRGGBB`, and whether the app's screen paper tint goes

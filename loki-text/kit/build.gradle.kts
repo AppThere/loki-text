@@ -18,8 +18,13 @@ kotlin {
     applyDefaultHierarchyTemplate()
     jvm()
     androidTarget()
-    iosArm64()
-    iosSimulatorArm64()
+    // The engine's C ABI, bound once for every app (src/nativeInterop/cinterop/lokiAbi.def, CinteropSession.kt). The
+    // app's framework links the engine library.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.compilations.getByName("main").cinterops.create("lokiAbi") {
+            definitionFile.set(file("src/nativeInterop/cinterop/lokiAbi.def"))
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {

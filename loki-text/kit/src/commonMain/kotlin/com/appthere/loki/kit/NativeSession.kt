@@ -5,8 +5,7 @@ class PageBitmap(val width: Int, val height: Int, val pages: Int, val rgba: Byte
 
 /**
  * One session of an engine's C ABI (each app's `ffi/include/loki.h`): the JSON call, rendering, and closing.
- * One instance per open document. On the desktop and Android, [JnaSession] binds it by the library's name;
- * on iOS the app binds it with cinterop, which needs the app's own header at build time.
+ * One instance per open document; [nativeSession] makes one on every platform.
  */
 interface NativeSession : EngineTransport {
     /** `loki_render_page`; null when the page does not exist or the session is closed. */
@@ -18,3 +17,11 @@ interface NativeSession : EngineTransport {
      */
     fun renderStrip(page: Int, scale: Float, top: Int, rows: Int): PageBitmap?
 }
+
+/**
+ * A new session of the engine in [library] (`"loki_ffi"`), on this platform: through JNA by the library's name on the
+ * desktop and Android ([JnaSession]; `-Dloki.lib=<dir>` names the desktop's folder), and through the kit's cinterop
+ * binding on iOS, where the app's framework links the library itself (`linkerOpts("-l<name>")`), so the name is not
+ * looked up there.
+ */
+expect fun nativeSession(library: String): NativeSession
