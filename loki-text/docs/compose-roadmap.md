@@ -1,6 +1,7 @@
 # Compose front ends for the Loki apps: what Loki Text took, and the roadmap for the rest
 
-Status: 12 December 2026. Written from Loki Text's history on `main` (its merged pull requests and closed
+Status: written 12 December 2026, with what has changed since in [§0](#0-since-12-december), checked on
+18 December. Written from Loki Text's history on `main` (its merged pull requests and closed
 issues, #1 to #129), its docs (the [playbook](kmp-responsive-ui-playbook.md), [`egui2compose.md`](egui2compose.md),
 [`parity.md`](parity.md), [`saving.md`](saving.md)) and, for the other apps, each repository's `main`, its
 other branches, its open issues and pull requests, and the Compose folder's `README.md`, `Profile.kt` and command
@@ -10,6 +11,50 @@ fixture.
 compile Loki Grid's Kotlin against today's kit, which stopped before compiling because this machine cannot reach
 Google's Maven repository. Nothing else was built or run. Statements about what an app does come from its README
 and sources, not from using it.
+
+## 0. Since 12 December
+
+Read from GitHub on 18 December 2026 (merged pull requests and issue states). The sections after this one are the
+12 December picture and stay as written, except that §6's tables now mark the issues that are closed.
+
+**Shared work (§3).**
+
+| §3 | Issue | Where it stands |
+|---|---|---|
+| 1. A home for the kit | #148 | Closed 13 December: apps build against a checkout of this repository beside them, as documented in #171. |
+| 2. Saving and recovery | #149 | Closed 15 December. The save flow, safe copies, staging and recovery are in the kit (#160, #161), and Grid and Decks save through it. Their recovery copies are empty because their engines keep none (loki-grid#16, loki-decks#16). |
+| 3. Settings, recent files, start screen | #150 | Closed 15 December. In the kit (#162, #163); Grid and Decks have the start screen and kept settings (loki-grid#31, loki-decks#31, loki-decks#34). |
+| 4. Ribbon, keytips, customisation | #151 | Open. All of it is in the kit (#166, #167, #168, #178), and the kit keeps the person's ribbon and keys for engines without the customisation commands (#179). It is done when a ribbon app shows it. loki-decks#35 puts it in Decks; it is still a draft, its one failed check ran before #178 and #179 reached `main`, and it changes files that loki-decks#36 has changed since. |
+| 5. Translation | #152 | Open. In the kit (#159); no other app uses it yet. |
+| 6. The platform edge | #153 | Open. The kit binds an engine on every platform and reaches the person's files (#180, 16 December), with the clipboard and printing (#164). Grid and Decks use it and keep only their entry points (loki-grid#34, loki-decks#36, 18 December). The kit's iOS binding and picker have never been compiled. |
+| 7. One FFI crate | #154 | Closed 15 December: `craft-loki-ffi` in AppThere/craft-libs, used by Loki Sound and Loki Animation. |
+| 8. egui2compose writes the whole app | #155 | Open. It reads LoopCraft's commands (#170) and writes the Android and iOS parts and the check script (#173), and its own tests pass and run in CI (#177, which closed #169). Loki Music has no Compose project yet. |
+| 9. Playback | #156 | Open. Measured (#172, playbook §11), and the approach was chosen on 16 December: the engine plays. Decoding, mixing and sound output stay in Rust behind the existing JSON calls, and the app draws the frame the engine has ready. Nothing is built yet. |
+
+**Steps in the apps (§4).** Closed step issues, by app:
+
+| App | Closed | Under way (merged pull requests that say "Part of") |
+|---|---|---|
+| Loki Grid | 1, 2, 3, 5 | 6 forms (loki-grid#32), 7 files (loki-grid#29), 8 start screen and settings (loki-grid#31) |
+| Loki Decks | 1, 2, 3, 5 | 6 forms (loki-decks#32), 7 files (loki-decks#30), 8 start screen and settings (loki-decks#31, loki-decks#34) |
+| Loki Raster | 1, 2, 3 | |
+| Loki Vector | 1, 3 | |
+| Loki Photo | 1, 3 | |
+| Loki UX | 1, 3 | |
+| Loki Film | 1, 3 | |
+| Loki Sound | 1, 3 | |
+| Loki Animation | 1 | |
+| Loki Notes | none | |
+| Loki Music | none | |
+
+**Also merged:** upstream synced into all twelve apps on 13 December; the Compose checks stop failing on Maven
+Central's download limit in the ten repositories that build with Gradle; and the macOS menu bar pull requests that
+§2 lists as open (loki-grid#9, loki-decks#9, loki-raster#11). Loki Music has no CI runs at all, which suggests GitHub
+Actions is off for that repository; that was not confirmed.
+
+**Next, by §5's order:** Decks on the kit's ribbon (loki-decks#35), then Grid; translation (#152) in Grid or Decks;
+the rest of Grid's and Decks' steps 6 to 8; then Loki Vector's name (step 2) and step 4 in Loki Raster and
+Loki Vector.
 
 ## 1. How Loki Text got its Compose front end
 
@@ -164,13 +209,13 @@ pull request in each port (§2), so it has no issue.
 
 ### Shared work (AppThere/loki-text)
 
-- §3.1: #148 Loki Kit: a home other apps can build against
-- §3.2: #149 Loki Kit: saving and recovery for every app
-- §3.3: #150 Loki Kit: settings, recent files and the start screen for every app
+- §3.1: #148 Loki Kit: a home other apps can build against (closed 13 December)
+- §3.2: #149 Loki Kit: saving and recovery for every app (closed 15 December)
+- §3.3: #150 Loki Kit: settings, recent files and the start screen for every app (closed 15 December)
 - §3.4: #151 Loki Kit: the ribbon, keytips and customisation
 - §3.5: #152 Loki Kit: translation and the interface language
 - §3.6: #153 Loki Kit: the platform edge (engine binding, pickers, clipboard, print)
-- §3.7: #154 Loki Kit: one shared FFI crate shape for the Craft engines
+- §3.7: #154 Loki Kit: one shared FFI crate shape for the Craft engines (closed 15 December)
 - §3.8: #155 egui2compose: write the whole app, and read LoopCraft's command listing
 - §3.9: #156 Loki Kit: a streaming path for playback
 
@@ -178,9 +223,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-raster#13](https://github.com/AppThere/loki-raster/issues/13) build on today's Loki Kit |
-| 2 | [loki-raster#14](https://github.com/AppThere/loki-raster/issues/14) Loki name and package |
-| 3 | [loki-raster#15](https://github.com/AppThere/loki-raster/issues/15) run its checks in CI |
+| 1 | [loki-raster#13](https://github.com/AppThere/loki-raster/issues/13) build on today's Loki Kit (closed 14 December) |
+| 2 | [loki-raster#14](https://github.com/AppThere/loki-raster/issues/14) Loki name and package (closed 15 December) |
+| 3 | [loki-raster#15](https://github.com/AppThere/loki-raster/issues/15) run its checks in CI (closed 14 December) |
 | 4 | [loki-raster#16](https://github.com/AppThere/loki-raster/issues/16) surface and pointer gestures |
 | 5 | [loki-raster#17](https://github.com/AppThere/loki-raster/issues/17) command state, engine requests and view state |
 | 6 | [loki-raster#18](https://github.com/AppThere/loki-raster/issues/18) dialogs and forms that start with the document's values |
@@ -197,11 +242,11 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-grid#10](https://github.com/AppThere/loki-grid/issues/10) build on today's Loki Kit |
-| 2 | [loki-grid#11](https://github.com/AppThere/loki-grid/issues/11) Loki name and package |
-| 3 | [loki-grid#12](https://github.com/AppThere/loki-grid/issues/12) run its checks in CI |
+| 1 | [loki-grid#10](https://github.com/AppThere/loki-grid/issues/10) build on today's Loki Kit (closed 14 December) |
+| 2 | [loki-grid#11](https://github.com/AppThere/loki-grid/issues/11) Loki name and package (closed 14 December) |
+| 3 | [loki-grid#12](https://github.com/AppThere/loki-grid/issues/12) run its checks in CI (closed 14 December) |
 | 4 | [loki-grid#13](https://github.com/AppThere/loki-grid/issues/13) surface and pointer gestures |
-| 5 | [loki-grid#14](https://github.com/AppThere/loki-grid/issues/14) command state, engine requests and view state |
+| 5 | [loki-grid#14](https://github.com/AppThere/loki-grid/issues/14) command state, engine requests and view state (closed 14 December) |
 | 6 | [loki-grid#15](https://github.com/AppThere/loki-grid/issues/15) dialogs and forms that start with the document's values |
 | 7 | [loki-grid#16](https://github.com/AppThere/loki-grid/issues/16) files, saving and recovery |
 | 8 | [loki-grid#17](https://github.com/AppThere/loki-grid/issues/17) app shell: icon, start screen, settings |
@@ -216,11 +261,11 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-decks#10](https://github.com/AppThere/loki-decks/issues/10) build on today's Loki Kit |
-| 2 | [loki-decks#11](https://github.com/AppThere/loki-decks/issues/11) Loki name and package |
-| 3 | [loki-decks#12](https://github.com/AppThere/loki-decks/issues/12) run its checks in CI |
+| 1 | [loki-decks#10](https://github.com/AppThere/loki-decks/issues/10) build on today's Loki Kit (closed 14 December) |
+| 2 | [loki-decks#11](https://github.com/AppThere/loki-decks/issues/11) Loki name and package (closed 14 December) |
+| 3 | [loki-decks#12](https://github.com/AppThere/loki-decks/issues/12) run its checks in CI (closed 14 December) |
 | 4 | [loki-decks#13](https://github.com/AppThere/loki-decks/issues/13) surface and pointer gestures |
-| 5 | [loki-decks#14](https://github.com/AppThere/loki-decks/issues/14) command state, engine requests and view state |
+| 5 | [loki-decks#14](https://github.com/AppThere/loki-decks/issues/14) command state, engine requests and view state (closed 14 December) |
 | 6 | [loki-decks#15](https://github.com/AppThere/loki-decks/issues/15) dialogs and forms that start with the document's values |
 | 7 | [loki-decks#16](https://github.com/AppThere/loki-decks/issues/16) files, saving and recovery |
 | 8 | [loki-decks#17](https://github.com/AppThere/loki-decks/issues/17) app shell: icon, start screen, settings |
@@ -235,9 +280,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-vector#12](https://github.com/AppThere/loki-vector/issues/12) build on today's Loki Kit |
+| 1 | [loki-vector#12](https://github.com/AppThere/loki-vector/issues/12) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-vector#13](https://github.com/AppThere/loki-vector/issues/13) Loki name and package |
-| 3 | [loki-vector#14](https://github.com/AppThere/loki-vector/issues/14) run its checks in CI |
+| 3 | [loki-vector#14](https://github.com/AppThere/loki-vector/issues/14) run its checks in CI (closed 14 December) |
 | 4 | [loki-vector#15](https://github.com/AppThere/loki-vector/issues/15) surface and pointer gestures |
 | 5 | [loki-vector#16](https://github.com/AppThere/loki-vector/issues/16) command state, engine requests and view state |
 | 6 | [loki-vector#17](https://github.com/AppThere/loki-vector/issues/17) dialogs and forms that start with the document's values |
@@ -254,9 +299,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-photo#7](https://github.com/AppThere/loki-photo/issues/7) build on today's Loki Kit |
+| 1 | [loki-photo#7](https://github.com/AppThere/loki-photo/issues/7) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-photo#8](https://github.com/AppThere/loki-photo/issues/8) Loki name and package |
-| 3 | [loki-photo#9](https://github.com/AppThere/loki-photo/issues/9) run its checks in CI |
+| 3 | [loki-photo#9](https://github.com/AppThere/loki-photo/issues/9) run its checks in CI (closed 14 December) |
 | 4 | [loki-photo#10](https://github.com/AppThere/loki-photo/issues/10) surface and pointer gestures |
 | 5 | [loki-photo#11](https://github.com/AppThere/loki-photo/issues/11) command state, engine requests and view state |
 | 6 | [loki-photo#12](https://github.com/AppThere/loki-photo/issues/12) dialogs and forms that start with the document's values |
@@ -273,9 +318,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-ux#7](https://github.com/AppThere/loki-ux/issues/7) build on today's Loki Kit |
+| 1 | [loki-ux#7](https://github.com/AppThere/loki-ux/issues/7) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-ux#8](https://github.com/AppThere/loki-ux/issues/8) Loki name and package |
-| 3 | [loki-ux#9](https://github.com/AppThere/loki-ux/issues/9) run its checks in CI |
+| 3 | [loki-ux#9](https://github.com/AppThere/loki-ux/issues/9) run its checks in CI (closed 14 December) |
 | 4 | [loki-ux#10](https://github.com/AppThere/loki-ux/issues/10) surface and pointer gestures |
 | 5 | [loki-ux#11](https://github.com/AppThere/loki-ux/issues/11) command state, engine requests and view state |
 | 6 | [loki-ux#12](https://github.com/AppThere/loki-ux/issues/12) dialogs and forms that start with the document's values |
@@ -292,7 +337,7 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-animation#6](https://github.com/AppThere/loki-animation/issues/6) build on today's Loki Kit |
+| 1 | [loki-animation#6](https://github.com/AppThere/loki-animation/issues/6) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-animation#7](https://github.com/AppThere/loki-animation/issues/7) Loki name and package |
 | 3 | [loki-animation#8](https://github.com/AppThere/loki-animation/issues/8) run its checks in CI |
 | 4 | [loki-animation#9](https://github.com/AppThere/loki-animation/issues/9) surface and pointer gestures |
@@ -312,9 +357,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-film#6](https://github.com/AppThere/loki-film/issues/6) build on today's Loki Kit |
+| 1 | [loki-film#6](https://github.com/AppThere/loki-film/issues/6) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-film#7](https://github.com/AppThere/loki-film/issues/7) Loki name and package |
-| 3 | [loki-film#8](https://github.com/AppThere/loki-film/issues/8) run its checks in CI |
+| 3 | [loki-film#8](https://github.com/AppThere/loki-film/issues/8) run its checks in CI (closed 14 December) |
 | 4 | [loki-film#9](https://github.com/AppThere/loki-film/issues/9) surface and pointer gestures |
 | 5 | [loki-film#10](https://github.com/AppThere/loki-film/issues/10) command state, engine requests and view state |
 | 6 | [loki-film#11](https://github.com/AppThere/loki-film/issues/11) dialogs and forms that start with the document's values |
@@ -332,9 +377,9 @@ pull request in each port (§2), so it has no issue.
 
 | Step | Issue |
 |---|---|
-| 1 | [loki-sound#6](https://github.com/AppThere/loki-sound/issues/6) build on today's Loki Kit |
+| 1 | [loki-sound#6](https://github.com/AppThere/loki-sound/issues/6) build on today's Loki Kit (closed 14 December) |
 | 2 | [loki-sound#7](https://github.com/AppThere/loki-sound/issues/7) Loki name and package |
-| 3 | [loki-sound#8](https://github.com/AppThere/loki-sound/issues/8) run its checks in CI |
+| 3 | [loki-sound#8](https://github.com/AppThere/loki-sound/issues/8) run its checks in CI (closed 14 December) |
 | 4 | [loki-sound#9](https://github.com/AppThere/loki-sound/issues/9) surface and pointer gestures |
 | 5 | [loki-sound#10](https://github.com/AppThere/loki-sound/issues/10) command state, engine requests and view state |
 | 6 | [loki-sound#11](https://github.com/AppThere/loki-sound/issues/11) dialogs and forms that start with the document's values |
