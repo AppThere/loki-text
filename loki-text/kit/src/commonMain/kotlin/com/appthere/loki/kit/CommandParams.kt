@@ -316,10 +316,21 @@ fun fieldValue(field: ParamField, raw: String): JsonElement? {
             if (hex.length != 6 || hex.any { it !in "0123456789ABCDEF" }) throw IllegalArgumentException("$label: needs a colour like 1F4E79")
             JsonPrimitive(hex)
         }
-        FieldKind.Json -> try {
-            lenientJson.parseToJsonElement(text)
-        } catch (_: Exception) {
-            throw IllegalArgumentException("$label: needs JSON, such as [1, 2] or {\"key\": 1}")
+        // A field that also takes a list or an object (a colour as "#C00000" or {theme, tint}, a paper as A4) gets a bare
+        // word too: as text, since read leniently it would go out unquoted, which isn't JSON. Something that starts as
+        // JSON has to be JSON.
+        FieldKind.Json -> if (text.first() in "[{\"") {
+            try {
+                lenientJson.parseToJsonElement(text)
+            } catch (_: Exception) {
+                throw IllegalArgumentException("$label: needs JSON, such as [1, 2] or {\"key\": 1}")
+            }
+        } else {
+            numberValue(text) ?: when (text) {
+                "true", "false" -> JsonPrimitive(text == "true")
+                "null" -> JsonNull
+                else -> JsonPrimitive(text)
+            }
         }
         FieldKind.Text, FieldKind.Choice, FieldKind.Path -> JsonPrimitive(text)
     }

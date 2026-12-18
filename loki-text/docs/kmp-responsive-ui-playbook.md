@@ -88,11 +88,9 @@ One C ABI serves every target: JNA on JVM and Android, Kotlin/Native cinterop on
     src/commonTest          # pure-Kotlin tests (parsers), run with :app:jvmTest
     src/jvmTest             # tests that read files: the engine coverage test, the screenshot harness
     src/jvmTest/resources/engine-commands.json   # the engine's command list, written by a Rust test
-    src/jnaMain             # NativeEngine for JVM + Android (JNA)
-    src/jvmMain             # desktop entry point, file picker, clipboard
-    src/androidMain         # MainActivity, manifest, jniLibs/<abi>/lib<name>_ffi.so (built, gitignored)
-    src/iosMain             # MainViewController, NativeEngine via cinterop
-    src/nativeInterop/cinterop/<name>.def
+    src/jvmMain             # desktop entry point
+    src/androidMain         # MainActivity (attaches HostActivity), manifest, jniLibs/<abi>/lib<name>_ffi.so (built, gitignored)
+    src/iosMain             # MainViewController
   gradle/libs.versions.toml
   scripts/build-desktop.sh, build-android.sh, build-ios.sh
   docs/parity.md            # the app's own measured parity and gaps
@@ -139,8 +137,9 @@ void         loki_buffer_free(uint8_t *p, size_t len);
 
 ### 5.1 Engine.kt (commonMain)
 
-* `expect class NativeEngine : AutoCloseable { callRaw(method, paramsJson): String; renderPage(...) }`
-  with `actual`s in `jnaMain` (JNA `Library` interface; `Native.load("<name>_ffi", …)`) and `iosMain`.
+* `internal fun nativeSession(): NativeSession = com.appthere.loki.kit.nativeSession("<name>_ffi")`: the kit's
+  interface (`callRaw(method, paramsJson)`, `renderPage(...)`, close), bound by the kit on every platform (JNA on the
+  desktop and Android, cinterop on iOS against the C ABI's seven functions). The app has no binding of its own.
 * `class Engine(native)`: `call(method, params)` parses the reply and throws `EngineException` on
   `ok:false`; `execute(command, params)`, `commands()`, `commandState()`, `selection()`, `uiRequests()`.
 * **Defensive parsing everywhere.** Replies are untrusted: use `as? JsonObject`,
@@ -338,15 +337,14 @@ another vendor's iconography** (Craft rule). A map `commandId → ImageVector` l
 * Pointer: taps and drags convert pixel offsets to surface units and call hit-testing commands; a
   finger's drag scrolls, a mouse's drag selects. Tools that draw (Draw Table, pens) take every press
   while they are in hand.
-* Everything the platform does is an `expect fun`, six in all:
+* Everything the platform does is in the kit, except the app's own font preview:
 
-  | `expect fun` | JVM | Android | iOS |
+  | Function | JVM | Android | iOS |
   |---|---|---|---|
-  | `rgbaToImageBitmap` | Skia | Skia | Skia |
-  | `pickFile(save, suggestedName)` | AWT `FileDialog` | Storage Access Framework; copies to and from app storage because the engine takes paths | **TODO** (`UIDocumentPickerViewController`) |
-  | `publishFile(path)` | nothing | copies what the engine wrote to the URI the person picked | **TODO** |
-  | `printJobPath`, `printPdf` | `Desktop.print` | `PrintManager` | **TODO** (`UIPrintInteractionController`) |
-  | `clipboardText`, `setClipboardText` | AWT | `ClipboardManager` | **TODO** (`UIPasteboard`) |
+  | `rgbaToImageBitmap` (the kit) | Skia | Skia | Skia |
+  | `usersFiles(FilesConfig)` (the kit): `pick`, `publish` and the rest of `UsersFiles` | AWT `FileDialog`; the engine writes the person's file itself | Storage Access Framework; copies to and from app storage because the engine takes paths | `UIDocumentPickerViewController`, with security-scoped bookmarks and copies in the app container (not yet built) |
+  | `printJobPath`, `printPdf` (the kit) | `Desktop.print` | `PrintManager` | `UIPrintInteractionController` |
+  | `clipboardText`, `setClipboardText` (the kit) | AWT | `ClipboardManager` | `UIPasteboard` |
   | `previewFontFamily` | Skia | Android font | Skia |
 
 ## 6. Testing
@@ -448,10 +446,10 @@ the kit and 500 of Rust.
 | Depend on (the kit) | Copy from Loki Text, then generalise into the kit | Adapt (same shape, the app's names) | Rewrite (the app's own surface) |
 |---|---|---|---|
 | `EngineClient`, `EngineTransport` | `Ribbon.kt`: `Ribbon`, `SimpleRibbon`, `GroupPanelButton`, `ScrollRow`, `RibbonTabRow`, `CommandMenu` | `ffi/src/lib.rs`: the crate name, `loki.selection`, render | the surface, `PageAreaView.kt` and `PageView.kt`: what is drawn, pointer gestures, selection overlay |
-| `CommandProfile`, `parseCommands`, `parseRibbon` | `RibbonControls.kt` (buttons, fields, menus) | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
+| `CommandProfile`, `parseCommands`, `parseRibbon`, `RibbonControls.kt` (buttons, fields, menus; the app's icons through `LocalCommandIcon`) | | `ffi/src/state.rs`: the toggle tables, contextual tabs | `ViewState.kt`: what `view.state` holds and what the app must draw |
 | `parseParamForm`, `CommandFormDialog`, `ResultDialog`, `SheetDialog` | the shell in `App.kt`: lock, snapshot, `perform`, `handleUiRequest`, size classes | `CommandCatalog.kt`: the profile and its named sets, `APP_DIALOGS`, `REQUEST_DIALOGS` | the bespoke groups and dialogs (`HomeRibbon.kt`, `TableRibbon.kt`, `FontDialog.kt`…) |
 | `AllCommandsDialog`, `PaneList` | `FileMenu.kt` (the mechanism) | `RibbonIcons.kt`: the id → icon map | `Ruler.kt`, `ImeInput.kt`, `SelectionHandles.kt` (documents only) |
-| `parseShortcuts`, `CraftTheme` | platform files: pickers, clipboard, print, `NativeEngine` | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
+| `parseShortcuts`, `CraftTheme`, the clipboard, printing and `rgbaToImageBitmap` (`PlatformServices.kt`; on Android the app sets `HostActivity`) | | `SidePanes.kt`: `PaneKind`, `paneSource`, `parsePane` | the status bar's counts |
 | `coverageProblems`, `runShotScript` | the fixture test in `ffi/src/tests.rs` | `Theme.kt`: the palette and bar token; `build.gradle.kts`: `namespace`, `applicationId` | |
 
 The second column is the work still to share. Whoever ports the second app should move each piece
@@ -482,9 +480,10 @@ time to go there. No timings are given: only one app has been done, and not in t
 
 Not done; recommendations for whoever starts the second app.
 
-* **The kit exists** ([`../kit`](../kit/README.md)); it lives inside Loki Text for now. Its own
-  repository, and whether it is published or included as a build, is the owner's decision. Until
-  then another app includes this build (`includeBuild`) and depends on `com.appthere.loki:kit`.
+* **The kit exists** ([`../kit`](../kit/README.md)) and lives inside Loki Text. Another app checks
+  out loki-text beside its own repository, includes this build (`includeBuild`) and depends on
+  `com.appthere.loki:kit`; its CI clones loki-text the same way. The kit's README has the recipe.
+  Publishing versioned builds is the next step if apps need to stay on a release.
 * **Finish the kit** with the second app: the ribbon's composables and the app shell (§8, second
   column) are the largest pieces still copied.
 * **Share the FFI shape too.** The six functions, `catch_unwind`, the reply format and the hostile
@@ -519,15 +518,48 @@ the two places where "one JSON call per action" may not be enough, and the ABI w
 (a shared frame buffer, a callback). Decide that with the first canvas or timeline app, with
 measurements, before copying this ABI to all of them.
 
+**Measured for playback (#156), 2026-12-13.** Loki Film's FFI, on its demo project (a 1920×1080
+sequence at 23.976 fps, so 41.7 ms a frame), driven the way a playing monitor would drive it: one
+`loki_call` to step the playhead, one `loki_render_page` for the picture, its bytes copied out
+(`cargo run --release -p loki-ffi --example playback_cost` in loki-film's `filmthere/`). A
+4-core 2.1 GHz Xeon cloud machine, desktop Linux only, 60 frames a row, milliseconds as median /
+95th percentile:
+
+| Scale | Picture | Step (JSON call) | Render and copy | Picture as base64 JSON |
+|---|---|---|---|---|
+| 0.25 | 480×270 | 0.02 / 0.02 | 5.2 / 10.0 | 1.2 / 1.6 |
+| 0.5 | 960×540 | 0.03 / 0.06 | 18.9 / 88.6 | 5.4 / 6.9 |
+| 1 | 1920×1080 | 0.03 / 0.07 | 249.5 / 332.4 | 27.3 / 36.9 |
+
+What it shows:
+
+* **The JSON call is not the limit.** Stepping the playhead costs well under a tenth of a
+  millisecond. Sending the picture inside a JSON reply would cost real time (27 ms at full size,
+  most of a frame), so pictures should keep travelling as raw buffers, as `loki_render_page`
+  already does.
+* **The render is the limit.** One synchronous render on the calling thread takes six times the
+  frame budget at full size and has long stalls at half size (89 ms at the 95th percentile).
+  FilmCraft's own window doesn't play this way: it renders on a pool of worker threads that
+  prefetch the frames playback will need, keeps them in a cache, plays at a draft scale and
+  composites on the GPU (`crates/ui-egui/src/frames.rs`). None of that is behind the FFI.
+* **Sound has no path at all.** The FFI has no audio call yet, so there was nothing to measure.
+
+Not measured: Android and iOS, and the Kotlin side (turning the bytes into an `ImageBitmap`;
+on Android that is a loop over every pixel in Kotlin today).
+
+So the choice between a shared frame buffer and a per-frame callback matters less than moving the
+playback pipeline (worker threads, prefetch, cache, draft scale) from FilmCraft's egui crate to
+where the FFI can use it, and adding an audio path. That is the next step to decide.
+
 ## 12. iOS and iPadOS: what is left
 
 Nothing here has been built. In order:
 
 1. An Xcode host project that embeds the `LokiApp` framework and calls `MainViewController()`.
-2. Build `libloki_ffi.a` (`scripts/build-ios.sh`) and link it; confirm the cinterop binding in
-   `iosMain/engine/NativeEngine.kt` against `ffi/include/loki.h`.
-3. The four `TODO` rows of §5.9's table: document picker (with security-scoped URLs copied to and
-   from the app container, as Android does), `UIPasteboard`, `UIPrintInteractionController`.
+2. Build `libloki_ffi.a` (`scripts/build-ios.sh`) and link it; confirm the kit's cinterop binding
+   (`kit/src/iosMain/CinteropSession.kt`, `kit/src/nativeInterop/cinterop/lokiAbi.def`) against `ffi/include/loki.h`.
+3. Try the kit's iOS platform pieces, written but never compiled: the document picker (`IosFiles`, with
+   security-scoped URLs copied to and from the app container, as Android does), `UIPasteboard`, `UIPrintInteractionController`.
 4. The software keyboard and IME through Compose's iOS text input; hardware keyboard shortcuts on
    iPadOS; pointer (trackpad) support, which should behave as the mouse path does.
 5. iPadOS multitasking (Split View, Slide Over, Stage Manager): the size class already follows the

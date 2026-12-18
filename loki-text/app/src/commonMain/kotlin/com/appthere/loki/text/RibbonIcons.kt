@@ -406,3 +406,6 @@ fun RibbonIcon(id: String, size: Dp = 18.dp) {
     val icon = iconFor(id) ?: return
     Icon(icon, contentDescription = null, modifier = Modifier.size(size))
 }
+
+/** [RibbonIcon] as the kit's controls draw a command's icon ([LocalCommandIcon]). */
+internal val drawRibbonIcon: @Composable (id: String, size: Dp) -> Unit = { id, size -> RibbonIcon(id, size) }

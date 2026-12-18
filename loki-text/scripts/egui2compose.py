@@ -290,12 +290,57 @@ def const_tables(src: str) -> dict:
     return out
 
 
+class SharedConsts(dict):
+    """A file's constants, falling back to the other modules' (`module::NAME`, or a name only one module has)."""
+
+    def __init__(self, own: dict, shared: dict, imports: dict | None = None):
+        super().__init__(own)
+        self.shared, self.imports = shared, imports or {}
+
+    def lookup(self, path: str):
+        parts = path.split("::")
+        if len(parts) == 1 and parts[0] in self:
+            return self[parts[0]]
+        if len(parts) == 1 and (self.imports.get(parts[0]), parts[0]) in self.shared:
+            return self.shared[(self.imports[parts[0]], parts[0])]
+        if len(parts) > 1 and (parts[-2], parts[-1]) in self.shared:
+            return self.shared[(parts[-2], parts[-1])]
+        return self.get(parts[-1], self.shared.get(parts[-1]))
+
+
+def imported_consts(src: str) -> dict:
+    """The constants a file takes from another module by name: `use crate::package::{EXPORT_PARAMS, …};` maps it to `package`."""
+    out = {}
+    for m in re.finditer(r"\buse\s+(?:crate|super|self)::((?:\w+::)*)(\w+)::\{([^}]*)\}", src):
+        for name in re.findall(r"\b([A-Z][A-Z0-9_]*)\b(?!\s+as\b)", m.group(3)):
+            out[name] = m.group(2)
+    for m in re.finditer(r"\buse\s+(?:crate|super|self)::((?:\w+::)*)(\w+)::([A-Z][A-Z0-9_]*)\s*;", src):
+        out[m.group(3)] = m.group(2)
+    return out
+
+
+def shared_consts(engine_src: str) -> dict:
+    """Every module's constants, by (module, name), and by name alone where only one module has it."""
+    out, seen = {}, {}
+    for path in rust_files(engine_src):
+        module = os.path.splitext(os.path.basename(path))[0]
+        if module in ("mod", "lib"):
+            module = os.path.basename(os.path.dirname(path))
+        for name, val in const_tables(drop_test_modules(blank_comments(read_text(path)))).items():
+            out[(module, name)] = val
+            seen.setdefault(name, []).append(val)
+    for name, vals in seen.items():
+        if len(vals) == 1:
+            out[name] = vals[0]
+    return out
+
+
 def resolve(expr: str, consts: dict, kind):
     """`expr` as a string or a list of strings: written out, or a constant of the file that holds one."""
     e = expr.strip()
     val = string_value(e) if kind is str else string_list(e)
     if val is None and re.fullmatch(r"(?:\w+::)*[A-Z][A-Z0-9_]*", e):
-        c = consts.get(e.split("::")[-1])
+        c = consts.lookup(e) if isinstance(consts, SharedConsts) else consts.get(e.split("::")[-1])
         val = c if isinstance(c, kind) else None
     return val
 
@@ -313,16 +358,39 @@ def shortcut_of(expr: str, consts: dict):
     return found[-1] if re.search(r"\bmac(_or|os)?\b|\bcfg!", e) else found[0]
 
 
-def declaring_callees(engine_src: str) -> set:
+def command_types(engine_src: str) -> set:
     """
-    Macros and functions that declare a command: ones whose own definition builds a `CommandSpec`,
-    and macros that expand to one of those. A helper shaped the same way that builds something else
+    The engine's command type: `CommandSpec`, or a struct of its own shaped like one, with an id, a
+    label and what it runs (LoopCraft's `Command`).
+    """
+    out = {"CommandSpec"}
+    for path in rust_files(engine_src):
+        src = blank_comments(read_text(path))
+        for m in re.finditer(r"\bstruct\s+([A-Z][A-Za-z0-9]*)\s*\{", src):
+            end = match_close(src, m.end() - 1)
+            fields = set(re.findall(r"(?:^|[,{]|\bpub(?:\([^)]*\))?)\s*([a-z_]+)\s*:", src[m.end():end])) if end > 0 else set()
+            if {"id", "label", "run"} <= fields:
+                out.add(m.group(1))
+    return out
+
+
+def type_rx(types: set) -> str:
+    return "(?:" + "|".join(sorted(re.escape(t) for t in types)) + ")"
+
+
+def declaring_callees(engine_src: str, types: set | None = None, param_names: dict | None = None) -> set:
+    """
+    Macros and functions that declare a command: ones whose own definition builds a `CommandSpec`
+    (or the engine's own command type, `types`), and macros that expand to one of those. The
+    parameter names of each such function go into `param_names`. A helper shaped the same way that builds something else
     (a preferences entry, a gallery item) is not one, so its ids are not taken for commands.
     """
+    types = types or {"CommandSpec"}
+    ty = type_rx(types)
     macros, fns = {}, set()
     for path in rust_files(engine_src):
         src = blank_comments(read_text(path))
-        if "CommandSpec" not in src and "macro_rules!" not in src:
+        if not any(t in src for t in types) and "macro_rules!" not in src:
             continue
         for m in re.finditer(r"macro_rules!\s+([a-z_][a-z0-9_]*)\s*\{", src):
             end = match_close(src, m.end() - 1)
@@ -335,13 +403,15 @@ def declaring_callees(engine_src: str) -> set:
             brace = src.find("{", close)
             if brace < 0:
                 continue
-            if re.search(r"->\s*(?:Vec<\s*)?(?:\w+::)*CommandSpec\b", src[close:brace]):
+            if re.search(r"->\s*(?:Vec<\s*)?(?:\w+::)*%s\b" % ty, src[close:brace]):
                 fns.add(m.group(1))
+                if param_names is not None:
+                    param_names[m.group(1)] = [a.split(":")[0].strip().lstrip("_") for a in split_args(src[m.end():close])]
         # let c = |id, label, params, run| CommandSpec { … };
         for m in re.finditer(r"\blet\s+([a-z_][a-z0-9_]*)\s*=\s*(?:move\s*)?\|[^|]{0,200}\|", src):
-            if "CommandSpec" in src[m.end():m.end() + 600].split(";")[0]:
+            if re.search(r"\b%s\b" % ty, src[m.end():m.end() + 600].split(";")[0]):
                 fns.add(m.group(1))
-    out = {name + "!" for name, body in macros.items() if "CommandSpec" in body}
+    out = {name + "!" for name, body in macros.items() if re.search(r"\b%s\b" % ty, body)}
     changed = True
     while changed:
         changed = False
@@ -354,8 +424,46 @@ def declaring_callees(engine_src: str) -> set:
     return out | fns
 
 
-def spec_from_args(callee: str, args: list[str], consts: dict):
+# A declaring function's parameters by name: what each one says about the command.
+MENU_PARAMS = ("menu", "location", "place")
+SHORTCUT_PARAMS = ("shortcut", "key", "keys", "accel")
+DOC_PARAMS = ("params", "doc", "args")
+
+
+def menu_path(text: str) -> list[str]:
+    """A menu written as one path: "File/Export/WAV file…" or "Layout › Page Setup"."""
+    return [p.strip() for p in re.split(r"\s*(?:›|/)\s*", text) if p.strip()]
+
+
+def spec_from_named_args(callee: str, args: list[str], names: list[str], consts: dict):
+    """A command from a declaring function whose parameters say what each argument is (`cmd(id, label, menu, shortcut, params, run)`)."""
+    by_name = dict(zip(names, args))
+    cid, label = string_value(by_name.get("id", "")), resolve(by_name.get("label", ""), consts, str)
+    if cid is None or label is None or not ID.match(cid) or not looks_like_label(label):
+        return None
+    spec = {"id": cid, "label": label, "menu": [], "shortcut": "", "params": "{}", "mutates": True, "declaredBy": callee,
+            "paramsKnown": False, "menuKnown": False}
+    for name, arg in by_name.items():
+        if name in MENU_PARAMS:
+            lst = resolve(arg, consts, list)
+            text = resolve(arg, consts, str) if lst is None else None
+            if lst is not None or text is not None:
+                spec["menu"], spec["menuKnown"] = (lst if lst is not None else menu_path(text)), True
+        elif name in SHORTCUT_PARAMS:
+            m = re.fullmatch(r"Some\((.*)\)", arg.strip(), re.S)
+            spec["shortcut"] = shortcut_of(m.group(1) if m else arg, consts) or ""
+        elif name in DOC_PARAMS:
+            doc = resolve(arg, consts, str)
+            if doc is not None:
+                spec["params"], spec["paramsKnown"] = doc, True
+    return spec
+
+
+def spec_from_args(callee: str, args: list[str], consts: dict, names: list[str] | None = None):
     """A command from the arguments of a declaring call (`cmd!(id, label, [menu], shortcut, params, …)`), or None."""
+    # A closure as the last argument (`|s, p| export(s, p)`) splits at its own comma: only arguments after the ones named are extra.
+    if names and "id" in names and "label" in names and len(args) >= len(names):
+        return spec_from_named_args(callee, args, names, consts)
     kind = ""
     if args and re.fullmatch(r"(query|noundo|view|pure)\s+.*", args[0], re.S):
         kind, args[0] = args[0].split(None, 1)
@@ -388,7 +496,11 @@ def spec_from_args(callee: str, args: list[str], consts: dict):
 def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
     """Commands read from the engine crate's source: struct literals, builder calls, and declaring macros or helpers."""
     found: "OrderedDict[str, dict]" = OrderedDict()
-    declaring = declaring_callees(engine_src)
+    types = command_types(engine_src)
+    ty = type_rx(types)
+    param_names: dict = {}
+    declaring = declaring_callees(engine_src, types, param_names)
+    shared = shared_consts(engine_src)
 
     def keep(spec: dict, path: str):
         spec["source"] = os.path.relpath(path, engine_src)
@@ -400,11 +512,12 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
 
     for path in rust_files(engine_src):
         src = drop_test_modules(blank_comments(read_text(path)))
-        if "CommandSpec" not in src and not re.search(r'[a-z_]+!?\(\s*(?:query\s+|noundo\s+)?"[a-z]\w*\.', src):
+        if not any(t in src for t in types) and not re.search(r'[a-z_]+!?\(\s*(?:query\s+|noundo\s+)?"[a-z]\w*\.', src):
             continue
-        consts = const_tables(src)
+        # The file's own constants first, then another module's that a declaration names (`midiio::IMPORT_PARAMS`).
+        consts = SharedConsts(const_tables(src), shared, imported_consts(src))
         # CommandSpec { id: "…", label: "…", menu: &[…], shortcut: …, params: "…", … }
-        for m in re.finditer(r"\bCommandSpec\s*\{", src):
+        for m in re.finditer(r"(?<!struct )\b%s\s*\{" % ty, src):
             end = match_close(src, m.end() - 1)
             if end < 0:
                 continue
@@ -432,7 +545,8 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
             args = split_args(src[m.end():end])
             if len(args) < 2:
                 continue
-            cid, label = string_value(args[0]), string_value(args[1])
+            # The id and label may be the file's constants (`CommandSpec::new(TOGGLE, LABEL, …)`).
+            cid, label = resolve(args[0], consts, str), resolve(args[1], consts, str)
             if cid is None or label is None or not ANY_ID.match(cid):
                 continue
             spec = {"id": cid, "label": label, "menu": [], "shortcut": "", "params": "{}", "mutates": True, "declaredBy": "CommandSpec::new",
@@ -473,8 +587,11 @@ def scan_commands(engine_src: str, notes: list[str]) -> list[dict]:
             end = match_close(src, m.end() - 1)
             if end < 0:
                 continue
-            spec = spec_from_args(callee, split_args(src[m.end():end]), consts)
+            spec = spec_from_args(callee, split_args(src[m.end():end]), consts, param_names.get(callee))
             if spec:
+                # LoopCraft's `no_history(cmd(…))`: a command whose changes are no undo step.
+                if re.search(r"\bno_?(?:history|undo)\s*\(\s*$", src[max(0, m.start() - 40):m.start()]):
+                    spec["mutates"] = False
                 keep(spec, path)
     specs = list(found.values())
     helpers = sorted({s["declaredBy"] for s in specs})
@@ -495,6 +612,8 @@ def load_commands(path: str, notes: list[str]) -> list[dict]:
         if not isinstance(c, dict) or not isinstance(c.get("id"), str) or not c["id"]:
             continue
         menu = c.get("menu")
+        if isinstance(menu, str):
+            menu = menu_path(menu)  # one path, as LoopCraft, FigCraft and SoundCraft list it: "File/Save"
         if not isinstance(menu, list):
             menu = [p for p in re.split(r"\s*›\s*", c.get("location") or "") if p]
         mut = c.get("mutates", c.get("undoable", c.get("journal", True)))
@@ -591,6 +710,17 @@ WIDGETS = [
     ("button", re.compile(r"(?<![\w_])(?:small_)?button\s*\(")),
     ("label", re.compile(r"(?<![\w_])(?:label|heading|strong)\s*\(")),
 ]
+# craft::ui's widgets (craft-libs), which the Craft apps' dialogs are drawn with since WordCraft moved to them: the value
+# is bound by `Bind::bound(&mut x)` or shown from `Bind::given(x)`, and the label is an argument or a `.label(…)` call
+# that follows. A `ComboBox::new` with a `Bind` argument is craft's too (egui's takes none).
+CRAFT_WIDGETS = [
+    ("craft_checkbox", re.compile(r"\bCheckbox::new\s*\(")),
+    ("craft_text", re.compile(r"\bTextField::new\s*\(")),
+    ("craft_number", re.compile(r"\bNumberField::new\s*\(")),
+    ("craft_choice", re.compile(r"\b(?:Select|RadioGroup)::new\s*\(")),
+    ("craft_option", re.compile(r"\bRadio::new\s*\(")),
+    ("craft_field", re.compile(r"\bField::new\s*\(")),
+]
 
 
 def binding_key(expr: str) -> str:
@@ -604,18 +734,86 @@ def binding_key(expr: str) -> str:
     return parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])
 
 
+def bound_key(expr: str) -> str:
+    """The parameter name of a craft::ui binding: `Bind::bound(&mut self.opts.radius)`, `Bind::given(self.name.clone())`."""
+    m = re.fullmatch(r"\s*Bind::\w+\s*\((.*)\)\s*", expr, re.S)
+    inner = m.group(1) if m else expr
+    inner = re.sub(r"(?:\s*\.\s*(?:clone|cloned|copied|to_string|to_owned|as_str|as_deref|unwrap_or_default)\s*\(\s*\))+\s*$", "", inner)
+    m = re.fullmatch(r"\s*Some\s*\((.*)\)\s*", inner, re.S)
+    return binding_key(m.group(1) if m else inner)
+
+
+def builder_calls(body: str, i: int) -> tuple[dict, int]:
+    """The builder calls after a constructor that ends before `i` (`.label(…).range(…)`), up to `.show(` or the
+    expression's end: their arguments by name, and where they end."""
+    calls = {}
+    while True:
+        bm = re.match(r"\s*\.\s*([a-z_]+)\s*\(", body[i:])
+        if not bm or bm.group(1) == "show":
+            return calls, i
+        bend = match_close(body, i + bm.end() - 1)
+        if bend < 0:
+            return calls, i
+        calls.setdefault(bm.group(1), body[i + bm.end():bend])
+        i = bend + 1
+
+
+def craft_label(expr: str):
+    """The text of a craft::ui label argument (`Label::from(tl!("Size:"))`, `lab("Style:")`), without its colon, or None."""
+    txt = first_string(expr) if expr else None
+    txt = txt.rstrip(": ") if txt else txt
+    return txt if txt and looks_like_label(txt) else None
+
+
 def scan_function_widgets(body: str, known_ids: set) -> dict:
     """The widgets a function draws, in order, and the commands it names."""
     hits = []
-    for kind, pat in WIDGETS:
+    for kind, pat in WIDGETS + CRAFT_WIDGETS:
         for m in pat.finditer(body):
             end = match_close(body, m.end() - 1)
             if end < 0:
                 continue
-            hits.append((m.start(), kind, split_args(body[m.end():end]), end))
+            args = split_args(body[m.end():end])
+            if kind == "combo" and any(a.strip().startswith("Bind::") for a in args):
+                kind = "craft_choice"
+            hits.append((m.start(), kind, args, end))
     hits.sort(key=lambda h: h[0])
-    widgets, last_label, pending_combo = [], "", None
+    widgets, last_label, pending_combo, pending_group, chain_end = [], "", None, None, -1
     for pos, kind, args, end in hits:
+        # A craft widget's own `.label(…)` is not a label of the widget after it.
+        if pos < chain_end:
+            continue
+        if kind.startswith("craft_"):
+            calls, chain_end = builder_calls(body, end + 1)
+            bind = next((n for n, a in enumerate(args) if a.strip().startswith("Bind::")), None)
+            own = craft_label(args[0]) if bind != 0 and args else None
+            label = own or craft_label(calls.get("label", "")) or ""
+            if kind == "craft_field":
+                last_label = label or last_label
+                continue
+            if kind == "craft_option":
+                # `Radio::new("square".to_string())`: the value, without the conversion around it.
+                raw = re.sub(r"(?:\s*\.\s*(?:to_string|to_owned|into)\s*\(\s*\))+\s*$", "", args[0]) if args else ""
+                m = re.fullmatch(r"\s*String::from\s*\((.*)\)\s*", raw, re.S)
+                value = string_value(m.group(1) if m else raw) if raw else None
+                text = label or value
+                target = pending_group
+                if target is None:
+                    target = {"kind": "choice", "label": last_label, "key": "", "options": []}
+                    widgets.append(target)
+                    pending_group = target
+                if text and len(target["options"]) < 60:
+                    target["options"].append({"label": text, "value": (value if value is not None else text)[:60]})
+                continue
+            w = {"kind": kind[len("craft_"):], "label": label or last_label, "key": bound_key(args[bind]) if bind is not None else "", "options": []}
+            rng = re.match(r"\s*(?:f64::from\()?(-?[\d._]+)(?:f32|f64|u8|i32|u32|usize)?\)?\s*\.\.=?\s*(?:f64::from\()?(-?[\d._]+)", calls.get("range", ""))
+            if rng:
+                w["min"], w["max"] = rng.group(1).replace("_", ""), rng.group(2).replace("_", "")
+            pending_group = w if kind == "craft_choice" else None
+            pending_combo = None
+            last_label = "" if w["label"] == last_label else last_label
+            widgets.append(w)
+            continue
         if kind == "label":
             txt = first_string(args[0]) if args else None
             if txt and looks_like_label(txt.rstrip(":")):
@@ -1022,7 +1220,7 @@ def field_ui(i: int, w: dict) -> str:
         return f'''            Text({kt(label)} + ": " + (kotlin.math.round(f{i} * 100f) / 100f), style = MaterialTheme.typography.labelLarge)
             Slider(f{i}, {{ f{i} = it }}, valueRange = minOf({lo}, {hi})..maxOf({lo}, {hi}))
 '''
-    if k == "choice":
+    if k == "choice" and w["options"]:
         chips = "".join(f"                FilterChip(f{i} == {kt(o['value'])}, {{ f{i} = {kt(o['value'])} }}, label = {{ Text({kt(o['label'])}) }})\n" for o in w["options"][:40])
         return f'''            Text({kt(label)}, style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {{
@@ -1941,17 +2139,26 @@ class CoverageTest {
 val KNOWN_BARE_FORMS: Set<String> = setOf(__BARE__)
 '''
 
-BUILD_KTS = r'''// Generated by egui2compose. Desktop (JVM) only as generated: add androidTarget() and the iOS
-// targets with the platform bindings when the FFI crate exists (the playbook, phases 1 and 9).
+BUILD_KTS = r'''// Generated by egui2compose: the desktop (JVM), Android and iOS, all on the recorded command list
+// (FixtureTransport) until the FFI crate and its platform bindings exist (the playbook, phases 1 and 9).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.androidApplication)
 }
 
 kotlin {
     jvm()
+    androidTarget()
+    // Built on a Mac only; elsewhere Gradle skips them (kotlin.native.ignoreDisabledTargets).
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "LokiApp"
+            isStatic = true
+        }
+    }
     sourceSets {
         commonMain.dependencies {
             implementation("com.appthere.loki:kit")
@@ -1967,6 +2174,9 @@ kotlin {
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.swing)
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
         jvmTest.dependencies {
             implementation(kotlin("test"))
         }
@@ -1976,6 +2186,91 @@ kotlin {
 compose.desktop {
     application { mainClass = "__PKG__.MainKt" }
 }
+
+android {
+    namespace = "__PKG__"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "__PKG__"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+    // The recorded command list, which MainActivity opens with.
+    sourceSets["main"].assets.srcDir("src/jvmMain/resources")
+}
+'''
+
+ANDROID_MANIFEST = r'''<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated by egui2compose. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label=__LABEL__ android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- Resizing the window (a Chromebook, split screen, rotation) must not recreate the activity: once there is an
+             engine, the open document lives in its session. -->
+        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|layoutDirection|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+'''
+
+MAIN_ACTIVITY_KT = r'''package __PKG__
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+
+// Generated by egui2compose. Until the FFI crate exists this opens the UI on the recorded command
+// list (the app's assets); replace FixtureTransport with the platform binding (the playbook, phase 1).
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val commands = runCatching { assets.open("engine-commands.json").bufferedReader().use { it.readText() } }.getOrDefault("[]")
+        setContent { App(FixtureTransport(commands)) }
+    }
+}
+'''
+
+IOS_MAIN_KT = r'''@file:OptIn(ExperimentalForeignApi::class)
+
+package __PKG__
+
+import androidx.compose.ui.window.ComposeUIViewController
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSBundle
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.stringWithContentsOfFile
+import platform.UIKit.UIViewController
+
+// Generated by egui2compose. Until the FFI crate exists this opens the UI on the recorded command
+// list, which the Xcode host app copies into its bundle as engine-commands.json; replace
+// FixtureTransport with the platform binding (the playbook, phase 9).
+
+/** Called from the Xcode host app: the whole app. */
+fun MainViewController(): UIViewController {
+    val path = NSBundle.mainBundle.pathForResource("engine-commands", "json")
+    val commands = path?.let { NSString.stringWithContentsOfFile(it, NSUTF8StringEncoding, null) } ?: "[]"
+    return ComposeUIViewController { App(FixtureTransport(commands)) }
+}
+'''
+
+CHECK_SH = r'''#!/bin/sh
+# Generated by egui2compose. Every check for __NAME__'s Compose front end. Needs Loki Kit's build beside
+# it (__KIT_BUILD__), the Android SDK (ANDROID_HOME) and JDK 17 or later. On Linux, run it under
+# `xvfb-run --auto-servernum` when there is no display.
+set -eu
+cd "$(dirname "$0")/.."
+# The coverage and dialog tests run on the JVM. They don't build what is only for Android, so its Kotlin is
+# compiled, and its manifest and resources are processed. iOS builds on a Mac only.
+./gradlew :app:jvmTest :app:compileDebugKotlinAndroid :app:processDebugResources --console=plain
 '''
 
 SETTINGS_KTS = r'''// Generated by egui2compose.
@@ -2011,6 +2306,7 @@ ROOT_BUILD_KTS = r'''plugins {
     alias(libs.plugins.kotlinSerialization) apply false
     alias(libs.plugins.composeMultiplatform) apply false
     alias(libs.plugins.composeCompiler) apply false
+    alias(libs.plugins.androidApplication) apply false
 }
 '''
 
@@ -2102,9 +2398,9 @@ def gen_report(model: dict, notes: list[str]) -> str:
         L.append("")
         L.append("\"Names matched\" counts the controls whose guessed parameter name appears in the command's params doc. A low count means the dialog's OK button will send keys the command does not know: fix the names in the generated file. A dialog with no command is hidden from the menu; bind it by naming a command in `dialog-commands.json` beside the project and regenerating.\n")
     L.append("## Next\n")
-    L.append("1. Replace `app/src/jvmTest/resources/engine-commands.json` with the engine's own `engine.commands` output and run `gradle :app:jvmTest`. The coverage test's lines are the to-do list.")
+    L.append("1. Replace `app/src/jvmTest/resources/engine-commands.json` with the engine's own `engine.commands` output and run `scripts/check.sh` (the JVM tests and the Android compile). The coverage test's lines are the to-do list.")
     L.append("2. Follow `docs/kmp-responsive-ui-playbook.md` in Loki Text from phase 1 (the FFI crate). Phases 3 and 4 are what this script did.")
-    L.append("3. Look at it: `LOKI_SHOTS=/tmp/shots gradle :app:jvmTest --tests '*CoverageTest*' --rerun`.")
+    L.append("3. Look at it: `LOKI_SHOTS=/tmp/shots ./gradlew :app:jvmTest --tests '*CoverageTest*' --rerun`.")
     return "\n".join(L) + "\n"
 
 
@@ -2195,6 +2491,26 @@ def write(path: str, text: str):
         f.write(text)
 
 
+def xml_attr(s: str) -> str:
+    """A quoted XML attribute value."""
+    return '"' + s.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;") + '"'
+
+
+WRAPPER_FILES = ("gradlew", "gradlew.bat", os.path.join("gradle", "wrapper", "gradle-wrapper.jar"), os.path.join("gradle", "wrapper", "gradle-wrapper.properties"))
+
+
+def copy_wrapper(kit_build: str, out: str):
+    """The kit build's Gradle wrapper, so the project builds with the Gradle the kit does and needs none installed."""
+    for name in WRAPPER_FILES:
+        src = os.path.join(kit_build, name)
+        if os.path.isfile(src):
+            os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True)
+            shutil.copyfile(src, os.path.join(out, name))
+    gradlew = os.path.join(out, "gradlew")
+    if os.path.isfile(gradlew):
+        os.chmod(gradlew, 0o755)
+
+
 def emit(model: dict, args, notes: list[str]):
     out = os.path.abspath(args.out)
     pkg = args.package or "com.appthere.loki." + re.sub(r"[^a-z0-9]", "", model["repoName"].lower())
@@ -2251,6 +2567,13 @@ def emit(model: dict, args, notes: list[str]):
           .replace("__BARE__", kt_list(bare))
           .replace("__EXTRA_NAMED__", " +\n            PANEL_COMMANDS + STATE_COMMANDS" if workspace else ""))
     write(os.path.join(out, "app", "build.gradle.kts"), BUILD_KTS.replace("__PKG__", pkg))
+    write(os.path.join(out, "app", "src", "androidMain", "AndroidManifest.xml"), ANDROID_MANIFEST.replace("__LABEL__", xml_attr(model["name"])))
+    write(os.path.join(out, "app", "src", "androidMain", "kotlin", *pkg.split("."), "MainActivity.kt"), MAIN_ACTIVITY_KT.replace("__PKG__", pkg))
+    write(os.path.join(out, "app", "src", "iosMain", "kotlin", *pkg.split("."), "MainViewController.kt"), IOS_MAIN_KT.replace("__PKG__", pkg))
+    check = os.path.join(out, "scripts", "check.sh")
+    write(check, CHECK_SH.replace("__NAME__", re.sub(r"[^\w .-]", "", model["name"])).replace("__KIT_BUILD__", re.sub(r"[^\w ./-]", "", rel(kit_build))))
+    os.chmod(check, 0o755)
+    copy_wrapper(kit_build, out)
     write(os.path.join(out, "settings.gradle.kts"), SETTINGS_KTS.replace("__SLUG__", kt(re.sub(r"[^a-z0-9-]", "-", model["repoName"].lower()) + "-compose"))
           .replace("__CATALOG__", kt(rel(os.path.join(kit_build, "gradle", "libs.versions.toml")))).replace("__KIT_BUILD__", kt(rel(kit_build))))
     write(os.path.join(out, "build.gradle.kts"), ROOT_BUILD_KTS)

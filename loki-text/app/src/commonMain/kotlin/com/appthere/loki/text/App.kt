@@ -67,7 +67,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
@@ -116,9 +115,6 @@ import kotlinx.serialization.json.put
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.key
-
-/** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
-expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 
 /** The commands the File menu writes a file with, and the extension each one's file gets. */
 private val EXPORT_EXTENSIONS = mapOf("file.exportPdf" to ".pdf", "file.exportPng" to ".png", "file.saveTemplate" to ".dotx")
@@ -215,58 +211,9 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
 
-/**
- * Asks the user for a file path: an existing file to open, or (when [save]) a destination.
- * Null when cancelled or when the platform has no picker yet. Blocks; call off the UI thread.
- */
-expect fun pickFile(save: Boolean, suggestedName: String = "", failed: (String) -> Unit): String?
-
 /** Clipboards round-trip text with different line endings and trailing newlines; ignore those. */
 private fun sameClipboardText(a: String, b: String) =
     a.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') == b.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
-
-/**
- * Called after the engine has written [path]. Android and iOS copy it to the file the person picked; the desktop picked
- * a real path, so there is nothing to do. Null when the file is where they put it, else why it isn't, to be shown.
- * Blocks; call off the UI thread.
- */
-expect fun publishFile(path: String, document: Boolean): String?
-
-/**
- * Called before the engine writes the document to [path]: marks it as not yet in the person's file, so a later run knows
- * if this one ends first. Answers how to take that back, or null when it can't be marked, and then nothing is written.
- */
-expect fun preparePublish(path: String): (() -> Unit)?
-
-/** The person gave up the changes in the document at [path]: opening it again fetches their file. */
-expect fun discardUnpublished(path: String)
-
-/**
- * Does the file at [path] hold what never got to the person's file: a staged copy left by a save that failed, or was cut
- * off, which a later run has opened again?
- */
-expect fun hasUnpublishedChanges(path: String): Boolean
-
-/**
- * The copy to open for a window brought back on [path] after the app was ended: fetched afresh, or the version that never
- * reached the person's file. [path] itself where it is the file; null when it can't be had.
- */
-expect fun reopenedCopy(path: String): String?
-
-/** A fresh temporary path for the PDF that a print job sends, writable by the engine. Call off the UI thread. */
-expect fun printJobPath(): String
-
-/**
- * Hands the PDF at [path] to the platform's print service (Android's print dialog, the desktop's
- * print handler). Returns why it couldn't, or null once the job has been handed over. Call off the UI thread.
- */
-expect fun printPdf(path: String, jobName: String): String?
-
-/** The system clipboard's text, or null when it has none (or the platform has no binding yet). */
-expect fun clipboardText(): String?
-
-/** Puts [text] on the system clipboard. */
-expect fun setClipboardText(text: String)
 
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
@@ -298,13 +245,13 @@ fun App(
     val scale = UiSize.scale
     // The interface language: the saved choice, or the system's; the kit's words follow it too.
     LaunchedEffect(Unit) {
-        KitText.translate = ::tr
+        I18n.source = LokiTextTranslations
         if (I18n.version == 0) I18n.load(AppSettings.value.language)
     }
     // A picked file that couldn't be got ready; may be told from another thread. Shown inside the app's theme.
     val pickFailure = remember { mutableStateOf<String?>(null) }
     val pickFailed: (String) -> Unit = remember { { pickFailure.value = it } }
-    CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale), LocalPickFailed provides pickFailed) {
+    CompositionLocalProvider(LocalDensity provides Density(device.density * scale, device.fontScale), LocalPickFailed provides pickFailed, LocalCommandIcon provides drawRibbonIcon) {
         AppContent(closeRequest, onClose, initialPath, onNewWindow, titleBar, menuBridge, startScreen, windowHost, device, restoredWindow, pickFailure)
     }
 }
@@ -564,7 +511,7 @@ private fun AppContent(
         val saved = AppSettings.value
         engineLock.withLock {
             withContext(Dispatchers.Default) {
-                engine.applyCustomization(saved, builtInKeys(catalog))
+                engine.applyCustomization(saved.ribbon, saved.keys, builtInKeys(catalog))
                 runCatching { engine.uiRequests() }
             }
         }
@@ -1047,7 +994,7 @@ private fun AppContent(
             if (snap.path != null || snap.dirty) unreached = null
             windowHost?.setDocument(snap.path ?: unreached)
         }
-        snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), documentSource(p)) } }
+        snap.path?.let { p -> if (AppSettings.value.recents.firstOrNull()?.path != p) AppSettings.update { it.withRecent(p, nowMillis(), PlatformFiles.source(p)) } }
         pages = snap.pages
         if (snap.layoutFailed) status = tr(PAGES_NOT_SHOWN)
         else if (status == tr(PAGES_NOT_SHOWN)) status = ""
@@ -1193,7 +1140,7 @@ private fun AppContent(
     // Asks for a template file, then makes a document from it.
     fun browseTemplate() {
         scope.launch {
-            val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+            val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
             newFromTemplate(TemplateChoice.File(path, path.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')))
         }
     }
@@ -1371,7 +1318,7 @@ private fun AppContent(
         params: JsonObject = JsonObject(emptyMap()),
     ) {
         val c = catalogById[id] ?: return
-        val path = withContext(Dispatchers.IO) { pickFile(save = true, suggestedName = name, failed = pickFailed) } ?: return
+        val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = true, suggestedName = name, failed = pickFailed) } ?: return
         executeFromUi(c, JsonObject(params + ("path" to JsonPrimitive(path))), showResult = false)?.let { status = it }
     }
 
@@ -1608,8 +1555,8 @@ private fun AppContent(
     val pickTableTool: (String?) -> Unit = ::setTableTool
     // About, printing, the document, other windows, languages, recovery copies and templates.
     val fileDialogs: @Composable () -> Unit = {
-        if (showAbout) AboutDialog { showAbout = false }
-        if (showUpdates) UpdatesDialog { showUpdates = false }
+        if (showAbout) AboutDialog(lokiTextAbout()) { showAbout = false }
+        if (showUpdates) UpdatesDialog(APP_NAME, APP_VERSION, updateAdvice(appPlatform)) { showUpdates = false }
         if (printDialog) PrintDialog(
             preview = { page ->
                 engineLock.withLock {
@@ -1634,7 +1581,7 @@ private fun AppContent(
             exportCopyDialog = false
             scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
         }, onDismiss = { exportCopyDialog = false })
-        if (languageDialog) LanguageDialog(onPick = { code ->
+        if (languageDialog) LanguageDialog(AppSettings.value.language, onPick = { code ->
             languageDialog = false
             AppSettings.update { it.copy(language = code) }
             scope.launch { I18n.load(code) }
@@ -1671,7 +1618,7 @@ private fun AppContent(
         // The form opens once the current values it starts with have been read (a moment, or none for most commands).
         val formStart = formInitial
         commandForm?.let { c ->
-            if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> pickFile(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
+            if (formStart != null && formStart.first == c.id) CommandFormDialog(c, pickFile = { save -> PlatformFiles.pick(save, failed = pickFailed) }, writesFile = ::writesFile, run = { params -> executeFromUi(c, params) }, onDismiss = { commandForm = null }, initial = formStart.second)
         }
         commandResult?.let { (c, result) ->
             ResultDialog(c, result, onChange = if (c.hasParams) ({ commandResult = null; commandForm = c }) else null, onDismiss = { commandResult = null })
@@ -1850,27 +1797,24 @@ private fun AppContent(
     }
     val startScreenView: @Composable () -> Unit = {
         if (start) StartScreen(
-            recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = ::recentAvailable, now = nowMillis(),
+            appName = APP_NAME,
+            recents = remember(recentsRevision, start) { AppSettings.value.recents }, exists = PlatformFiles::available, now = nowMillis(),
             recoveryCopies = recovery.copies, onRestore = ::restoreCopy, onDiscard = ::discardCopy,
-            personalTemplates = personalTemplates,
             onNew = { start = false },
-            onTemplate = ::newFromTemplate,
-            onBrowseTemplate = ::browseTemplate,
-            onMoreTemplates = { templateDialog = true },
             onOpen = {
                 scope.launch {
                     // Cancelling the picker leaves the start screen where it is.
-                    val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+                    val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
                     start = false
                     openHere(path)
                 }
             },
             onOpenRecent = { r ->
                 scope.launch {
-                    val path = withContext(Dispatchers.IO) { materializeRecent(r) }
+                    val path = withContext(Dispatchers.IO) { PlatformFiles.reopen(r) }
                     if (path == null) {
                         // Out of reach for now is not gone: it stays listed.
-                        if (recentAvailable(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
+                        if (PlatformFiles.available(r)) openFailure = tr("That file couldn't be read. It may be out of reach just now. If it has been moved or deleted, use Remove.")
                         else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
                         return@launch
                     }
@@ -1879,6 +1823,7 @@ private fun AppContent(
                 }
             },
             onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
+            templates = { TemplateGallery(personalTemplates, ::newFromTemplate, ::browseTemplate, limit = 4, onMore = { templateDialog = true }) },
             modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
         )
     }
@@ -1904,7 +1849,7 @@ private fun AppContent(
     LaunchedEffect(screen) { peekRibbon = false }
     val chrome = !screen.immersive
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
-    val keytips = remember { KeytipState() }
+    val keytips = remember { keytipState() }
     SideEffect {
         keytips.onCommand = { id -> sendAny(id) }
         keytips.onSearch = { sendAny("tools.search") }
@@ -1913,14 +1858,8 @@ private fun AppContent(
     }
     // A click on the page ends keytips, as any key they don't use does.
     LaunchedEffect(selection) { keytips.off() }
-    // While keytips show, the keyboard comes to the window itself rather than the page: a page taking text hands printable
-    // keys to the system's text input first (Android), so the letters would be typed instead of choosing. Focus goes
-    // back to the page when they end.
     val keytipFocus = remember { FocusRequester() }
-    val keytipsOn = keytips.phase != KeytipPhase.Off
-    LaunchedEffect(keytipsOn) {
-        runCatching { if (keytipsOn) keytipFocus.requestFocus() else if (!start) pageFocusRef[0]?.requestFocus() }
-    }
+    KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
     Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
@@ -1957,7 +1896,7 @@ private fun AppContent(
             }
         // Collapsed, the ribbon's tab bar holds these, and the row of their own goes too.
         } else if (chrome && sizeClass == SizeClass.Expanded && !RibbonCollapse.collapsed) Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) { quickAccess() }
-        if (chrome || peekRibbon) Ribbon(
+        if (chrome || peekRibbon) LokiRibbon(
             tabs = shownRibbon,
             styles = styles,
             state = commandState,

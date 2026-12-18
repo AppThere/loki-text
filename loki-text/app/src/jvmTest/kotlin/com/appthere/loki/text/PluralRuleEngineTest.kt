@@ -1,5 +1,6 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.plural
 import com.appthere.loki.text.engine.Engine
 import kotlin.test.Test
 import kotlin.test.assertEquals

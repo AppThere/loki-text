@@ -1,3 +1,0 @@
-headers = loki.h
-package = com.appthere.loki.text.native
-headerFilter = loki.h
