@@ -2,8 +2,8 @@
 xtask = "run --package xtask --"
 
 # GNU ld with LTO exhausts memory on small machines and hangs; lld links the same code in a
-# fraction of the memory.
-[target.aarch64-unknown-linux-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+# fraction of the memory. x86_64 only: the Release workflow's Linux aarch64 runner
+# (ubuntu-22.04-arm) has no lld, and cc fails with "cannot find 'ld'" when asked for it. To use
+# lld on an aarch64 machine, set this in ~/.cargo/config.toml there instead.
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-fuse-ld=lld"]
