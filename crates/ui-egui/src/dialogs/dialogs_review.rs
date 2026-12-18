@@ -444,9 +444,9 @@ const TABS: [u8; 3] = [0, 1, 2];
 
 fn tab_name(tab: u8) -> Label {
     match tab {
-        0 => Label::from(tl!("AutoCorrect").to_string()),
+        0 => Label::from(tl!("Typing Corrections").to_string()),
         1 => Label::from(tl!("AutoFormat As You Type").to_string()),
-        _ => Label::from(tl!("Math AutoCorrect").to_string()),
+        _ => Label::from(tl!("Math Corrections").to_string()),
     }
 }
 
@@ -618,13 +618,13 @@ impl WordForm for AutoCorrectForm {
     }
 
     fn title(&self) -> Label {
-        Label::from(tl!("AutoCorrect").to_string())
+        Label::from(tl!("Typing Corrections").to_string())
     }
 
     fn body(&mut self, ui: &mut Ui, _cx: &mut FormCx<'_, '_>, _asks: &mut Vec<Asks>) -> bool {
         Stack::new().show(ui, |ui, _| {
             let source = keyed(&TABS, |t: &u8| *t);
-            let strip = TabStrip::new(Label::from(tl!("AutoCorrect Options").to_string()))
+            let strip = TabStrip::new(Label::from(tl!("Typing Correction Options").to_string()))
                 .kind(TabKind::Text)
                 .shown(self.tab)
                 .natural_height(true)
@@ -771,7 +771,7 @@ mod tests {
         if let Some(host) = h.state_mut().dialog_host.get_mut::<FormHost<AutoCorrectForm>>() {
             host.form_mut().from = "zzz".to_string();
         } else {
-            panic!("the AutoCorrect form is open");
+            panic!("the typing corrections form is open");
         }
         for _ in 0..2 {
             h.step();

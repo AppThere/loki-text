@@ -75,7 +75,7 @@ pub(super) fn references(row: &mut RibbonRow<'_>, app: &mut WordApp) {
     });
     row.group(RibbonGroup::new("Research", crate::tl!("Research"), IconId::new("researcher").into()), |ui| {
         Button::command(CommandRef::with_params("references.researcher", json!({})))
-            .label(crate::tl!("Researcher"))
+            .label(crate::tl!("Research Sources"))
             .icon(IconId::new("researcher"))
             .arrangement(Arrangement::Stacked)
             .show(ui);

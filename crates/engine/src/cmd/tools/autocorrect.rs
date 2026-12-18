@@ -439,7 +439,7 @@ pub(super) fn autocorrect_options(s: &mut Session, v: &Value) -> CmdResult {
         }
         ac.entries.retain(|(a, _)| a != f);
         if ac.entries.len() >= MAX_ENTRIES {
-            return Err(CmdError::Params("too many AutoCorrect entries".into()));
+            return Err(CmdError::Params("too many typing corrections".into()));
         }
         ac.entries.push((f.to_string(), t.to_string()));
         ac.removed.retain(|r| r != f);
@@ -450,7 +450,7 @@ pub(super) fn autocorrect_options(s: &mut Session, v: &Value) -> CmdResult {
         if AUTOCORRECT.iter().any(|(a, _)| *a == f) && !ac.removed.iter().any(|r| r == f) {
             ac.removed.push(f.to_string());
         } else if n == ac.entries.len() {
-            return Err(CmdError::Params(format!("no AutoCorrect entry {f:?}")));
+            return Err(CmdError::Params(format!("no typing correction {f:?}")));
         }
     }
     if let Some(e) = p::str(v, "addException") {

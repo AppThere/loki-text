@@ -271,9 +271,9 @@ fn rows(app: &mut WordApp, ui: &mut Ui) {
             item(app, ui, "Distribute Columns", "table.distributeColumns", json!({}));
         }
         if pick == TablePick::Table {
-            let _ = Menu::submenu_row(ui, tl!("AutoFit").to_string(), |ui, _cx| {
-                item(app, ui, "AutoFit Contents", "table.autofit", json!({"mode": "contents"}));
-                item(app, ui, "AutoFit Window", "table.autofit", json!({"mode": "window"}));
+            let _ = Menu::submenu_row(ui, tl!("Fit Table").to_string(), |ui, _cx| {
+                item(app, ui, "Fit to Contents", "table.autofit", json!({"mode": "contents"}));
+                item(app, ui, "Fit to Window", "table.autofit", json!({"mode": "window"}));
                 item(app, ui, "Fixed Column Width", "table.autofit", json!({"mode": "fixed"}));
             });
         }

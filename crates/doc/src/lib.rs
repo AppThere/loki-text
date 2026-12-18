@@ -71,7 +71,7 @@ pub use table::{Cell, Row, Table};
 
 mod review;
 
-pub use review::{AUTO_TEXT_GALLERY, BuildingBlock, Comment, QUICK_PARTS_GALLERY, Revision, RevisionKind};
+pub use review::{AUTO_TEXT_GALLERY, BuildingBlock, Comment, QUICK_PARTS_CONTROL_GALLERY, QUICK_PARTS_GALLERY, Revision, RevisionKind};
 
 mod block;
 mod compare;

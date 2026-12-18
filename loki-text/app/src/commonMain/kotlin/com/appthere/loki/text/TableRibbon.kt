@@ -86,7 +86,7 @@ internal val CELL_ALIGNS = listOf(
 internal fun cellAlignLabel(value: String): String =
     "Align " + value.replace(Regex("([A-Z])"), " $1").split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercaseChar() } }
 
-private val AUTOFIT = listOf("AutoFit Contents" to "contents", "AutoFit Window" to "window", "Fixed Column Width" to "fixed")
+private val AUTOFIT = listOf("Fit to Contents" to "contents", "Fit to Window" to "window", "Fixed Column Width" to "fixed")
 
 private val TABLE_BORDER_KINDS = listOf(
     "All Borders" to "all", "Outside Borders" to "outside", "Inside Borders" to "inside",
@@ -239,7 +239,7 @@ fun TableLayoutGroup(group: String, items: List<RibbonItem>, env: RibbonEnv) {
             }
             "Cell Size" -> {
                 val table = state.table
-                IconMenuButton("table.autofit", env.label("table.autofit", "AutoFit"), AUTOFIT.map { it.first }, null, env.reason("table.autofit"), ButtonSize.Big) { i ->
+                IconMenuButton("table.autofit", env.label("table.autofit", "Fit Table"), AUTOFIT.map { it.first }, null, env.reason("table.autofit"), ButtonSize.Big) { i ->
                     val mode = AUTOFIT.getOrNull(i)?.second ?: return@IconMenuButton
                     env.onRunWith("table.autofit", buildJsonObject { put("mode", mode) })
                 }
