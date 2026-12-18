@@ -1,0 +1,19 @@
+# The C ABI every Craft front end of this kind has (each app's ffi/include/loki.h), bound once for every iOS app on the
+# kit: the declarations are below, so no app's header is needed to build the kit. The app's framework links its own
+# engine library (linkerOpts "-l<name>_ffi"), which must define all seven functions; one whose pages are never drawn
+# in strips can answer NULL from loki_render_slice.
+package = com.appthere.loki.kit.abi
+---
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct LokiSession LokiSession;
+
+LokiSession *loki_session_new(void);
+void loki_session_free(LokiSession *s);
+char *loki_call(LokiSession *s, const char *method, const char *params_json);
+void loki_string_free(char *p);
+uint8_t *loki_render_page(LokiSession *s, uint32_t page, float scale, uint32_t *width, uint32_t *height, uint32_t *pages);
+uint8_t *loki_render_slice(LokiSession *s, uint32_t page, float scale, uint32_t top, uint32_t rows,
+                           uint32_t *width, uint32_t *height, uint32_t *pages);
+void loki_buffer_free(uint8_t *p, size_t len);

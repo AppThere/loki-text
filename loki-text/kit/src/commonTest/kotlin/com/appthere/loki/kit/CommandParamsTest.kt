@@ -73,6 +73,13 @@ class CommandParamsTest {
         assertEquals(FieldKind.Json, items.kind)
         assertEquals(json("""["a","b"]"""), fieldValue(items, """["a", "b"]"""))
         assertTrue(runCatching { fieldValue(items, "[oops") }.isFailure)
+        // A bare word in a field that also takes JSON goes as text: unquoted, it wouldn't be JSON.
+        val color = form("""{"color": "#FFFF00" | "none" | {theme, tint}}""").field("color")
+        assertEquals(FieldKind.Json, color.kind)
+        assertEquals(JsonPrimitive("#00B050"), fieldValue(color, "#00B050"))
+        assertEquals(JsonPrimitive("B4 (ISO)"), fieldValue(color, "B4 (ISO)"))
+        assertEquals(JsonPrimitive(2L), fieldValue(color, "2"))
+        assertEquals(json("""{"theme":4}"""), fieldValue(color, """{"theme": 4}"""))
         assertEquals(FieldKind.Number, form("""{"level": 0-8}""").field("level").kind)
         assertEquals(FieldKind.Number, form("""{"width"?: pt, "count": n}""").field("width").kind)
     }

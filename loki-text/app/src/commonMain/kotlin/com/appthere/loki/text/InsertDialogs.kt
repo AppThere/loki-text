@@ -85,7 +85,7 @@ fun InsertDialogView(dialog: InsertDialog, onSubmit: (JsonObject) -> Unit, onDis
                         )
                         if (f.browse) TextButton({
                             scope.launch {
-                                val p = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) }
+                                val p = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) }
                                 if (p != null) { values[f.key] = p; version++ }
                             }
                         }) { Text(tr("Browse…")) }

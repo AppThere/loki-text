@@ -13,10 +13,18 @@ group = "com.appthere.loki"
 version = "0.1.0"
 
 kotlin {
+    // Declared before the targets and the javaMain edges below, which would otherwise switch the default hierarchy off
+    // and leave iosMain out of the iOS compilations.
+    applyDefaultHierarchyTemplate()
     jvm()
     androidTarget()
-    iosArm64()
-    iosSimulatorArm64()
+    // The engine's C ABI, bound once for every app (src/nativeInterop/cinterop/lokiAbi.def, CinteropSession.kt). The
+    // app's framework links the engine library.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.compilations.getByName("main").cinterops.create("lokiAbi") {
+            definitionFile.set(file("src/nativeInterop/cinterop/lokiAbi.def"))
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -32,13 +40,22 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        // Shared by the desktop and Android: the engine's binding through JNA (JnaSession.kt) and the kept settings'
+        // files (FileSettingsStore.kt).
+        val javaMain by creating { dependsOn(commonMain.get()) }
+        jvmMain { dependsOn(javaMain) }
+        androidMain { dependsOn(javaMain) }
         jvmMain.dependencies {
             // The off-screen screenshot runner draws with the desktop's Skia.
             implementation(compose.desktop.currentOs)
+            implementation(libs.jna)
         }
         androidMain.dependencies {
             // Ink drawn straight to the display's front buffer while a pen moves (InkLayer.android.kt).
             implementation(libs.graphics.core)
+            // The document pickers' activity results (UsersFiles.android.kt).
+            implementation(libs.androidx.activity.compose)
+            implementation("${libs.jna.android.get()}@aar")
         }
     }
 }

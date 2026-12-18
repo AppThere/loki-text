@@ -1,5 +1,10 @@
 package com.appthere.loki.text
 
+import com.appthere.loki.kit.KeytipPhase
+import com.appthere.loki.kit.KeytipControl
+import com.appthere.loki.kit.KeytipState
+import com.appthere.loki.kit.assignKeytips
+import com.appthere.loki.kit.tabKeytips
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,13 +30,13 @@ class KeytipsTest {
     }
 
     @Test fun tabsHaveTheDesktopsLettersAndToolTabsJAndADigit() {
-        val t = tabKeytips(listOf("Home", "Insert", "Table Layout", "Picture Format", "SmartArt Design"))
+        val t = tabKeytips(listOf("Home", "Insert", "Table Layout", "Picture Format", "SmartArt Design"), TAB_KEYTIPS)
         assertEquals("H", t["Home"]); assertEquals("N", t["Insert"]); assertEquals("JL", t["Table Layout"])
         assertEquals(setOf("J1", "J2"), setOf(t["Picture Format"], t["SmartArt Design"]))
     }
 
     @Test fun toolbarNumbersAreReachedBesideTheTabLettersAndControlsWithTheirTab() {
-        val k = KeytipState()
+        val k = keytipState()
         var ran = ""
         k.controls += KeytipControl("Save", fixed = "1") { ran = "save" }
         k.controls += KeytipControl("Bold") { ran = "bold" }
@@ -48,7 +53,7 @@ class KeytipsTest {
     }
 
     @Test fun aGreyedOutControlKeepsItsLetterAndDoesNothing() {
-        val k = KeytipState()
+        val k = keytipState()
         var ran = false
         val cut = KeytipControl("Cut") { ran = true }.also { it.enabled = false }
         k.controls += cut
@@ -58,7 +63,7 @@ class KeytipsTest {
         k.type('C'); assertTrue(!ran); assertEquals(KeytipPhase.Off, k.phase)
     }
 
-    private fun tabsShowing(): KeytipState = KeytipState().also { it.tabs = listOf("Home", "Insert", "View", "Table Design"); it.showTabs() }
+    private fun tabsShowing(): KeytipState = keytipState().also { it.tabs = listOf("Home", "Insert", "View", "Table Design"); it.showTabs() }
 
     @Test fun legacyMenuKeysRunTheirCommandAfterTheLastLetter() {
         val k = tabsShowing()

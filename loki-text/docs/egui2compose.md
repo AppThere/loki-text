@@ -15,13 +15,14 @@ scripts/egui2compose.py --repo ../../vecthere --commands commands.json --out ~/v
 scripts/egui2compose.py --repo ../../vecthere --out ~/vecthere-compose
 
 cd ~/vecthere-compose
-gradle :app:jvmTest                                              # the coverage test
-LOKI_SHOTS=/tmp/shots gradle :app:jvmTest --tests '*CoverageTest*' --rerun   # phone, tablet, desktop PNGs
-gradle :app:run                                                  # the UI on the recorded command list
+scripts/check.sh                                                 # the coverage test and the Android compile
+LOKI_SHOTS=/tmp/shots ./gradlew :app:jvmTest --tests '*CoverageTest*' --rerun   # phone, tablet, desktop PNGs
+./gradlew :app:run                                               # the UI on the recorded command list
 ```
 
 Python 3.9+, standard library only. It reads source as text and never runs anything from the
-repository it reads. Tests: `python3 scripts/test_egui2compose.py`.
+repository it reads. Tests: `python3 scripts/test_egui2compose.py`, which Loki Text's `scripts/check.sh` runs, so
+CI does too.
 
 ## Status
 
@@ -37,7 +38,7 @@ forks, read from source).
 | The command lists it reads from the *other* engines are right | **not checked**: their engines were not run here, so there was no true list to compare with | unverified |
 | The generated apps do anything | **no**: they run on a recorded command list (`FixtureTransport`); nothing executes until the FFI crate exists | by design |
 | Carried through phases 1–4 on a real engine | Loki Grid, Loki Decks, VecThere and PhotoThere (the AppThere forks): an FFI crate per app, the fixture from the engine, the generated project, a JNA binding and a rendered surface. `cargo test -p loki-ffi` (6 tests each), `gradle :app:jvmTest` and off-screen renders on the engine library, Linux x86_64, JDK 21, Gradle 9.1 | verified, November 2026; each app's `README.md` lists what is left |
-| Android, iOS | the generated project is JVM-only | not attempted |
+| Android, iOS | the project has Android and iOS targets that open on the recorded command list (`MainActivity`, `MainViewController`), the kit's Gradle wrapper and `scripts/check.sh`, which compiles the Android app. Checked by a test that the files are written and point at the fixture; **not built**: Google's Maven repository was blocked where this was written, and iOS needs a Mac and an Xcode host app, which is not generated | written, December 2026; not built |
 
 ## How the other Craft front ends work (what the script was built from)
 
@@ -47,9 +48,9 @@ absorb.
 
 | | WordCraft | The other ten |
 |---|---|---|
-| Where a command lives | `location: "Tab › Group"` | `menu: &["Edit", "Transform"]`, empty for a command on no menu |
+| Where a command lives | `location: "Tab › Group"` | `menu: &["Edit", "Transform"]`, empty for a command on no menu; a path in one string, `"Edit/Transform"` or `"Edit › Transform"` (LoopCraft) |
 | Changes the document? | `mutates` | `undoable` and/or `journal` |
-| Declared with | `CommandSpec::new(id, label, location, run).params(…).key(…)` | mostly a `cmd!(id, label, [menu], shortcut, params, enabled, run)` macro; also struct literals, `query!`/`toggle!`-style macros that expand to it, small helper functions and closures. CadCraft uses the builder, with ids that have no dot |
+| Declared with | `CommandSpec::new(id, label, location, run).params(…).key(…)` | mostly a `cmd!(id, label, [menu], shortcut, params, enabled, run)` macro; also struct literals, `query!`/`toggle!`-style macros that expand to it, small helper functions and closures. CadCraft uses the builder, with ids that have no dot. LoopCraft has its own command type (`Command`, not `CommandSpec`), helpers whose parameters are named `menu`, `shortcut`, `params`, and labels and menus in constants from other modules |
 | Params doc | `{"key"?: "a\|b"}`: quoted keys, quoted values | `{key?: a\|b, id}`: bare keys and values (eight apps); `{"key":"a\|b"?,"n":f64=5}`: optional and default after the type (FilmCraft, PhotoCraft) |
 | Main chrome | a ribbon | a ribbon (GridCraft, DeckCraft); a menu bar with dockable panels and a tool palette (the rest) |
 | Menu order | the engine's order is not the menu bar's | same: a table in the front end (`TABS`, `MENUS`) or code that builds the bar |
@@ -101,12 +102,12 @@ How to read it:
 
 | From the egui front end | Becomes | How it is read |
 |---|---|---|
-| The commands | `engine-commands.json` (the fixture), and through the kit: the command bar, the forms, the all-commands list | `--commands`, or the source: struct literals, builder calls, and calls to anything whose own definition builds a `CommandSpec` (so a look-alike helper that builds a preferences row is not taken for a command) |
+| The commands | `engine-commands.json` (the fixture), and through the kit: the command bar, the forms, the all-commands list | `--commands`, or the source: struct literals, builder calls, and calls to anything whose own definition builds a command (so a look-alike helper that builds a preferences row is not taken for a command). The command type is whichever struct in the engine has `id`, `label` and `run` fields; a helper's arguments are matched by its parameter names where it has them; a constant is looked up in the file, then in what the file imports, then in the one module that defines it |
 | The menu or tab order | `TABS` in `Profile.kt` | the list of strings in the front end that names the most menus; else File, Edit … View, Window, Help |
 | Pointer, state-reading and typing commands | first guesses at the profile's sets | by params (`x` and `y` required, on no menu), by name (`*.state`, `*.list` and not mutating), by id |
 | Panels and tools | `Workspace.kt`, shown as chips and a tool strip | `Panel`/`PanelKind`/`Tool` enums and the `Variant => "Title"` arms beside them; a source command when one matches by name (`layers.list`) |
 | Dialogs | one composable each in `dialogs/` | functions under `dialogs/` (and prefs, options) that call input widgets |
-| A dialog's widgets | the same controls in the same order | `checkbox`, `Slider::new`, `DragValue::new`, `ComboBox` with its `selectable_value`s, `radio_value`, `text_edit_*`, `button`; the label from the call or the `label(…)` before it |
+| A dialog's widgets | the same controls in the same order | `checkbox`, `Slider::new`, `DragValue::new`, `ComboBox` with its `selectable_value`s, `radio_value`, `text_edit_*`, `button`; the label from the call or the `label(…)` before it. craft::ui's widgets, which WordCraft's dialogs use: `Checkbox`, `TextField`, `NumberField`, `Select`, `ComboBox` and `RadioGroup` with its `Radio`s, the key from the `Bind`, the label from the call, its `.label(…)` or the `Field` around it |
 | Icons | `Icons.kt`: Lucide icons (the kit's package) for commands and tools; an icon and no value to ask makes a command a button in the bar, with its name in a tooltip; Undo and Redo beside the menu | the last part of the command id (`*.bold`, `*.bringToFront`), a few whole ids, and the tool's name |
 | The theme | `Theme.kt`: a light and a dark scheme | `name: Color32::from_rgb(…)` in theme files: the accent, and the lightest and darkest backgrounds |
 | Front-end-only methods | a list in `REPORT.md` | `ui.*` / `window.*` names the desktop's control channel answers |
@@ -139,7 +140,8 @@ The script picks the window the desktop front end has (`--chrome auto|ribbon|wor
   Bold, Bring to Front, Group, Sort…) and the tools to Lucide icons, the same glyph Loki Text uses
   for the same action (`ICON_EXACT`, `ICON_SUFFIX`, `TOOL_ICONS` in the script). An app's own
   commands are named menu entries until someone adds them there.
-* **Platform code.** The generated project is JVM-only and has no FFI crate.
+* **Platform code.** No FFI crate or platform bindings: the desktop, Android and iOS apps open on the
+  recorded command list. No Xcode host app for iOS (Loki Text's `iosApp/` is one to copy).
 
 ### Dialogs: a start, not a result
 
@@ -206,9 +208,10 @@ They are the candidates to move into the generator and the kit next.
 
 ## Changing the script
 
-* A new declaring form, widget or enum name goes in `scan_commands`, `WIDGETS` or `scan_enums`,
+* A new declaring form, widget or enum name goes in `scan_commands`, `WIDGETS` (`CRAFT_WIDGETS` for craft::ui's) or `scan_enums`,
   with a case in `scripts/test_egui2compose.py`.
-* `AgainstWordCraft` holds the floors (every command found, nothing extra, 99% of params docs).
+* `AgainstWordCraft` holds the floors (every engine command found, nothing extra, 99% of params docs). The
+  `ui.` commands Loki Text's own bridge adds to the listing (Zotero's) are not the engine's, so they are left out.
   They may rise, not fall.
 * It must keep working on a repository it has never seen: every reader tolerates source it cannot
   parse (`test_hostile_source_never_raises`) and says in the report what it could not find.

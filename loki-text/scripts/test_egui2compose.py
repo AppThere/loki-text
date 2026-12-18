@@ -6,6 +6,7 @@ repository: WordCraft's own (`app/src/jvmTest/resources/engine-commands.json`, w
 `cargo test -p loki-ffi` keeps in step with the engine).
 """
 import json
+import re
 import os
 import sys
 import tempfile
@@ -103,6 +104,52 @@ class Declarations(unittest.TestCase):
         # A macro's own body is not expanded: the toggle's params are not known, and say so.
         self.assertFalse(got["view.grid"]["paramsKnown"])
 
+    def test_an_engine_with_its_own_command_type_and_menu_paths(self):
+        # LoopCraft: a `Command` struct, a `cmd` helper whose parameters say what each argument is,
+        # menus as one path with slashes, params docs without braces, and constants from other modules.
+        got = self.scan({
+            "commands.rs": '''
+                use crate::package::{EXPORT_PARAMS, Format};
+                pub struct Command { pub id: &'static str, pub label: &'static str, pub menu: &'static str, pub shortcut: &'static str,
+                    pub params: &'static str, pub history: bool, pub run: fn(&mut Session, &Value) -> Result<Value> }
+                pub(crate) const fn cmd(id: &'static str, label: &'static str, menu: &'static str, shortcut: &'static str,
+                    params: &'static str, run: fn(&mut Session, &Value) -> Result<Value>) -> Command {
+                    Command { id, label, menu, shortcut, params, history: true, run }
+                }
+                pub(crate) const fn no_history(mut c: Command) -> Command { c.history = false; c }
+                pub const CORE: &[Command] = &[
+                    no_history(cmd("file.open", "Open…", "File/Open…", "Ctrl+O", "path", file_open)),
+                    cmd("file.export", "WAV file…", "File/Export/WAV file…", "Ctrl+R", EXPORT_PARAMS, |s, p| export(s, p, Format::Wav)),
+                    cmd("file.importMidi", "MIDI file…", "File/Import/MIDI file…", "", midiio::IMPORT_PARAMS, import_midi),
+                ];
+            ''',
+            "package.rs": 'pub(crate) const EXPORT_PARAMS: &str = "path, format? (wav|flac)";',
+            "midiio.rs": 'pub(crate) const IMPORT_PARAMS: &str = "path, mode?";\npub(crate) const EXPORT_PARAMS: &str = "path, what?";',
+            "patterns.rs": '''
+                const LABEL: &str = "Delete unused";
+                pub const COMMANDS: &[Command] = &[cmd("pattern.removeUnused", LABEL, "Patterns/Delete unused", "", "", remove_unused)];
+            ''',
+        })
+        self.assertEqual(sorted(got), ["file.export", "file.importMidi", "file.open", "pattern.removeUnused"])
+        self.assertEqual(got["file.open"]["menu"], ["File", "Open…"])
+        self.assertEqual(got["file.open"]["shortcut"], "Ctrl+O")
+        self.assertEqual(got["file.open"]["params"], "path")
+        self.assertFalse(got["file.open"]["mutates"])                              # no_history: no undo step
+        self.assertEqual(got["file.export"]["menu"], ["File", "Export", "WAV file…"])  # the closure's comma is not an argument
+        self.assertEqual(got["file.export"]["params"], "path, format? (wav|flac)")  # the module it was imported from
+        self.assertTrue(got["file.export"]["mutates"])
+        self.assertEqual(got["file.importMidi"]["params"], "path, mode?")           # named by its module
+        self.assertEqual(got["pattern.removeUnused"]["label"], "Delete unused")
+        self.assertTrue(got["pattern.removeUnused"]["paramsKnown"])
+
+    def test_a_listing_with_menu_paths(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "commands.json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump([{"id": "file.save", "label": "Save", "menu": "File/Save", "shortcut": "Ctrl+S", "params": "path?"}], f)
+            got = e.load_commands(p, [])
+        self.assertEqual(got[0]["menu"], ["File", "Save"])
+
     def test_widgets_are_read_in_order_with_labels_and_keys(self):
         body = '''{
             ui.label("Radius:");
@@ -130,6 +177,28 @@ class Declarations(unittest.TestCase):
         self.assertEqual((unit["kind"], unit["key"], [o["value"] for o in unit["options"]]), ("choice", "unit", ["Px", "Pt"]))
         self.assertEqual(got["widgets"][-1].get("command"), "filter.blur")
         self.assertEqual(got["commands"], ["filter.blur"])
+
+
+    def test_craft_widgets_are_read_with_their_labels_and_bindings(self):
+        # WordCraft's dialogs are drawn with craft::ui's widgets: a `Bind` for the value, the label an argument or a call.
+        body = '''{
+            Field::new(Label::from(tl!("Base text:"))).show(ui, |ui, _| {
+                TextField::new(name, Bind::given(self.base.clone())).id_salt("base").show(ui);
+            });
+            NumberField::new(label(tl!("Size:")), Bind::bound(&mut size)).range(1.0..=1638.0).step(0.5).show(ui);
+            Checkbox::new(Bind::bound(&mut *hidden)).label(Label::from(tl!("Hidden bookmarks"))).show(ui);
+            RadioGroup::new(Label::from(tl!("Text wrapping")), Bind::given(f.wrapping.clone())).show(ui, |ui, _| {
+                Radio::new("square".to_string()).label(Label::from(tl!("Square"))).show(ui);
+                Radio::new("tight".to_string()).label(Label::from(tl!("Tight"))).show(ui);
+            });
+            Select::new(lab("Style:"), Bind::given(current), &styles).show(ui);
+        }'''
+        got = e.scan_function_widgets(body, set())
+        kinds = [(w["kind"], w["label"], w["key"]) for w in got["widgets"]]
+        self.assertEqual(kinds, [("text", "Base text", "base"), ("number", "Size", "size"), ("checkbox", "Hidden bookmarks", "hidden"),
+                                 ("choice", "Text wrapping", "wrapping"), ("choice", "Style", "current")])
+        self.assertEqual((got["widgets"][1]["min"], got["widgets"][1]["max"]), ("1.0", "1638.0"))
+        self.assertEqual([(o["label"], o["value"]) for o in got["widgets"][3]["options"]], [("Square", "square"), ("Tight", "tight")])
 
 
 class Kotlin(unittest.TestCase):
@@ -239,6 +308,40 @@ class DialogTargets(unittest.TestCase):
                 self.assertIn("hidden", f.read())
 
 
+class Platforms(unittest.TestCase):
+    """The project builds for the desktop, Android and iOS, each opening on the recorded command list."""
+
+    def test_android_and_ios_open_on_the_fixture_the_project_ships(self):
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(e.main(["--repo", REPO, "--commands", FIXTURE, "--out", out, "--max-dialogs", "1", "--package", "com.appthere.loki.x",
+                                     "--name", 'Odd "Name" & <Co>']), 0)
+            with open(os.path.join(out, "app/build.gradle.kts"), encoding="utf-8") as f:
+                build = f.read()
+            for target in ("jvm()", "androidTarget()", "iosArm64()", "iosSimulatorArm64()"):
+                self.assertIn(target, build)
+            # Android reads engine-commands.json from its assets: the folder the build names holds it.
+            assets = re.search(r'assets\.srcDir\("([^"]+)"\)', build)
+            self.assertIsNotNone(assets)
+            self.assertTrue(os.path.isfile(os.path.join(out, "app", assets.group(1), "engine-commands.json")))
+            src = "kotlin/com/appthere/loki/x"
+            with open(os.path.join(out, "app/src/androidMain", src, "MainActivity.kt"), encoding="utf-8") as f:
+                self.assertIn('"engine-commands.json"', f.read())
+            with open(os.path.join(out, "app/src/iosMain", src, "MainViewController.kt"), encoding="utf-8") as f:
+                self.assertIn('"engine-commands"', f.read())
+            # The name is the app's label, and stays well-formed XML whatever it holds.
+            from xml.etree import ElementTree
+            app = ElementTree.parse(os.path.join(out, "app/src/androidMain/AndroidManifest.xml")).getroot().find("application")
+            self.assertEqual(app.get("{http://schemas.android.com/apk/res/android}label"), 'Odd "Name" & <Co>')
+            # Built with the kit's Gradle, by the one script CI runs.
+            for script in ("gradlew", "scripts/check.sh"):
+                self.assertTrue(os.access(os.path.join(out, script), os.X_OK), script)
+            self.assertTrue(os.path.isfile(os.path.join(out, "gradle/wrapper/gradle-wrapper.properties")))
+            with open(os.path.join(out, "scripts/check.sh"), encoding="utf-8") as f:
+                check = f.read()
+            self.assertIn("compileDebugKotlinAndroid", check)
+            self.assertNotIn('"', check.split("\n", 2)[1], "the app's name can't break out of the comment")
+
+
 class AgainstWordCraft(unittest.TestCase):
     """The source reader against the engine's own listing. These floors may rise, not fall."""
 
@@ -246,18 +349,22 @@ class AgainstWordCraft(unittest.TestCase):
     def setUpClass(cls):
         with open(FIXTURE, encoding="utf-8") as f:
             cls.true = {c["id"]: c for c in json.load(f)}
+        # The listing also holds the `ui.` commands Loki Text's own bridge adds (Zotero's, `loki-text/ffi/src/zotero.rs`):
+        # the engine crate declares none, so the reader of it is measured against the rest.
+        cls.engine = {i: c for i, c in cls.true.items() if not i.startswith(e.FOREIGN_PREFIX)}
         cls.read = {c["id"]: c for c in e.scan_commands(os.path.join(REPO, "crates", "engine", "src"), [])}
 
     def test_every_command_is_found_and_nothing_else(self):
-        self.assertEqual(sorted(set(self.true) - set(self.read)), [], "commands the reader missed")
-        self.assertEqual(sorted(set(self.read) - set(self.true)), [], "things the reader took for commands")
+        self.assertEqual(sorted(set(self.engine) - set(self.read)), [], "commands the reader missed")
+        self.assertEqual(sorted(set(self.read) - set(self.engine)), [], "things the reader took for commands")
 
     def test_what_is_read_about_each_is_right(self):
-        n = len(self.true)
-        same = lambda f: sum(1 for i in self.true if i in self.read and f(self.true[i], self.read[i]))
+        n = len(self.engine)
+        same = lambda f: sum(1 for i in self.engine if i in self.read and f(self.engine[i], self.read[i]))
         self.assertEqual(same(lambda t, r: t["label"] == r["label"]), n)
         self.assertEqual(same(lambda t, r: t["location"] == " › ".join(r["menu"])), n)
-        self.assertEqual(same(lambda t, r: t["shortcut"] == r["shortcut"]), n)
+        # No shortcuts: the listing leaves them out, as the engine picks them for the platform it is built for
+        # (loki-ffi's `kotlin_command_fixture_follows_the_engine`). Declarations checks how they are read.
         self.assertEqual(same(lambda t, r: t["mutates"] == r["mutates"]), n)
         # Params docs built with `concat!` or a function are not read; nearly all are literals.
         self.assertGreaterEqual(same(lambda t, r: t["params"].strip() == r["params"].strip()), n * 99 // 100)

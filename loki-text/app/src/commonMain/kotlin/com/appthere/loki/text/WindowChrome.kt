@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 
 /**
  * The slim bar across the top in Focus and Full Screen view: the way out (Esc too), and in Focus the ribbon for a

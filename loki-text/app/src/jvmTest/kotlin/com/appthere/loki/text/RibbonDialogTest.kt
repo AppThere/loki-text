@@ -13,6 +13,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import com.appthere.loki.kit.parseCommands
+import com.appthere.loki.kit.RibbonDialog
+import com.appthere.loki.kit.RibbonLayout
+import com.appthere.loki.kit.RibbonNode
+import com.appthere.loki.kit.dragSteps
+import com.appthere.loki.kit.parseRibbonLayout
+import com.appthere.loki.kit.ribbonAdd
+import com.appthere.loki.kit.ribbonMove
+import com.appthere.loki.kit.ribbonNewGroup
+import com.appthere.loki.kit.ribbonNewTab
+import com.appthere.loki.kit.ribbonRemove
+import com.appthere.loki.kit.ribbonRename
 import com.appthere.loki.text.engine.Engine
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement

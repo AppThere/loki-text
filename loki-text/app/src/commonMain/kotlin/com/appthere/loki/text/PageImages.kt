@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.appthere.loki.kit.rgbaToImageBitmap
 
 /** The most memory the strips drawn ahead of the scroll may bring the bitmaps to (RGBA, 4 bytes a pixel). */
 internal const val PAGE_BYTES_BUDGET = 160L * 1024 * 1024

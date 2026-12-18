@@ -47,22 +47,6 @@ fun parseFontFamilies(list: JsonElement): List<String> =
         .distinct()
         .sortedBy { it.lowercase() }
 
-/** A size as it is written in the box: `11`, `10.5`. */
-fun sizeText(size: Float?): String = when {
-    size == null || !size.isFinite() -> ""
-    size == size.toInt().toFloat() -> size.toInt().toString()
-    else -> size.toString()
-}
-
-/** The point sizes in the Font Size menu; the engine's own list (`format.growFont` steps through it). */
-val FONT_SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72)
-
-/** What a typed size may be: Word allows 1 to 1638 pt. Anything else is ignored. */
-fun parseFontSize(text: String): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..1638f }
-
-/** A colour choice: the [name] it is announced by, the [param] the command takes, and how it looks. */
-class Swatch(val name: String, val param: String, val color: Color)
-
 private fun rgb(name: String, hex: String) = Swatch(name, hex, Color(0xFF000000.toInt() or hex.toInt(16)))
 
 /** Font Color choices; each is a plain `RRGGBB` for `format.color`. Our own palette. */
@@ -95,18 +79,6 @@ val LINE_SPACINGS = listOf(1.0f, 1.15f, 1.5f, 2.0f, 2.5f, 3.0f)
 
 /** `1.0` as `1`, `1.15` as `1.15`. */
 fun spacingText(v: Float): String = if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
-
-/** `RRGGBB` or `#RRGGBB` as its three channels, or null when it isn't six hex digits. */
-fun parseHexColor(text: String): Triple<Int, Int, Int>? {
-    val h = text.trim().removePrefix("#")
-    if (h.length != 6 || !h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-    val v = h.toInt(16)
-    return Triple(v shr 16 and 0xFF, v shr 8 and 0xFF, v and 0xFF)
-}
-
-/** Three channels (clamped to 0..255) as `RRGGBB`. */
-fun hexOf(r: Int, g: Int, b: Int): String =
-    listOf(r, g, b).joinToString("") { it.coerceIn(0, 255).toString(16).padStart(2, '0') }.uppercase()
 
 /** Border line styles `para.borders` accepts, with their menu names. */
 val BORDER_STYLES = listOf("Single" to "single", "Double" to "double", "Dotted" to "dotted", "Dashed" to "dashed", "Thick" to "thick", "Triple" to "triple")

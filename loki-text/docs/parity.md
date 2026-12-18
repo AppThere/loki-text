@@ -157,13 +157,13 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   * Customize Keyboard edits the engine's key changes; the app's own key map does not read them yet
     (see Customize Ribbon below). The engine answers `{custom: [{command, keys}]}`, not the
     `{assigned, removed}` its params doc describes; the dialog reads both.
-* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (`StartScreen.kt`: New, Open, templates, recent documents, unsaved
+* **Backstage pages**: File › Options has pages of its own (`OptionsDialog.kt`: General, Display, Proofing, Save, Language, Advanced; a list then a page on phones, side by side on wider windows). The engine's Accessibility and Agents panes have no settings in this app yet and open General. Done: the start screen (the kit's `StartScreen.kt`, given the app's name and template gallery: New, Open, templates, recent documents, unsaved
   documents), File › New from Template (`TemplateGallery.kt`: five built-in templates with first-page
   pictures, personal templates from `file.listTemplates`, theirs drawn when the gallery shows them and again
   when a file changes, up to 100 of them, Browse), File › Print (`PrintDialog.kt`: page
   preview, range, odd/even, pages to a sheet, paper, copies, what it comes to; the options go to
   `file.printPdf`), File › Info and Properties (`InfoDialog.kt`: the facts, and the properties to edit),
-  and recovery of unsaved documents (`Recovery.kt`).
+  and recovery of unsaved documents (the kit's `Recovery.kt`).
   Recovery: `loki-ffi` turns the engine's recovery on in the app's folder (`loki.enableRecovery`) and
   the app ticks it every two seconds (`loki.recoveryTick`); a copy of unsaved work is kept at most once
   in ten seconds (and at once when the window goes out of sight, `loki.recoveryCopyNow`), after a crash or a kill the start screen and File › Recover Unsaved Documents list it,
@@ -185,12 +185,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   desktop's tiling, side by side and synchronous scrolling are covered by `DesktopWindowsTest`, not
   tried on a desktop. Untitled windows are numbered across the app while it runs: Document1, Document2…
 * **Customize Ribbon / Customize Keyboard / Quick Access Toolbar** now take effect: the app reads the
-  engine's layout and key changes after start-up and after each change (`Customization.kt`), shows the
+  engine's layout and key changes after start-up and after each change (the kit's `Customization.kt`), shows the
   ribbon in the person's order with hidden tabs left out and their tabs and groups added, takes the
   toolbar's commands from the layout, and puts their keys over the built-in ones. They are kept in the
   settings file and put back into each fresh engine at start-up (the layout through
   `tools.customizeRibbon`'s `layout`, the keys replayed as `tools.customizeKeyboard` removals and
-  assignments). Customize Ribbon has a dialog of its own (`RibbonDialog.kt`): the commands on one
+  assignments). Customize Ribbon has a dialog of its own (the kit's `RibbonDialog.kt`): the commands on one
   side; the tabs, the person's groups and the Quick Access Toolbar on the other; New tab, New group,
   Add, Remove, Rename, show or hide a tab, reset, and reordering by a drag handle or Move up and
   Move down. Menus,
@@ -213,9 +213,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   player on each sentence while the app reads it; the desktop keeps the engine's own voice), interface
   size (File menu; the pages keep the screen's density), the SmartArt Text Pane (`ShapePanes.kt`) and a
   Format Shape pane (fill, line colour and width, size and position), and interface language
-  (`I18n.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
+  (the kit's `I18n.kt`, fed by `Translations.kt`: craft-i18n's catalogs copied in from `CRAFT_I18N_DIR` at build time and never committed;
   command labels, tabs, groups, the File menu, the kit's dialog words, the app's own dialogs, panes, bars,
-  messages and context menu, and counted strings by each language's plural rules (`Plurals.kt`;
+  messages and context menu, and counted strings by each language's plural rules (the kit's `Plurals.kt`;
   `loki.pluralTable` asks `craft-i18n` which form a count takes). A string the catalogs don't have shows in
   English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
   straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
@@ -223,7 +223,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   the About box's license and third-party names, the iOS print messages, the kit's form validation messages, and what
   the engine and the kit's result dialogs report. The pinned catalogs have no `@plural` rows for the app's counts in
   the two files it loads, so counts show in English until craft-i18n adds them.
-  File › Interface Language or the system's), and keytips (`Keytips.kt`: Alt alone or F10 shows the tabs'
+  File › Interface Language or the system's), and keytips (the kit's `Keytips.kt`, with Loki Text's letters in the app's: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
   controls' letters, taken from their names in drawing order; Esc goes back a step; the desktop's hidden legacy Alt
   sequences (Alt, V, P and the rest) work off Mac, with the desktop's hint while one waits for its
@@ -234,7 +234,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   menu's right-click or long press, the phone status bar's zoom menu) shows its letters when Alt or F10
   asks. In the font list and the Styles gallery only the rows in view have letters; Page Up and Page
   Down scroll them. The full ribbon's Styles gallery, group corner buttons, single-button groups, and
-  the small ribbons' group, More and Styles buttons have keytips too. The Format Shape pane
+  the small ribbons' group, More and Styles buttons have keytips too, as do the Table Style Options checkboxes,
+  the cell alignment grid and the ribbon's size boxes (row height, column width, picture height and width). A size
+  box's keytip ends keytips and puts the keyboard in the box, with its value selected. The Format Shape pane
   has not been tried on a device.
 * **Zotero** (the Citations tab; [`../../docs/zotero.md`](../../docs/zotero.md)): the desktop (JVM) app talks to a
   running Zotero through `crates/zotero` behind `loki-ffi` (`ffi/src/zotero.rs`, `Zotero.kt`), with the egui app's
@@ -245,7 +247,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
   (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
   against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
-* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`): a dialog shows the version and how
+* **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`, in the kit's `UpdatesDialog`): a dialog shows the version and how
   this platform is updated. The desktop has no updater, so it says the app doesn't check, and to build the newer source
   from the project page. The mobile apps are to be distributed through Google Play and the App Store, which update
   them, so it names the store.
@@ -256,12 +258,12 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   The File button and Quick Access Toolbar move into the tab bar, so their own row goes too. Choosing a tab, by touch or
   keytip, opens the ribbon again. It stays collapsed after a restart. Not tried on a device.
 * **Saving on Android and iOS**: the engine writes a copy in the app's storage, which is then sent to the picked file.
-  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); `SaveFlow.kt`,
-  and on Android `Staging.kt` and `SafeCopy.kt`, apply them. A document stays unsaved (`loki.holdUnsaved`) until the
+  The rules that keep work from being lost on the way, and their limits, are in [`saving.md`](saving.md); the kit's `SaveFlow.kt`,
+  `Staging.kt` and `SafeCopy.kt` apply them. A document stays unsaved (`loki.holdUnsaved`) until the
   user's file holds all of it (`loki.confirmSaved`). While a save is on its way the window doesn't close or change
   documents. A failure is said in a dialog, and a version that never reached its file opens as unsaved, saying so. iOS
-  follows only part of the rules and is not compiled. Not tried on a device or with a cloud provider.
-* **Saved settings** (`Settings.kt`; `settings.json` in the platform's config folder, app storage on
+  uses the same rules (its limits are in `saving.md`) but has not been run. Not tried with a cloud provider.
+* **Saved settings** (`Settings.kt`, on the kit's `KeptSettings` and `Recents.kt`; `settings.json` in the platform's config folder, app storage on
   Android, user defaults on iOS): the theme, the screen paper colour, the recent documents, the
   person's ribbon layout and key changes, the interface size, the interface language, and how documents are shown
   (`KeptView.kt`): the view mode, zoom or fit, ruler, gridlines, dark pages and the open panes, put back into each new
@@ -326,8 +328,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
      and now and then on its flaky status-bar test (#9575) until a later sync brings their fixes, so pull requests
      merge past it; whether `RibbonButtonNamesTest` still fails now and then in CI is watched in #115.
    * Not tried on a device: the Format Shape pane, interface size, most mouse and pen gestures, and
-     the Quick Access Toolbar's keytip numbers, and keytips in menus and on the smaller ribbons (menus are
-     tested only by `KeytipMenuTest` on the JVM).
+     the Quick Access Toolbar's keytip numbers, and keytips in menus, on the smaller ribbons and in the size boxes
+     (menus and size boxes are tested only by `KeytipMenuTest` on the JVM).
 
 ## Checking it
 

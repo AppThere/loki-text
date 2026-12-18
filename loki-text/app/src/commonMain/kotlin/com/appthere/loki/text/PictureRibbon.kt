@@ -188,7 +188,7 @@ private fun ChangePictureButton(env: RibbonEnv) {
     val pickFailed = LocalPickFailed.current
     RibbonButton("picture.change", env.label("picture.change", "Change Picture"), ButtonSize.Labeled, disabledReason = env.reason("picture.change")) {
         scope.launch {
-            val path = withContext(Dispatchers.IO) { pickFile(save = false, failed = pickFailed) } ?: return@launch
+            val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
             env.onRunWith("picture.change", buildJsonObject { put("path", path) })
         }
     }
