@@ -3,7 +3,11 @@
 #
 #   scripts/build-android.sh          # arm64-v8a (phones, ARM Chromebooks) and the APK
 #   ABIS="arm64-v8a x86_64" scripts/build-android.sh
-#   VARIANT=Release scripts/build-android.sh   # the release APK (signed with the debug key)
+#   VARIANT=Release scripts/build-android.sh   # the release APK
+#   ABIS="arm64-v8a x86_64" VARIANT=Release FORMAT=bundle scripts/build-android.sh   # the bundle Google Play takes
+#
+# A release build is signed with Google Play's upload key when LOKI_UPLOAD_KEYSTORE and the rest are set, and with the
+# debug key otherwise (docs/android-release.md). scripts/check-page-size.sh then checks a bundle or APK for 16 KB pages.
 #
 # Needs the Android SDK + NDK (ANDROID_HOME, default ~/Android/Sdk) and rustup. On x86_64 hosts it
 # uses cargo-ndk. The NDK's compiler is x86_64-only, so on an aarch64 Linux host (an ARM
@@ -65,7 +69,16 @@ else
 fi
 
 VARIANT="${VARIANT:-Debug}"
-./gradlew ":app:assemble$VARIANT"
 lower=$(echo "$VARIANT" | tr 'A-Z' 'a-z')
-echo "APK: app/build/outputs/apk/$lower/app-$lower.apk"
-echo "Install: adb install -r app/build/outputs/apk/$lower/app-$lower.apk"
+case "${FORMAT:-apk}" in
+    apk)
+        ./gradlew ":app:assemble$VARIANT"
+        echo "APK: app/build/outputs/apk/$lower/app-$lower.apk"
+        echo "Install: adb install -r app/build/outputs/apk/$lower/app-$lower.apk"
+        ;;
+    bundle)
+        ./gradlew ":app:bundle$VARIANT"
+        echo "Bundle: app/build/outputs/bundle/$lower/app-$lower.aab"
+        ;;
+    *) echo "FORMAT is apk or bundle, not ${FORMAT}" >&2; exit 1 ;;
+esac

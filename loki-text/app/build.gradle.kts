@@ -63,27 +63,50 @@ kotlin {
     }
 }
 
+// Google Play's upload key (docs/android-release.md says how to make one and where it goes). Set, the release build is
+// signed with it; unset, with the debug key, so a release build still installs for local performance tests, though Play
+// refuses it. LOKI_REQUIRE_UPLOAD_KEY=1 makes a missing key an error, for builds meant for Play.
+fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+val uploadKeystore = env("LOKI_UPLOAD_KEYSTORE")
+if (uploadKeystore == null && env("LOKI_REQUIRE_UPLOAD_KEY") == "1") {
+    throw GradleException("LOKI_REQUIRE_UPLOAD_KEY=1 but LOKI_UPLOAD_KEYSTORE is not set: this build would be signed with the debug key")
+}
+
 android {
     namespace = "com.appthere.loki.text"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.appthere.loki.text"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        // Google Play takes new apps and updates only when they target Android 16 (API 36) or later, since Aug 31 2026.
+        targetSdk = 36
+        // Play takes each version code once, each higher than the last: builds for Play set it (CI uses its run number).
+        versionCode = env("LOKI_VERSION_CODE")?.let { code ->
+            code.toIntOrNull()?.takeIf { it > 0 } ?: throw GradleException("LOKI_VERSION_CODE must be a positive whole number, not '$code'")
+        } ?: 1
         versionName = "0.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     // libloki_ffi.so per ABI, built by scripts/build-android.sh into src/androidMain/jniLibs.
     sourceSets["main"].jniLibs.srcDir("src/androidMain/jniLibs")
 
+    signingConfigs {
+        uploadKeystore?.let { keystore ->
+            create("upload") {
+                fun required(name: String) = env(name) ?: throw GradleException("LOKI_UPLOAD_KEYSTORE is set, so $name must be too")
+                storeFile = file(keystore)
+                storePassword = required("LOKI_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = required("LOKI_UPLOAD_KEY_ALIAS")
+                keyPassword = required("LOKI_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Not debuggable, so Compose and ART optimise fully. Signed with the debug key ONLY so a
-            // release build installs for local performance tests; real distribution needs its own key.
-            // R8 stays off until JNA's reflection has keep rules.
+            // Not debuggable, so Compose and ART optimise fully. R8 stays off until JNA's reflection has keep rules.
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 }

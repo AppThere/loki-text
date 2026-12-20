@@ -434,8 +434,9 @@ common code can be developed and tested on any machine with a JDK and Rust.
    Compose Multiplatform 1.9.0, AGP 8.11.1, JNA 5.17.0, coroutines 1.10.2, serialization 1.9.0,
    Lucide 2.2.1). Material 3 tab-indicator APIs move between releases; if `tabIndicatorOffset` or
    `SecondaryIndicator` changes, adapt `RibbonTabRow` only.
-9. **Release builds:** R8 is off until JNA's reflection has keep rules, and the release variant is
-   signed with the debug key. Both must be settled before anything is distributed.
+9. **Release builds:** R8 is off until JNA's reflection has keep rules. The release variant is signed
+   with Google Play's upload key when one is set, and otherwise with the debug key
+   ([android-release.md](android-release.md)).
 
 ## 8. What to depend on, copy, adapt and rewrite
 

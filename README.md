@@ -55,13 +55,14 @@ cd loki-text/loki-text
 
 scripts/build-desktop.sh run                  # desktop: build and run
 scripts/build-android.sh                      # Android: debug APK
-VARIANT=Release scripts/build-android.sh      # Android: release APK, signed with the debug key
+VARIANT=Release scripts/build-android.sh      # Android: release APK; FORMAT=bundle for Google Play
 scripts/build-ios.sh run                      # iOS: build and start on a simulator (macOS only)
 ```
 
 The Android script prints where it wrote the APK and the `adb install` command for it. It builds for
-`arm64-v8a` by default; set `ABIS="arm64-v8a x86_64"` for both. The release APK's debug-key
-signature is for local testing only, not distribution.
+`arm64-v8a` by default; set `ABIS="arm64-v8a x86_64"` for both. Without Google Play's upload key the
+release build is signed with the debug key, for local testing only:
+[loki-text/docs/android-release.md](loki-text/docs/android-release.md) says how to build for Play.
 
 The app is English only unless you build it with translations from
 [craft-i18n](https://github.com/storytold/craft-i18n): check it out at the commit in
