@@ -9,8 +9,11 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/** The engine said no, in its own words. */
-class EngineException(message: String) : Exception(message)
+/**
+ * The engine said no, in its own words. [code], for the few refusals an engine's C ABI names (`passwordRequired`),
+ * says why in a word a front end can act on without reading the message; most have none.
+ */
+class EngineException(message: String, val code: String? = null) : Exception(message)
 
 /**
  * The one call every Craft engine's C ABI offers (`loki_call`): a method and JSON params in, the
@@ -39,7 +42,7 @@ open class EngineClient(private val transport: EngineTransport) : AutoCloseable 
             null
         } ?: throw EngineException("the engine's reply to $method was not readable")
         if (reply["ok"]?.jsonPrimitive?.contentOrNull == "true") return reply["result"] ?: JsonObject(emptyMap())
-        throw EngineException(reply["error"]?.jsonPrimitive?.contentOrNull ?: "unknown engine error")
+        throw EngineException(reply["error"]?.jsonPrimitive?.contentOrNull ?: "unknown engine error", reply["code"]?.jsonPrimitive?.contentOrNull)
     }
 
     fun execute(command: String, params: JsonObject = JsonObject(emptyMap())): JsonElement =

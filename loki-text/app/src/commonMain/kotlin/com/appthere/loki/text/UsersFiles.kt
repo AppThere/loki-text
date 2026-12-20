@@ -56,9 +56,12 @@ internal object AppFiles : UsersFiles
 
 internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { AppFiles }
 
-/** Opens [path]; a staged copy that never got to the person's file is shown as unsaved. */
-internal fun Engine.openFile(path: String, files: UsersFiles) {
-    execute("file.open", JsonObject(mapOf("path" to JsonPrimitive(path))))
+/** Opens [path], with [password] for a document that has one; a staged copy that never got to the person's file is shown as unsaved. */
+internal fun Engine.openFile(path: String, files: UsersFiles, password: String? = null) {
+    execute("file.open", JsonObject(buildMap {
+        put("path", JsonPrimitive(path))
+        if (password != null) put("password", JsonPrimitive(password))
+    }))
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
 
