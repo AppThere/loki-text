@@ -249,7 +249,7 @@ fun RibbonDialog(
             items(choices, key = { it.id }) { c ->
                 val isChosen = chosen == c.id
                 Text(
-                    "${c.label}  ·  ${c.location}", style = MaterialTheme.typography.bodyMedium,
+                    "${c.label}  ·  ${displayPlace(c.location)}", style = MaterialTheme.typography.bodyMedium,
                     color = if (isChosen) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth()
                         .background(if (isChosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
@@ -277,11 +277,11 @@ fun RibbonDialog(
         Text(tr("Tabs and groups"), style = MaterialTheme.typography.titleSmall)
         Column(Modifier.fillMaxWidth().weight(1f).border(1.dp, MaterialTheme.colorScheme.outline).verticalScroll(rememberScrollState())) {
             for (t in layout.tabs) {
-                TreeRow(RibbonNode.Tab(t.name), t.name, 0, t.hidden) {
+                TreeRow(RibbonNode.Tab(t.name), displayTab(t.name), 0, t.hidden) {
                     Checkbox(
                         checked = !t.hidden,
-                        onCheckedChange = { show -> send(buildJsonObject { put(if (show) "show" else "hide", t.name) }, if (show) trf("Showing {name}", "name" to t.name) else trf("Hid {name}", "name" to t.name)) },
-                        modifier = Modifier.semantics { contentDescription = trf("Show {name}", "name" to t.name) },
+                        onCheckedChange = { show -> send(buildJsonObject { put(if (show) "show" else "hide", t.name) }, if (show) trf("Showing {name}", "name" to displayTab(t.name)) else trf("Hid {name}", "name" to displayTab(t.name))) },
+                        modifier = Modifier.semantics { contentDescription = trf("Show {name}", "name" to displayTab(t.name)) },
                     )
                 }
                 for ((group, ids) in t.groups) {

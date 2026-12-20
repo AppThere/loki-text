@@ -137,7 +137,7 @@ fun catalogSections(commands: List<CommandInfo>, profile: CommandProfile): List<
 /** Does [c] match every word of [query]? The label, the place and the id all count. */
 fun matchesQuery(c: CommandInfo, query: String): Boolean {
     val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val hay = "${c.label} ${c.location} ${c.id}".lowercase()
+    val hay = "${c.label} ${c.location} ${displayPlace(c.location)} ${c.id}".lowercase()
     return words.all { it in hay }
 }
 

@@ -105,7 +105,7 @@ fun ShapeGroup(name: String, env: RibbonEnv) {
                 }
             }
             "WordArt Styles" -> {
-                IconMenuButton("wordArt.style", env.label("wordArt.style", "WordArt Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
+                IconMenuButton("wordArt.style", env.label("wordArt.style", "Decorative Text Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
                     val s = WORDART_STYLES.getOrNull(i)?.second ?: return@IconMenuButton
                     env.onRunWith("wordArt.style", obj { put("style", s) })
                 }
