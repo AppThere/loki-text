@@ -26,9 +26,11 @@ both passwords in your password manager. Never commit them.
 
 ## 2. Give it to GitHub (once)
 
-In the repository's Settings › Environments, create an environment named `google-play`. Under Deployment branches,
-allowing only `main` keeps the key away from other branches; Required reviewers makes each signed build wait for your
-approval. Then add these environment secrets:
+In the repository's Settings › Secrets and variables › Actions, add these repository secrets. Only the workflow's
+signing job reads them, and only when it is run by hand on `main`. They are not an environment's secrets because this
+repository keeps environments for the Nightly signer alone (`packaging/nightly-release-tests.py` checks that). Anyone
+who can push workflows to this repository could still read them, so give push access with that in mind; if the key
+leaks, Play Console can replace it.
 
 | Secret | Value |
 |---|---|

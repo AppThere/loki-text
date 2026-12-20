@@ -5,9 +5,10 @@ name: Loki Text Android bundle
 # aligned for 16 KB memory pages, which Play requires of apps that target Android 15 and later.
 #
 # - Pull requests that touch the Android build, and pushes to main, build it signed with the debug key, as a check.
-# - Run it by hand (Actions › Loki Text Android bundle › Run workflow) for a bundle signed with Play's upload key, kept
-#   as the run's artifact. The key comes from the google-play environment's secrets, which only that run can read:
-#   loki-text/docs/android-release.md says how to make the key and add them.
+# - Run it by hand on main (Actions › Loki Text Android bundle › Run workflow) for a bundle signed with Play's upload
+#   key, kept as the run's artifact. The key comes from the repository's LOKI_UPLOAD_* secrets, which only that job
+#   reads: loki-text/docs/android-release.md says how to make the key and add them. They are repository secrets, not
+#   an environment's: packaging/nightly-release-tests.py keeps environments for the Nightly signer alone.
 #
 # In a file of its own, as loki-text.yml is, so that syncing ci.yml from upstream never touches it. Nothing in
 # storytold/craft-common-actions builds Android, so the build steps are its own.
@@ -82,11 +83,9 @@ jobs:
 
   signed:
     name: Bundle for Google Play (upload key)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # Its secrets reach only jobs that name it; its settings can also limit it to main or ask for an approval.
-    environment: google-play
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,7 +109,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.LOKI_UPLOAD_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::The google-play environment has no LOKI_UPLOAD_KEYSTORE_BASE64 secret: loki-text/docs/android-release.md says how to add the upload key"
+            echo "::error::The repository has no LOKI_UPLOAD_KEYSTORE_BASE64 secret: loki-text/docs/android-release.md says how to add the upload key"
             exit 1
           fi
           umask 077
