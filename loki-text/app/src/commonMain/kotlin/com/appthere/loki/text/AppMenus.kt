@@ -58,7 +58,7 @@ private val MENU_SPEC: List<Pair<String, List<MenuSpec>>> = listOf(
     "Tools" to listOf(
         menuCmd("review.spelling", "Spelling and Grammar…"), menuCmd("review.thesaurus"), menuCmd("review.wordCount"), menuCmd("review.language", "Language…"), MenuSep,
         menuCheck("review.trackChanges"), menuCmd("review.acceptAll"), menuCmd("review.rejectAll"), MenuSep,
-        menuCmd("tools.autocorrect", "AutoCorrect Options…"), menuCmd("file.protect", "Protect Document…"), menuCmd("file.accessibility"),
+        menuCmd("tools.autocorrect", "Typing Correction Options…"), menuCmd("file.protect", "Protect Document…"), menuCmd("file.accessibility"),
     ),
     "Table" to listOf(
         menuCmd("insert.table", "Insert Table…"), menuCmd("table.fromText", "Convert Text to Table…"), MenuSep,

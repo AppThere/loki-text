@@ -229,8 +229,8 @@ pub(super) fn insert(row: &mut RibbonRow<'_>, app: &mut WordApp) {
         Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
             menu_button(
                 ui,
-                Button::new(crate::tl!("Quick Parts")).icon(IconId::new("quickParts")).tooltip(crate::tl!("Quick Parts")),
-                crate::tl!("Quick Parts"),
+                Button::new(crate::tl!("Snippets")).icon(IconId::new("quickParts")).tooltip(crate::tl!("Snippets")),
+                crate::tl!("Snippets"),
                 Some("insert.quickParts"),
                 |ui, _| {
                     // This session's building blocks, then the document's own Quick Parts.

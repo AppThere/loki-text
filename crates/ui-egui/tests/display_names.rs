@@ -1,7 +1,7 @@
 //! Guard the production display surfaces without banning compatibility identifiers or notices.
 use std::path::{Path, PathBuf};
 
-const BANNED: &[&str] = &["SmartArt", "WordArt"];
+const BANNED: &[&str] = &["SmartArt", "WordArt", "AutoFit", "AutoCorrect", "Quick Parts", "AutoText", "Researcher"];
 const ALLOWED: &[&str] = &["SmartArt Design"];
 const ROOTS: &[&str] = &["src", "../engine/src/cmd"];
 
@@ -169,6 +169,10 @@ fn guard_distinguishes_labels_from_identifiers_and_comments() {
     assert!(!banned_display("SmartArt Design › Diagram Styles"));
     assert!(banned_display("SmartArt Design › WordArt Styles"));
     assert!(!banned_display("insert.smartArt"));
+    assert!(!banned_display("insert.quickParts"));
+    assert!(!banned_display("tools.autocorrect"));
+    assert!(!banned_display("AutoTextList"));
+    assert!(banned_display("Insert › Text › Quick Parts"));
     assert_eq!(literals("// \"ignored\"\n/* \"ignored\" */ \"label\""), ["label"]);
     assert_eq!(literals("r#\"raw label\"#"), ["raw label"]);
 }

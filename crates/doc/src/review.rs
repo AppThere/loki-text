@@ -107,3 +107,7 @@ pub const QUICK_PARTS_GALLERY: &str = "docParts";
 
 /// The AutoText gallery (`w:gallery w:val="autoTxt"`).
 pub const AUTO_TEXT_GALLERY: &str = "autoTxt";
+
+/// The gallery a building block gallery content control names (`w:docPartGallery w:val`), as Word
+/// writes it. A file-format value, not a display label, so it keeps Word's wording.
+pub const QUICK_PARTS_CONTROL_GALLERY: &str = "Quick Parts";
