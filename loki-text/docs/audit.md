@@ -8,6 +8,10 @@ suggested fix. **Verified in code** means the code was read (and, for the shortc
 engine's own command list from `wordcraft-cli commands --json`); it was not run in the app. **Needs a device test**
 means the code points to the problem but only running the app on that platform can confirm it.
 
+**Re-checked on 2026-12-20** against `main` at `a4d5c7a54` (1,296 commits after `abc6b9a4`): 16 of the 18 findings still hold, and
+L6 and L7 are fixed. Where a reference below was re-verified its line number is current; see
+[Re-check on 2026-12-20](#re-check-on-2026-12-20).
+
 Paths are relative to `loki-text/`. `kit/…/Shortcuts.kt` is `kit/src/commonMain/kotlin/com/appthere/loki/kit/Shortcuts.kt`,
 and `app/…/X.kt` is `app/src/commonMain/kotlin/com/appthere/loki/text/X.kt`.
 
@@ -37,10 +41,10 @@ Severity:
 | L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
 | L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
 | L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code | #144 |
-| L6 | Other names that may belong to another company's product | Low | Needs a naming review | #145 |
-| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Verified in code | #146 |
+| L6 | Other names that may belong to another company's product | Low | Fixed on `main` (#181); the naming review is left | #145 |
+| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Fixed on `main`; #146 is closed | #146 |
 
-Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) lists what `parity.md` already records.
+Count: 2 High, 9 Medium, 7 Low when written; on 2026-12-20, 2 High, 9 Medium and 5 Low still hold. [Already known](#already-known-from-paritymd) lists what `parity.md` already records.
 
 ## High
 
@@ -50,8 +54,8 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
   document is protected with a password" in the status bar. Loki Text never asks for the password, and there is no
   other way in the app to give one. The engine supports it: `file.open` takes a `password` parameter, and returns a
   separate message for a wrong password.
-- **Where:** `app/…/SaveFlow.kt:108` (`Engine.openFile` sends only `path`); `app/…/App.kt:1201` (`openHere`) and
-  `app/…/App.kt:1387` (File › Open). The engine side is `crates/engine/src/cmd/file.rs:93` (params) and
+- **Where:** `app/…/UsersFiles.kt:61` (`execute("file.open", …)` sends only `path`); `app/…/App.kt:1148` (`openHere`) and
+  `app/…/App.kt:1334` (File › Open). The engine side is `crates/engine/src/cmd/file.rs:94` (params) and
   `crates/engine/src/io.rs:105-111` (`needs_password`, `wrong_password`). No Kotlin file other than `InfoDialog.kt`
   mentions a password.
 - **How a user hits it:** opens any encrypted `.docx` or `.odt`, from File › Open, Recent, or another app's Open with.
@@ -67,9 +71,9 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
   The engine renamed the feature to Diagram (`docs/feature-names.md`), and the desktop front end maps the stable
   contextual tab key `SmartArt Design` to **Diagram Design** when it draws it. Loki Text draws the key as it is.
 - **Where:**
-  - The contextual tab's title: `app/…/Ribbon.kt:270` lists `"SmartArt Design"`, and `app/…/Ribbon.kt:497` draws
+  - The contextual tab's title: `app/…/Ribbon.kt:270` lists `"SmartArt Design"`, and `kit/…/Ribbon.kt:337` draws
     the title as `tr(t.name)`, so in English it reads "SmartArt Design".
-  - The diagram text pane's empty message: `app/…/ShapePanes.kt:127`, "Select a SmartArt graphic to type its text
+  - The diagram text pane's empty message: `app/…/ShapePanes.kt:129`, "Select a SmartArt graphic to type its text
     here."
   - Places in the all-commands list and tooltips come from the engine's locations, such as "SmartArt Design ›
     Layouts".
@@ -86,7 +90,7 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
   a character on a Mac. That rule is applied on every platform, so on Windows, Linux, ChromeOS and Android no engine
   shortcut of that shape ever reaches the engine. Holding Alt+Shift+D, for example, does nothing.
 - **Where:** `kit/…/Shortcuts.kt:102-108` (`isShortcutChord`), used by `shortcutCommand` in `app/…/Shortcuts.kt:11`,
-  which both key paths call (`app/…/App.kt:1597` for the page, `app/…/App.kt:1933` for the window).
+  which both key paths call (`app/…/App.kt:1544` for the page, `app/…/App.kt:1872` for the window).
 - **The 28 shortcuts:** Alt+X (Toggle Unicode Character); Alt+= (Equation); Alt+Shift+D, T and P (date, time and page
   fields); Alt+Shift+. (Next Footnote); Alt+Q (Search); Alt+Shift+R (Link to Previous); Alt+Shift+I and X (Mark
   Citation, Mark Entry); Alt+Shift+E, F, K, N and M (mail merge); and the 13 Outline keys: Alt+Shift+= and - (Expand,
@@ -167,8 +171,9 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
 - **What's wrong:** the platform clipboard functions take and give a `String`. Copying from Loki Text into a mail or
   another editor loses all formatting, and pasting formatted text from a browser or another word processor pastes
   plain text. Inside Loki Text formatting is kept, through the engine's own clipboard.
-- **Where:** `setClipboardText` / `clipboardText` in `app/src/jvmMain/…/Main.kt:102-108`,
-  `app/src/androidMain/…/MainActivity.kt:241-250` and `app/src/iosMain/…/MainViewController.kt:178-182`.
+- **Where:** `setClipboardText` / `clipboardText` in `kit/src/jvmMain/…/PlatformServices.jvm.kt:36` and `:40`,
+  `kit/src/androidMain/…/PlatformServices.android.kt:69` and `:75`, and `kit/src/iosMain/…/PlatformServices.ios.kt:44` and `:46`
+  (they moved into the kit after this audit was written).
 - **How a user hits it:** copies a formatted paragraph into an email.
 - **Suggested fix:** offer HTML (and RTF on desktop) alongside plain text when copying, using the engine's HTML or RTF
   writer, and read HTML or RTF first when pasting. Already noted in the user guide as a limitation.
@@ -179,7 +184,8 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
   Windows and macOS usually prints straight to the default printer with no system dialog, so there is no way to pick a
   printer or its settings. Where `print` isn't supported (often on Linux) it opens the PDF in the default viewer
   instead, and where neither is, says "This system has no print handler".
-- **Where:** `app/src/jvmMain/…/Main.kt:84-100` (`printPdf`), called from `app/…/App.kt:1232` (`printWith`).
+- **Where:** `kit/src/jvmMain/…/PlatformServices.jvm.kt:18` (`printPdf`, moved into the kit after this audit was written), called from
+  `app/…/App.kt:1179` (`printWith`).
 - **How a user hits it:** prints from the desktop app with more than one printer.
 - **Suggested fix:** use `javax.print` with `PrinterJob.printDialog()`, or Apache PDFBox's printing if its licence is on
   the allowed list, so the system dialog chooses the printer. Device tests on all three systems.
@@ -189,7 +195,7 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
 - **What's wrong:** File › Options › Advanced offers the option and the engine stores it (`insert_key_overtype`), but
   nothing reads it: Loki Text has no handling for the Insert key, and neither do the engine or the desktop front end.
   The separate "Overtype mode" option does work.
-- **Where:** `app/…/OptionsDialog.kt:225`; `crates/engine/src/prefs.rs:33`. Outside the options code, nothing in the
+- **Where:** `app/…/OptionsDialog.kt:227`; `crates/engine/src/prefs.rs:33`. Outside the options code, nothing in the
   repository reads `insert_key_overtype`. `app/…/Keys.kt` has no `Key.Insert` case.
 - **How a user hits it:** ticks the option and presses Insert.
 - **Suggested fix:** in the page's key handling, when the option is on, run `text.overtype` for a bare Insert key.
@@ -224,7 +230,7 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
 - **What's wrong:** the Mac menu bar's Window › Minimize uses Command+M, which is also the engine's Increase Indent.
   `runKey` drops a second run of the *same* command from the menu bar and the key, but these are different commands,
   so one press may minimize the window, indent, or both.
-- **Where:** `app/…/AppMenus.kt:71`; `app/…/App.kt:1448-1452` (`runKey`).
+- **Where:** `app/…/AppMenus.kt:71`; `app/…/App.kt:1395` (`runKey`).
 - **Suggested fix:** test on a Mac. Word for Mac keeps Command+M for Minimize, so the engine's Mac key map could move
   Increase Indent.
 
@@ -242,13 +248,17 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
   case, and some name WordCraft rather than Loki Text. Examples: opening an unreadable file gives "name.docx: not a
   document WordCraft can open (…)"; a diagram or chart from another program says "WordCraft shows it but can't edit
   it"; Researcher says "WordCraft keeps your documents offline"; Zotero errors name WordCraft (`parity.md` notes this).
-- **Where:** `app/…/SaveFlow.kt:79` (`engineFailed` passes the message through); `crates/engine/src/io.rs:425-442`,
+- **Where:** `kit/…/SaveFlow.kt:74` (`engineFailed` passes the message through); `crates/engine/src/io.rs:474-477`,
   `crates/engine/src/cmd/smart_art.rs:177`, `crates/engine/src/cmd/chart.rs:158`,
   `crates/engine/src/cmd/citations.rs:92`, `crates/zotero/src/`.
 - **Suggested fix:** in the engine, name the app through the host ("this app") or a setting `loki-ffi` provides; in
   the app, map the common failures (can't open, needs a password, disabled reasons) to its own translated text.
 
 ### L6. Other names that may belong to another company's product
+
+- **Fixed on `main` (2026-12-20):** #181 renamed all five labels in the engine, the egui app and the Compose app: Fit Table,
+  Typing Correction Options, Snippets, Saved Text and Research Sources. Command ids are unchanged. What #181 leaves
+  (translations, and the EUIPO, TMview and WIPO searches) is tracked in #145. The finding below is kept as it was written.
 
 - **What's wrong:** besides SmartArt (H2), the app shows Microsoft Word's own names for some features: **AutoFit**
   (Table Layout), **AutoCorrect Options**, **Quick Parts** and **AutoText** (Insert › Text), and **Researcher**. The
@@ -259,6 +269,9 @@ Count: 2 High, 9 Medium, 7 Low. [Already known](#already-known-from-paritymd) li
 - **Suggested fix:** a naming review under `standards/naming.md`, done in the engine so both front ends follow.
 
 ### L7. `parity.md` contradicts itself on Customize Keyboard
+
+- **Fixed on `main` (2026-12-20):** `docs/parity.md:158` now says the app's key map takes Customize Keyboard's changes up, and
+  #146 is closed. The finding below is kept as it was written.
 
 - **What's wrong:** one line says "the app's own key map does not read [Customize Keyboard's changes] yet"; a later
   section says they "now take effect". The code agrees with the later one: `app/…/App.kt:960` builds the key map with
@@ -293,3 +306,16 @@ These are recorded in [parity.md](parity.md) under "What is left" and elsewhere,
   draws itself against the engine's groups (M3).
 - Every `"open"` request the engine sends was checked against `handleUiRequest`; all are handled.
 - Nothing was run on a device or in the desktop app.
+
+## Re-check on 2026-12-20
+
+Each finding was read again against `main` at `a4d5c7a54`. Nothing was run in the desktop app or on a device.
+
+- **Fixed:** L6 (#181) and L7 (#146).
+- **Still present (16):** H1, H2, M1 to M9, L1 to L5. Findings M6 and L3 still need a device test, as above.
+- **Moved since this was written:** the clipboard and printing code (M7, M8) and `SaveFlow.kt` (L5) are now in the kit, and
+  file opening (H1) is in `app/…/UsersFiles.kt`. The line numbers for these were updated, as were those for the other
+  references this re-check read again.
+- **Not re-verified:** the line numbers of the engine references not named above (for example `format.rs`, `references.rs`,
+  `md_source.rs`, `smart_art.rs`, `chart.rs`, `citations.rs` and `crates/zotero/`), and `docs/ui-parity.md:362` in L2, where
+  the only Go To line found was a changelog entry at line 388. Search by the names given; the lines may have moved.
