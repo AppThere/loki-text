@@ -113,6 +113,17 @@ class KeysTest {
         assertFalse(typesWithAltGr(down, ctrlAltTypes = false))
     }
 
+    @Test fun escCollapsesTheSelection() {
+        assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = false)?.command)
+        assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = true)?.command)
+    }
+
+    @Test fun shiftInsertPastes() {
+        assertEquals("edit.paste", keyCommand(press(Key.Insert, shift = true), apple = false)?.command)
+        // Insert on its own is not Paste.
+        assertNull(keyCommand(press(Key.Insert), apple = false))
+    }
+
     // The desktop sends what a key typed as a second event: after a shortcut it must not reach the document, where it
     // would replace the selection the shortcut was for.
     @Test fun whatAShortcutsKeyTypedIsTakenToo() {
