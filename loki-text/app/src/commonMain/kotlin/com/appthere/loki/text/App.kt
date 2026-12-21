@@ -1548,6 +1548,8 @@ private fun AppContent(
                 scope.launch { runCommand("draw.select") }
                 return true
             }
+            // In Focus and Full Screen view Esc is left for the window, which leaves the view with it.
+            if (viewState.screen.immersive && e.key == Key.Escape) return false
             // An AltGr press is taken and does nothing: passed on, the hidden text field would run its own Ctrl+V or
             // Ctrl+Z on it, whatever Alt says. Its character still arrives, as an event of its own.
             if (typesWithAltGr(e)) return true

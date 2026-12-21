@@ -77,6 +77,9 @@ fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = 
         Key.Delete -> return KeyCommand("text.delete")
         Key.Enter, Key.NumPadEnter -> return KeyCommand("text.newParagraph")
         Key.Tab -> return KeyCommand(if (e.isShiftPressed) "text.backTab" else "text.tab")
+        Key.Escape -> return KeyCommand("select.collapse")
+        // The older key for Paste; Mod+Insert, Copy, is one of the engine's shortcuts.
+        Key.Insert -> if (e.isShiftPressed) return KeyCommand("edit.paste")
     }
     // Printable text is not a key command: it reaches the document through the focused ImeInput
     // field, the one path for hardware keys, soft keyboards and IME composition. Inserting it here
