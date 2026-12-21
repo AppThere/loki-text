@@ -4,4 +4,4 @@ actual val platformIsTouch: Boolean = false
 
 actual val appPlatform: AppPlatform = AppPlatform.Desktop
 
-actual val altTypes: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")
+actual val appleKeys: Boolean = System.getProperty("os.name").orEmpty().startsWith("Mac")

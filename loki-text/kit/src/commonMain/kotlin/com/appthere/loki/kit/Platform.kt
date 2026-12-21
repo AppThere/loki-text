@@ -13,5 +13,8 @@ expect val platformIsTouch: Boolean
  */
 var isTouchPlatform: Boolean = platformIsTouch
 
-/** Does Alt (Option) with a letter, digit or symbol type a character here? It does on a Mac and an iPad. */
-expect val altTypes: Boolean
+/**
+ * An Apple keyboard (a Mac, or an iPad with one): Option with a letter, digit or symbol types a character, and Control
+ * is a key of its own beside Command. Elsewhere Ctrl is the command key and Alt types nothing.
+ */
+expect val appleKeys: Boolean

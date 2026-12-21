@@ -1,5 +1,10 @@
 package com.appthere.loki.text
 
+import kotlin.test.assertNotEquals
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.add
 import com.appthere.loki.text.engine.Engine
 import kotlin.test.assertTrue
 import com.appthere.loki.kit.*
@@ -22,10 +27,51 @@ class KeysTest {
     // Alt with a letter is the engine's shortcut where it types nothing, and typing where Option does.
     @Test fun altShortcutsRunOffAMacAndOptionStillTypesOnOne() {
         val shortcuts = mapOf(Chord(Key.D, alt = true, shift = true) to "insert.date", Chord(Key.E, alt = true) to "x.accent")
-        assertEquals("insert.date", shortcutCommand(press(Key.D, 'D', alt = true, shift = true), shortcuts, optionTypes = false)?.command)
-        assertNull(shortcutCommand(press(Key.E, '´', alt = true), shortcuts, optionTypes = true))
+        assertEquals("insert.date", shortcutCommand(press(Key.D, 'D', alt = true, shift = true), shortcuts, apple = false)?.command)
+        assertNull(shortcutCommand(press(Key.E, '´', alt = true), shortcuts, apple = true))
         // One the engine has no command for is left alone either way.
-        assertNull(shortcutCommand(press(Key.J, 'j', alt = true), shortcuts, optionTypes = false))
+        assertNull(shortcutCommand(press(Key.J, 'j', alt = true), shortcuts, apple = false))
+    }
+
+    // On a Mac the engine puts some commands on Control because Command is taken; each key runs only its own (#136).
+    @Test fun controlAndCommandAreDifferentKeysOnAnAppleKeyboard() {
+        // As the engine lists them when it is built for a Mac.
+        val engine = buildJsonArray {
+            for ((id, keys) in listOf("para.reset" to "Ctrl+Q", "format.resetChar" to "Ctrl+Space", "edit.findReplace" to "Mod+H / Ctrl+H", "select.all" to "Mod+A", "para.alignCenter" to "Mod+E")) {
+                add(buildJsonObject { put("id", id); put("shortcut", keys) })
+            }
+        }
+        val mac = parseShortcuts(engine, apart = true)
+        fun run(e: KeyEvent) = shortcutCommand(e, mac, apple = true)?.command
+
+        assertEquals("para.reset", run(press(Key.Q, 'q', ctrl = true)))
+        assertNull(run(press(Key.Q, 'q', meta = true)))
+        assertEquals("format.resetChar", run(press(Key.Spacebar, ' ', ctrl = true)))
+        assertNull(run(press(Key.Spacebar, ' ', meta = true)))
+        // One with a binding of each kind answers to both.
+        assertEquals("edit.findReplace", run(press(Key.H, 'h', ctrl = true)))
+        assertEquals("edit.findReplace", run(press(Key.H, 'h', meta = true)))
+        assertEquals("select.all", run(press(Key.A, 'a', meta = true)))
+        // Control+A and Control+E are the system's line keys, not Select All and Center.
+        for ((key, command) in listOf(Key.A to "caret.home", Key.E to "caret.end")) {
+            assertNull(run(press(key, ctrl = true)))
+            assertEquals(command, keyCommand(press(key, ctrl = true), apple = true)?.command)
+        }
+        // And the app's own table does nothing Command does for a Control key.
+        assertNull(keyCommand(press(Key.B, 'b', ctrl = true), apple = true))
+        assertEquals("format.bold", keyCommand(press(Key.B, 'b', meta = true), apple = true)?.command)
+
+        // Elsewhere the two are the one command key, as before.
+        val other = parseShortcuts(engine, apart = false)
+        assertEquals("para.reset", shortcutCommand(press(Key.Q, 'q', ctrl = true), other, apple = false)?.command)
+        assertEquals("select.all", shortcutCommand(press(Key.A, 'a', ctrl = true), other, apple = false)?.command)
+    }
+
+    // Other Loki apps' engines write `Ctrl+N` for Command+N, so the split is each app's to ask for.
+    @Test fun theKitKeepsControlAndCommandAsOneUnlessAnAppAsks() {
+        assertEquals(parseChord("Mod+N"), parseChord("Ctrl+N"))
+        assertEquals(chordOf(press(Key.N, 'n', meta = true)), chordOf(press(Key.N, 'n', ctrl = true)))
+        assertNotEquals(parseChord("Mod+N", apart = true), parseChord("Ctrl+N", apart = true))
     }
 
     // The desktop sends what a key typed as a second event: after a shortcut it must not reach the document, where it
