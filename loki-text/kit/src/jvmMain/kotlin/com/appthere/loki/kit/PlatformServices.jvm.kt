@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.EventQueue
 import java.awt.Toolkit
+import java.awt.print.PrinterAbortException
 import java.awt.print.PrinterJob
 import org.apache.pdfbox.Loader
 import org.apache.pdfbox.printing.PDFPageable
@@ -26,6 +27,7 @@ actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-pri
 
 actual fun printPdf(path: String, jobName: String): String? {
     val file = File(path)
+    if (!file.isFile) return tr("The document was not exported for printing")
     // The system's print dialog chooses the printer and its settings.
     if (PrinterJob.lookupPrintServices().isNotEmpty()) return printThroughDialog(file, jobName, PrinterJob.getPrinterJob())
     return openToPrint(file)
@@ -38,6 +40,8 @@ internal fun printThroughDialog(file: File, jobName: String, job: PrinterJob): S
         job.setPageable(PDFPageable(document))
         if (onUiThread { job.printDialog() }) job.print()
     }
+    null
+} catch (e: PrinterAbortException) {
     null
 } catch (e: Exception) {
     couldNotPrint(e)
@@ -55,7 +59,6 @@ private fun couldNotPrint(e: Exception) = trf("Could not print: {why}", "why" to
 
 /** With no printer set up there is no dialog to show: the PDF is handed to the system instead. */
 private fun openToPrint(file: File): String? {
-    if (!file.isFile) return tr("The document was not exported for printing")
     if (!java.awt.Desktop.isDesktopSupported()) return tr("This system has no print handler")
     val desktop = java.awt.Desktop.getDesktop()
     return try {

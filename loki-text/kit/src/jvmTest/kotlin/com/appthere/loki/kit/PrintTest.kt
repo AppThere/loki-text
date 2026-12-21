@@ -3,6 +3,7 @@ package com.appthere.loki.kit
 import java.awt.print.PageFormat
 import java.awt.print.Pageable
 import java.awt.print.Printable
+import java.awt.print.PrinterAbortException
 import java.awt.print.PrinterException
 import java.awt.print.PrinterJob
 import java.io.File
@@ -10,21 +11,23 @@ import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /** Desktop printing goes through the system's print dialog. The job here stands in for the dialog and the printer. */
 class PrintTest {
-    private class Job(val accept: Boolean, val failure: String? = null) : PrinterJob() {
+    private class Job(val accept: Boolean, val failure: PrinterException? = null) : PrinterJob() {
+        var asked = false
         var given: Pageable? = null
         var title = ""
         var printedPages: Int? = null
-        override fun printDialog() = accept
+        override fun printDialog(): Boolean { asked = true; return accept }
         override fun setPageable(document: Pageable) { given = document }
         override fun setJobName(jobName: String) { title = jobName }
         override fun getJobName() = title
         override fun print() {
-            failure?.let { throw PrinterException(it) }
+            failure?.let { throw it }
             printedPages = given?.numberOfPages
         }
         override fun setPrintable(painter: Printable) = error("unused")
@@ -58,13 +61,20 @@ class PrintTest {
     }
 
     @Test fun aPrinterThatRefusesTheJobIsReported() {
-        val message = printThroughDialog(pdf(1), "Report", Job(accept = true, failure = "out of paper"))
+        val message = printThroughDialog(pdf(1), "Report", Job(accept = true, failure = PrinterException("out of paper")))
         assertNotNull(message)
         assert("out of paper" in message) { message }
     }
 
+    // Stopping the job while it is being sent, from the system's own progress or save box, is a cancel too.
+    @Test fun aJobStoppedWhileBeingSentIsNoError() {
+        assertNull(printThroughDialog(pdf(1), "Report", Job(accept = true, failure = PrinterAbortException())))
+    }
+
     @Test fun aFileThatCannotBeReadIsReportedBeforeAnyDialog() {
         val bad = File.createTempFile("loki-print-test-", ".pdf").apply { deleteOnExit(); writeText("not a PDF") }
-        assertNotNull(printThroughDialog(bad, "Report", Job(accept = true)))
+        val job = Job(accept = true)
+        assertNotNull(printThroughDialog(bad, "Report", job))
+        assertFalse(job.asked)
     }
 }
