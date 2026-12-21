@@ -106,7 +106,7 @@ fun KeyboardDialog(
             OutlinedTextField(query, { query = it; chosen = null }, singleLine = true, label = { Text(tr("Find a command")) }, modifier = Modifier.fillMaxWidth())
             if (chosen == null) for (c in findCommands(catalog.values, query)) {
                 Text(
-                    "${c.label}  ·  ${c.location}", style = MaterialTheme.typography.bodyMedium,
+                    "${c.label}  ·  ${displayPlace(c.location)}", style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.fillMaxWidth().clickable { chosen = c; query = c.label }.padding(vertical = 6.dp),
                 )
             }

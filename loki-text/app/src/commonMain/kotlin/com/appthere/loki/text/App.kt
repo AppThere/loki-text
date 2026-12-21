@@ -425,7 +425,7 @@ private fun AppContent(
 
     // Engine calls block, so they run off the UI thread. The native session is not thread-safe,
     // so every call (edits, geometry, rendering) goes through this lock, in the order issued.
-    suspend fun perform(requests: Boolean = true, block: Engine.() -> Unit) {
+    suspend fun perform(requests: Boolean = true, onRefused: (EngineException) -> String = ::engineFailed, block: Engine.() -> Unit) {
         status = try {
             val asked = engineLock.withLock {
                 withContext(Dispatchers.Default) {
@@ -438,7 +438,7 @@ private fun AppContent(
             revision++
             ""
         } catch (e: EngineException) {
-            engineFailed(e)
+            onRefused(e)
         }
     }
 
@@ -666,6 +666,8 @@ private fun AppContent(
 
     var saveFailure by remember { mutableStateOf<String?>(null) }
     var openFailure by remember { mutableStateOf<String?>(null) }
+    // A document that has a password, waiting for it: the dialog asks, and opens it again with what is typed.
+    var passwordAsk by remember { mutableStateOf<PasswordAsk?>(null) }
     val pickFailed = LocalPickFailed.current
     val usersFiles = LocalUsersFiles.current
     // A window brought back fetches its document before there is anything to type on.
@@ -853,9 +855,9 @@ private fun AppContent(
                 unreached = initialPath
                 openFailure = tr("The document this window had couldn't be read. Open it again when it is available.")
             } else {
-                perform { openFile(path, usersFiles) }
+                perform(onRefused = { e -> passwordAskAfter(e, path)?.let { passwordAsk = it; "" } ?: engineFailed(e) }) { openFile(path, usersFiles) }
                 if (status.isNotEmpty()) unreached = initialPath
-                else if (usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+                else if (passwordAsk == null && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
             }
             stylesRevision++
         }
@@ -1145,9 +1147,11 @@ private fun AppContent(
         }
     }
 
-    suspend fun openHere(path: String) {
-        perform { openFile(path, usersFiles) }
-        if (status.isEmpty() && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+    // A document with a password is not a failure: the dialog asks for it, and opens it again with what is typed.
+    suspend fun openHere(path: String, password: String? = null) {
+        passwordAsk = null
+        perform(onRefused = { e -> passwordAskAfter(e, path)?.let { passwordAsk = it; "" } ?: engineFailed(e) }) { openFile(path, usersFiles, password) }
+        if (status.isEmpty() && passwordAsk == null && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
         stylesRevision++
     }
 
@@ -1588,7 +1592,7 @@ private fun AppContent(
         }) { languageDialog = false }
         var recoveryOffered by remember { mutableStateOf(false) }
         // After what the window has to say about its document: the offer would cover it.
-        val telling = saveFailure != null || openFailure != null
+        val telling = saveFailure != null || openFailure != null || passwordAsk != null
         LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
             if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
                 recoveryOffered = true
@@ -1648,6 +1652,7 @@ private fun AppContent(
         zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
         saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
         openFailure?.let { SaveFailureDialog(it, tr("Couldn't open")) { openFailure = null } }
+        passwordAsk?.let { ask -> PasswordDialog(ask, onOpen = { secret -> scope.launch { openHere(ask.path, secret) } }, onCancel = { passwordAsk = null }) }
         pickFailure.value?.let { SaveFailureDialog(it, tr("Couldn't use that file")) { pickFailure.value = null } }
     }
     // Paste Special, lists, styles, and the Insert, Layout and Format dialogs.

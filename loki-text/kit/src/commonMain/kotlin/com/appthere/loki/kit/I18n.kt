@@ -98,6 +98,23 @@ fun tr(en: String, context: String = ""): String = I18n.table[if (context.isEmpt
 /** [en] in the interface language with its `{name}` placeholders filled from [values]. */
 fun trf(en: String, vararg values: Pair<String, Any>): String = fill(tr(en), values)
 
+/**
+ * Tabs whose key, as `engine.commands` and `CommandState.contextual` give it, is not the name shown. The engine keeps the
+ * diagram tab's old key so saved ribbon layouts and `ui.tab` keep working, and its feature is called Diagram, not
+ * Microsoft's SmartArt (`docs/feature-names.md`). Compare and store the key; draw [displayTab].
+ */
+private val TAB_DISPLAY_NAMES = mapOf("SmartArt Design" to "Diagram Design")
+
+/** The name to draw for the tab [key]: the key itself unless it has a display name. */
+fun displayTab(key: String): String = TAB_DISPLAY_NAMES[key] ?: key
+
+/** A command's [location] (`Tab › Group`) with its tab named for display; the key stays in [CommandInfo.location]. */
+fun displayPlace(location: String): String {
+    val tab = location.substringBefore(" › ")
+    val shown = displayTab(tab)
+    return if (shown == tab) location else shown + location.removePrefix(tab)
+}
+
 /** [text] with each `{name}` placeholder replaced by its value. */
 internal fun fill(text: String, values: Array<out Pair<String, Any>>): String =
     values.fold(text) { acc, (k, v) -> acc.replace("{$k}", v.toString()) }

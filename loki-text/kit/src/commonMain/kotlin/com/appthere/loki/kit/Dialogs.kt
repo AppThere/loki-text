@@ -136,7 +136,7 @@ fun CommandFormDialog(
         }
     }
     SheetDialog(
-        command.label, command.location, onDismiss,
+        command.label, displayPlace(command.location), onDismiss,
         buttons = {
             TextButton(onClick = onDismiss) { Text(kt("Cancel")) }
             TextButton(onClick = ::submit, enabled = !busy) { Text(kt("OK")) }
@@ -198,7 +198,7 @@ private fun ColorDot(color: Color?, selected: Boolean = false, onClick: (() -> U
 fun ResultDialog(command: CommandInfo, result: JsonElement?, onChange: (() -> Unit)?, onDismiss: () -> Unit) {
     val lines = remember(result) { describeResult(result) }
     SheetDialog(
-        command.label, command.location, onDismiss,
+        command.label, displayPlace(command.location), onDismiss,
         buttons = {
             if (onChange != null) TextButton(onClick = onChange) { Text(kt("Change…")) }
             TextButton(onClick = onDismiss) { Text(kt("Close")) }

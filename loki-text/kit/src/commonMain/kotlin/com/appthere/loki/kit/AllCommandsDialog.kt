@@ -75,7 +75,7 @@ fun AllCommandsDialog(
                 }
                 if (query.isBlank() && sections.isNotEmpty()) {
                     ScrollableTabRow(selectedTabIndex = sections.indexOf(section).coerceAtLeast(0), edgePadding = 0.dp, divider = {}) {
-                        sections.forEach { name -> Tab(selected = name == section, onClick = { section = name }, text = { Text(name, style = MaterialTheme.typography.labelLarge) }) }
+                        sections.forEach { name -> Tab(selected = name == section, onClick = { section = name }, text = { Text(displayTab(name), style = MaterialTheme.typography.labelLarge) }) }
                     }
                 }
                 HorizontalDivider()
@@ -84,7 +84,7 @@ fun AllCommandsDialog(
                     val q = query.trim()
                     val hits = if (q.isEmpty()) listed.filter { it.tab.ifEmpty { "Other" } == section } else listed.filter { matchesQuery(it, q) }
                     // Grouped under the place each is found: the group on a tab, the whole path in a search.
-                    val places = hits.groupBy { if (q.isEmpty()) it.path.drop(1).joinToString(" › ").ifEmpty { it.tab } else it.location }
+                    val places = hits.groupBy { if (q.isEmpty()) it.path.drop(1).joinToString(" › ").ifEmpty { displayTab(it.tab) } else displayPlace(it.location) }
                     // Groups in the order the app's ribbon shows them (the engine lists them by first command); the sort is stable.
                     val ordered = if (q.isEmpty()) places.entries.sortedBy { e -> groupRank(section, e.key.substringBefore(" › ")) } else places.entries
                     for ((place, group) in ordered) {
