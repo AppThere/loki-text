@@ -16,8 +16,8 @@ import com.appthere.loki.kit.chordOf
 import com.appthere.loki.kit.isShortcutChord
 
 /** The engine command [e] is a shortcut for, if it is one and the engine has one for it. */
-fun shortcutCommand(e: KeyEvent, shortcuts: Map<Chord, String>, apple: Boolean = appleKeys, altGr: Boolean = ctrlAltTypes): KeyCommand? {
-    if (altGr && typesWithAltGr(e)) return null
+fun shortcutCommand(e: KeyEvent, shortcuts: Map<Chord, String>, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): KeyCommand? {
+    if (typesWithAltGr(e, ctrlAltTypes)) return null
     val c = chordOf(e, apple)?.takeIf { isShortcutChord(it, optionTypes = apple) } ?: return null
     return shortcuts[c]?.let { KeyCommand(it) }
 }
@@ -43,9 +43,11 @@ internal class ShortcutTyping {
 
 /**
  * Is [e] a character typed with AltGr, where that arrives as Ctrl+Alt? It is when the press made a character that is not
- * the key's own: AltGr+S makes "ś" with a Polish layout, while Ctrl+Alt+S elsewhere makes none, or "s".
+ * the key's own: AltGr+S makes "ś" with a Polish layout, while Ctrl+Alt+S elsewhere makes none, or "s". True only of
+ * the press: the character arrives after it as an event of its own, which is left alone.
  */
-internal fun typesWithAltGr(e: KeyEvent): Boolean {
+internal fun typesWithAltGr(e: KeyEvent, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): Boolean {
+    if (!ctrlAltTypes || e.type != KeyEventType.KeyDown) return false
     if (!e.isCtrlPressed || !e.isAltPressed || e.isMetaPressed) return false
     val code = e.utf16CodePoint
     // No character (0xFFFF is AWT's "undefined"), or a control code.

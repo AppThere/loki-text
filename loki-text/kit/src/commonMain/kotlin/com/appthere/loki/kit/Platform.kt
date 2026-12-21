@@ -15,7 +15,8 @@ var isTouchPlatform: Boolean = platformIsTouch
 
 /**
  * An Apple keyboard (a Mac, or an iPad with one): Option with a letter, digit or symbol types a character, and Control
- * is a key of its own beside Command. Elsewhere Ctrl is the command key and Alt types nothing.
+ * is a key of its own beside Command. Elsewhere Ctrl is the command key and Alt on its own types
+ * nothing (for Ctrl with Alt see [ctrlAltTypes]).
  */
 expect val appleKeys: Boolean
 
