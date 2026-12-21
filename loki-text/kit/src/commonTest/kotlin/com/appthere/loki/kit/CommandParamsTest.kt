@@ -229,7 +229,27 @@ class CommandParamsTest {
         val kept = parseRibbon(json, profile) { tab, group -> tab == "Table Layout" && group == "Cell Size" }
         assertEquals(listOf("Home", "Table Layout"), kept.map { it.name })
         assertTrue(kept.last().groups.single().items.isEmpty())
-        assertEquals("Ctrl+O", displayShortcut("Mod+O / Mod+F12"))
+        assertEquals("Ctrl+O", displayShortcut("Mod+O / Mod+F12", apple = false))
+    }
+
+    @Test
+    fun aShortcutIsNamedAsTheKeyboardNamesIt() {
+        fun pc(keys: String) = displayShortcut(keys, apple = false)
+        fun apple(keys: String, apart: Boolean = true) = displayShortcut(keys, apple = true, apart = apart)
+        assertEquals("Ctrl+Shift+S", pc("Mod+Shift+S"))
+        assertEquals("Ctrl+B", pc("Cmd+B"))
+        // Apple's symbols, in Apple's order whatever order the engine wrote them in.
+        assertEquals("⇧⌘S", apple("Mod+Shift+S"))
+        assertEquals("⌃⌥⇧⌘F", apple("Cmd+Shift+Alt+Ctrl+F"))
+        assertEquals("⌘⌫", apple("Mod+Backspace"))
+        assertEquals("⌥←", apple("Alt+Left"))
+        assertEquals("F12", apple("F12 / Mod+Shift+S"))
+        assertEquals("⌘=", apple("Mod+="))
+        // Control is a key of its own only where the app says so; otherwise the engine means Command by it.
+        assertEquals("⌃Space", apple("Ctrl+Space"))
+        assertEquals("⌘O", apple("Ctrl+O", apart = false))
+        // Text already drawn is drawn again unchanged.
+        assertEquals("⇧⌘S", apple(apple("Mod+Shift+S")))
     }
 
     @Test

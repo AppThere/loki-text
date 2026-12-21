@@ -60,7 +60,7 @@ fun parseKeyCustom(r: JsonElement?): KeyCustom {
 }
 
 /** A key as the engine writes it (`Cmd+Shift+K`, `Mod+B`) as this platform names it. */
-fun keyLabel(key: String) = displayShortcut(key.replace("Cmd+", "Mod+"))
+fun keyLabel(key: String) = displayShortcut(key)
 
 /** Commands whose name or id contains [query] (all words of it, any order), the closest first; at most [limit]. */
 fun findCommands(all: Collection<CommandInfo>, query: String, limit: Int = 8): List<CommandInfo> {

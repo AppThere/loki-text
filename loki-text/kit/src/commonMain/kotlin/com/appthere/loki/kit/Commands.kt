@@ -246,9 +246,32 @@ fun parseRibbon(commands: JsonElement?, profile: CommandProfile, keepEmpty: (tab
 
 /**
  * A shortcut as a person reads it. The engine lists every binding (`Mod+O / Mod+F12 / …`); a menu
- * has room for the first, and `Mod` is the platform's command key, shown as Ctrl.
+ * has room for the first. `Mod` and `Cmd` are the command key: Ctrl, or ⌘ on an [apple] keyboard, where the
+ * modifiers are Apple's symbols. There `Ctrl` is the Control key where it is one [apart] from Command, else ⌘ too.
  */
-fun displayShortcut(raw: String): String = raw.substringBefore(" / ").trim().replace("Mod+", "Ctrl+")
+fun displayShortcut(raw: String, apple: Boolean = appleKeys, apart: Boolean = controlApart): String {
+    var key = raw.substringBefore(" / ").trim()
+    val mods = mutableSetOf<String>()
+    // Taken from the front one at a time, so that a key that is itself "+" is left whole.
+    while (true) {
+        val mod = MODIFIERS.firstOrNull { key.startsWith("$it+") } ?: break
+        mods += if (mod == "Mod" || mod == "Cmd" || apple && !apart && mod == "Ctrl") "Mod" else mod
+        key = key.removePrefix("$mod+")
+    }
+    if (!apple) return (MODIFIERS.filter { it in mods }.map { if (it == "Mod") "Ctrl" else it } + key).joinToString("+")
+    return APPLE_MODIFIERS.filter { it.first in mods }.joinToString("") { it.second } + (APPLE_KEYS[key] ?: key)
+}
+
+private val MODIFIERS = listOf("Mod", "Cmd", "Ctrl", "Alt", "Shift")
+
+/** In the order Apple writes them. */
+private val APPLE_MODIFIERS = listOf("Ctrl" to "⌃", "Alt" to "⌥", "Shift" to "⇧", "Mod" to "⌘")
+
+/** The keys Apple's menus draw rather than name. */
+private val APPLE_KEYS = mapOf(
+    "Enter" to "↩", "Tab" to "⇥", "Escape" to "⎋", "Esc" to "⎋", "Backspace" to "⌫", "Delete" to "⌦",
+    "Up" to "↑", "Down" to "↓", "Left" to "←", "Right" to "→", "Home" to "↖", "End" to "↘", "PageUp" to "⇞", "PageDown" to "⇟",
+)
 
 /**
  * What is wrong with an app's coverage of its engine, as lines for a test to report: empty when
