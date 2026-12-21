@@ -1429,6 +1429,7 @@ private fun AppContent(
     // What the page areas (PageAreaView.kt) and their pages (PageView.kt) ask of the app. One value, so that their lambdas
     // capture it and not the state behind it: Android's verifier refuses a method that has captured too much (#118, #119).
     val screenPageDensity = pageDensity
+    val shortcutTyping = remember { ShortcutTyping() }
     val pageHost = object : PageAreaHost {
         override val appScope = scope
         override val pointer = pagePointer
@@ -1545,7 +1546,9 @@ private fun AppContent(
                 return true
             }
             // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
-            val k = shortcutCommand(e, keyMap) ?: keyCommand(e) ?: return false
+            val shortcut = shortcutCommand(e, keyMap)
+            if (shortcut != null) shortcutTyping.took(e)
+            val k = shortcut ?: keyCommand(e) ?: return false
             runKey(k)
             return true
         }
@@ -1866,7 +1869,7 @@ private fun AppContent(
     val keytipFocus = remember { FocusRequester() }
     KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
-    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
+    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> shortcutTyping.swallows(e) || keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) }; return@onKeyEvent true }
         // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
@@ -1874,7 +1877,7 @@ private fun AppContent(
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }
-        shortcutCommand(e, keyMap)?.let { sendKey(it); true } ?: false
+        shortcutCommand(e, keyMap)?.let { shortcutTyping.took(e); sendKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
             screen, peekRibbon,
