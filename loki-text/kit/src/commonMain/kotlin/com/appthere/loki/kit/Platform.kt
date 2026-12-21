@@ -12,3 +12,6 @@ expect val platformIsTouch: Boolean
  * The platform's answer; the screenshot harness may set it to draw the touch layout on a desktop.
  */
 var isTouchPlatform: Boolean = platformIsTouch
+
+/** Does Alt (Option) with a letter, digit or symbol type a character here? It does on a Mac and an iPad. */
+expect val altTypes: Boolean

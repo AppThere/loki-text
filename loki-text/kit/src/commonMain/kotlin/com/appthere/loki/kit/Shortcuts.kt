@@ -97,13 +97,14 @@ fun chordOf(e: KeyEvent): Chord? {
 /**
  * Is [c] a shortcut rather than typing or moving the caret? Anything with Ctrl or Command, a
  * function key, Shift+Enter (a line break), or Alt with a non-text key. Alt with a letter, digit
- * or symbol is typing on a Mac (Option+E, Option+5), so it stays text.
+ * or symbol is a shortcut too, except where it types (Option+E, Option+5 on a Mac): [optionTypes].
  */
-fun isShortcutChord(c: Chord): Boolean = when {
+fun isShortcutChord(c: Chord, optionTypes: Boolean = altTypes): Boolean = when {
     c.mod -> true
     c.key in F_KEYS -> true
     c.shift && c.key == Key.Enter -> true
-    c.alt -> c.key in ALT_KEYS
+    // A key the engine can name; Alt pressed by itself is none.
+    c.alt -> c.key in ALT_KEYS || !optionTypes && c.key in KEY_NAMES.values
     else -> false
 }
 

@@ -7,3 +7,5 @@ actual val platformIsTouch: Boolean = true
 
 actual val appPlatform: AppPlatform = AppPlatform.Ios
 actual fun nowMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()
+
+actual val altTypes: Boolean = true

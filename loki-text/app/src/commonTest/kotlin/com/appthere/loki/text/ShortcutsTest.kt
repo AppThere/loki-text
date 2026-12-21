@@ -51,8 +51,12 @@ class ShortcutsTest {
         assertFalse(isShortcutChord(Chord(Key.A, shift = true)))
         assertFalse(isShortcutChord(Chord(Key.Enter)))
         assertFalse(isShortcutChord(Chord(Key.DirectionLeft, shift = true)))
-        // Option+E types an accent on a Mac.
-        assertFalse(isShortcutChord(Chord(Key.E, alt = true)))
+        // Option+E types an accent on a Mac; elsewhere Alt+E types nothing, so it can be a shortcut.
+        assertFalse(isShortcutChord(Chord(Key.E, alt = true), optionTypes = true))
+        assertFalse(isShortcutChord(Chord(Key.Five, alt = true, shift = true), optionTypes = true))
+        assertTrue(isShortcutChord(Chord(Key.E, alt = true), optionTypes = false))
+        // Alt pressed by itself is left for keytips, wherever it is.
+        assertFalse(isShortcutChord(Chord(Key.AltLeft, alt = true), optionTypes = false))
     }
 
     @Test fun fileCommandsThatNeedAWindowGoThroughTheMenu() {
