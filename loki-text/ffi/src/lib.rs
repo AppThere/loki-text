@@ -388,6 +388,10 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
 /// does not do, and reporting success would hide that.
 pub(crate) fn unsupported(command: &str, params: &Value) -> Option<&'static str> {
     use wordcraft_engine::cmd::view::TextSmoothing;
+    // While it is on the engine refuses every edit to the page, and there is no editor here for its text (#135).
+    if command == "view.markdownSource" {
+        return Some("Loki Text has no editor for Markdown Source yet. Edit the page instead; saving a .md file writes Markdown.");
+    }
     let smoothing = || params.get("value").cloned().and_then(|v| serde_json::from_value::<TextSmoothing>(v).ok());
     (command == "view.textSmoothing" && smoothing() == Some(TextSmoothing::Subpixel)).then_some(
         "Loki Text doesn't draw subpixel text: its pages are pictures the screen scales and turns, which would fringe the letters with colour. Choose system or grayscale.",
