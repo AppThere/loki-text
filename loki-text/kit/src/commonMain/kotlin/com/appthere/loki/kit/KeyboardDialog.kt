@@ -128,7 +128,7 @@ fun KeyboardDialog(
                         }
                         .focusable().padding(12.dp)
                         .semantics { contentDescription = tr("Shortcut key: press the keys") },
-                ) { Text(key.ifEmpty { if (listening) tr("Press the keys…") else tr("Click here, then press the keys") }) }
+                ) { Text(if (key.isNotEmpty()) keyLabel(key) else if (listening) tr("Press the keys…") else tr("Click here, then press the keys")) }
                 OutlinedTextField(key, { key = it.trim() }, singleLine = true, label = { Text(tr("Or type it")) }, modifier = Modifier.weight(1f))
             }
             TextButton(

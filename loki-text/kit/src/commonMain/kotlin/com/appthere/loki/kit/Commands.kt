@@ -247,18 +247,23 @@ fun parseRibbon(commands: JsonElement?, profile: CommandProfile, keepEmpty: (tab
 /**
  * A shortcut as a person reads it. The engine lists every binding (`Mod+O / Mod+F12 / …`); a menu
  * has room for the first. `Mod` and `Cmd` are the command key: Ctrl, or ⌘ on an [apple] keyboard, where the
- * modifiers are Apple's symbols. There `Ctrl` is the Control key where it is one [apart] from Command, else ⌘ too.
+ * modifiers are Apple's symbols. There `Ctrl` is the Control key where it is one [apart] from Command, else ⌘ too,
+ * and a chord the system keeps for itself gives way to the next binding, as in the menu bar ([menuKey]).
  */
 fun displayShortcut(raw: String, apple: Boolean = appleKeys, apart: Boolean = controlApart): String {
-    var key = raw.substringBefore(" / ").trim()
+    val bindings = raw.split(" / ").map { it.trim() }
+    val shown = bindings.firstOrNull { !apple || menuKey(it, mac = true) != null || "+" !in it } ?: bindings.first()
+    var key = shown
     val mods = mutableSetOf<String>()
     // Taken from the front one at a time, so that a key that is itself "+" is left whole.
     while (true) {
         val mod = MODIFIERS.firstOrNull { key.startsWith("$it+") } ?: break
-        mods += if (mod == "Mod" || mod == "Cmd" || apple && !apart && mod == "Ctrl") "Mod" else mod
+        mods += if (mod == "Cmd") "Mod" else mod
         key = key.removePrefix("$mod+")
     }
-    if (!apple) return (MODIFIERS.filter { it in mods }.map { if (it == "Mod") "Ctrl" else it } + key).joinToString("+")
+    // With Command in the chord too, Control can only be itself.
+    if (apple && !apart && "Ctrl" in mods && "Mod" !in mods) mods.apply { remove("Ctrl"); add("Mod") }
+    if (!apple) return (MODIFIERS.filter { it in mods }.map { if (it == "Mod") "Ctrl" else it }.distinct() + key).joinToString("+")
     return APPLE_MODIFIERS.filter { it.first in mods }.joinToString("") { it.second } + (APPLE_KEYS[key] ?: key)
 }
 

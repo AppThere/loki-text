@@ -248,6 +248,11 @@ class CommandParamsTest {
         // Control is a key of its own only where the app says so; otherwise the engine means Command by it.
         assertEquals("⌃Space", apple("Ctrl+Space"))
         assertEquals("⌘O", apple("Ctrl+O", apart = false))
+        assertEquals("⌃⌘F", apple("Mod+Ctrl+F", apart = false))
+        // A chord the system keeps for itself (⌘H hides the app) gives way to the next binding, if there is one.
+        assertEquals("⌃H", apple("Mod+H / Ctrl+H"))
+        assertEquals("⌘Q", apple("Mod+Q"))
+        assertEquals("Ctrl+H", pc("Mod+H / Ctrl+H"))
         // Text already drawn is drawn again unchanged.
         assertEquals("⇧⌘S", apple(apple("Mod+Shift+S")))
     }
