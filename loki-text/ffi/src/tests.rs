@@ -1296,6 +1296,37 @@ fn subpixel_text_smoothing_is_refused_with_the_reason() {
     unsafe { loki_session_free(s) };
 }
 
+/// Loki Text has no editor for Markdown Source, where the engine refuses every edit to the page: the view can't be
+/// turned on, however it is asked for, and command state greys it out with the reason (#135). For a `.md` file, which
+/// is the only kind the engine would do it for.
+#[test]
+fn markdown_source_is_refused_and_greyed_out() {
+    let dir = std::env::temp_dir().join(format!("loki-ffi-markdown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("notes.md");
+    std::fs::write(&path, "# Notes\n").unwrap();
+    let s = loki_session_new();
+    let opened = call(s, "engine.execute", Some(&json!({"command": "file.open", "params": {"path": path.to_str().unwrap()}}).to_string()));
+    assert_eq!(opened["ok"], true, "{opened}");
+
+    let state = call(s, "loki.commandState", None);
+    let why = state["result"]["disabled"]["view.markdownSource"].as_str().unwrap_or_default().to_string();
+    assert!(why.contains("Loki Text"), "{state}");
+
+    let run = r#"{"command":"view.markdownSource"}"#;
+    for (method, params) in [("engine.execute", run), ("command", run), ("loki.preview", run), ("view.markdownSource", "{}")] {
+        let r = call(s, method, Some(params));
+        assert_eq!((r["ok"].clone(), r["error"].clone()), (json!(false), json!(why)), "{method}: {r}");
+    }
+    assert_eq!(call(s, "loki.runSteps", Some(&format!(r#"{{"steps":[{run}]}}"#)))["ok"], false);
+    // The page can still be typed on.
+    let typed = call(s, "engine.execute", Some(r#"{"command":"text.insert","params":{"text":"More"}}"#));
+    assert_eq!(typed["ok"], true, "{typed}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Pages never get subpixel edges, whatever Screen Text Smoothing has stored (#100): a choice loaded from elsewhere,
 /// or upstream's egui rule that turns `subpixel` into LCD edges arriving in a merge, must not reach these bitmaps.
 #[test]

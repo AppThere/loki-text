@@ -183,7 +183,10 @@ fn markdown_source_typed_while_copying_is_not_taken_as_saved() {
     std::fs::write(&path, "Draft").unwrap();
     let s = loki_session_new();
     run(s, "file.open", json!({"path": path.to_str().unwrap()}));
-    run(s, "view.markdownSource", json!({"value": true}));
+    // Loki Text refuses to turn the view on (it has no editor for it yet), so the engine is asked directly.
+    // SAFETY: from `loki_session_new`, not freed yet.
+    let on = unsafe { (*s).inner.session.run("view.markdownSource", &json!({"value": true})) };
+    assert!(on.is_ok(), "{on:?}");
     run(s, "file.save", json!({}));
     assert!(!dirty(s), "the engine has it as saved");
     let held = hold(s);
