@@ -4,10 +4,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.EventQueue
 import java.awt.Toolkit
+import java.awt.print.PageFormat
+import java.awt.print.Pageable
+import java.awt.print.Paper
+import java.awt.print.Printable
 import java.awt.print.PrinterAbortException
 import java.awt.print.PrinterJob
+import javax.print.attribute.HashPrintRequestAttributeSet
+import javax.print.attribute.PrintRequestAttributeSet
+import javax.print.attribute.standard.DialogTypeSelection
 import org.apache.pdfbox.Loader
+import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.printing.PDFPageable
+import org.apache.pdfbox.printing.PDFPrintable
+import org.apache.pdfbox.printing.Scaling
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
@@ -37,14 +47,46 @@ actual fun printPdf(path: String, jobName: String): String? {
 internal fun printThroughDialog(file: File, jobName: String, job: PrinterJob): String? = try {
     Loader.loadPDF(file).use { document ->
         job.jobName = jobName
+        // For the dialog's page count and range; what is printed is laid out for the paper chosen there.
         job.setPageable(PDFPageable(document))
-        if (onUiThread { job.printDialog() }) job.print()
+        val chosen = dialogSettings()
+        if (onUiThread { job.printDialog(chosen) }) {
+            job.setPageable(FittedPages(document, job.getPageFormat(chosen).paper))
+            job.print(chosen)
+        }
     }
     null
 } catch (e: PrinterAbortException) {
     null
 } catch (e: Exception) {
     couldNotPrint(e)
+}
+
+/** Where the print dialog leaves what was chosen. Windows and macOS are asked for their own dialog, not Java's. */
+private fun dialogSettings(): PrintRequestAttributeSet = HashPrintRequestAttributeSet().apply {
+    val os = System.getProperty("os.name").orEmpty()
+    if (os.startsWith("Windows") || os.startsWith("Mac")) add(DialogTypeSelection.NATIVE)
+}
+
+/** [document]'s pages on [paper]: each at its real size, shrunk if it is larger, the paper turned for a wide page. */
+private class FittedPages(private val document: PDDocument, private val paper: Paper) : Pageable {
+    override fun getNumberOfPages() = document.numberOfPages
+
+    override fun getPageFormat(pageIndex: Int): PageFormat {
+        val page = document.getPage(pageIndex)
+        val box = page.cropBox
+        val turned = page.rotation % 180 != 0
+        val wide = if (turned) box.height > box.width else box.width > box.height
+        return PageFormat().also { format ->
+            val whole = paper.clone() as Paper
+            // The document has its own margins, so the page is fitted to the whole sheet.
+            whole.setImageableArea(0.0, 0.0, whole.width, whole.height)
+            format.paper = whole
+            format.orientation = if (wide) PageFormat.LANDSCAPE else PageFormat.PORTRAIT
+        }
+    }
+
+    override fun getPrintable(pageIndex: Int): Printable = PDFPrintable(document, Scaling.SHRINK_TO_FIT)
 }
 
 /** The dialog is a window, so it is opened where windows are: on the UI thread, waiting for the answer. */
