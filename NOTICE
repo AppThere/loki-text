@@ -218,3 +218,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Loki Text's desktop builds also include Apache PDFBox 3.0.8 (pdfbox, fontbox, pdfbox-io) and Apache Commons
+Logging, Apache License 2.0 (LICENSE-APACHE), for printing:
+
+    Apache PDFBox, Copyright 2002-2026 The Apache Software Foundation
+    Apache Commons Logging, Copyright 2001-2026 The Apache Software Foundation
+    This product includes software developed at The Apache Software Foundation (http://www.apache.org/).
+    Based on source code contributed to the original PDFBox project, Copyright (c) 2002-2007, www.pdfbox.org,
+    and the original FontBox project, Copyright (c) 2006-2007, www.fontbox.org.
+
+Inside those jars, under their own notices (their full texts are in each jar's META-INF/LICENSE and NOTICE): Adobe's
+font metrics for the Core 14 PDF fonts, CMaps, Glyph List and Zapf Dingbats glyph list; Unicode data; parts of
+TwelveMonkeys ImageIO (BSD-3-Clause); a CC0 ICC profile from Compact-ICC-Profiles; and code Copyright (c) 2022
+Bartłomiej Maryńczak (MIT).

@@ -2,12 +2,18 @@ package com.appthere.loki.kit
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import java.awt.EventQueue
 import java.awt.Toolkit
+import java.awt.print.PrinterAbortException
+import java.awt.print.PrinterJob
+import org.apache.pdfbox.Loader
+import org.apache.pdfbox.printing.PDFPageable
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.io.InputStream
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -20,8 +26,39 @@ actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBit
 actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
 
 actual fun printPdf(path: String, jobName: String): String? {
-    val file = java.io.File(path)
+    val file = File(path)
     if (!file.isFile) return tr("The document was not exported for printing")
+    // The system's print dialog chooses the printer and its settings.
+    if (PrinterJob.lookupPrintServices().isNotEmpty()) return printThroughDialog(file, jobName, PrinterJob.getPrinterJob())
+    return openToPrint(file)
+}
+
+/** Prints [file], a PDF, on the printer chosen in [job]'s dialog. The message says what went wrong; cancelling is not wrong. */
+internal fun printThroughDialog(file: File, jobName: String, job: PrinterJob): String? = try {
+    Loader.loadPDF(file).use { document ->
+        job.jobName = jobName
+        job.setPageable(PDFPageable(document))
+        if (onUiThread { job.printDialog() }) job.print()
+    }
+    null
+} catch (e: PrinterAbortException) {
+    null
+} catch (e: Exception) {
+    couldNotPrint(e)
+}
+
+/** The dialog is a window, so it is opened where windows are: on the UI thread, waiting for the answer. */
+private fun <T> onUiThread(block: () -> T): T {
+    if (EventQueue.isDispatchThread()) return block()
+    var result: Result<T>? = null
+    EventQueue.invokeAndWait { result = runCatching(block) }
+    return result!!.getOrThrow()
+}
+
+private fun couldNotPrint(e: Exception) = trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))
+
+/** With no printer set up there is no dialog to show: the PDF is handed to the system instead. */
+private fun openToPrint(file: File): String? {
     if (!java.awt.Desktop.isDesktopSupported()) return tr("This system has no print handler")
     val desktop = java.awt.Desktop.getDesktop()
     return try {
@@ -33,7 +70,7 @@ actual fun printPdf(path: String, jobName: String): String? {
         }
         null
     } catch (e: Exception) {
-        trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))
+        couldNotPrint(e)
     }
 }
 

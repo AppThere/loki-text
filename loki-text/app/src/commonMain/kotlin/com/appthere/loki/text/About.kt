@@ -14,6 +14,7 @@ internal const val ENGINE_URL = "https://github.com/storytold/wordcraft"
 
 /** Material this app depends on, with the license each is used under. The engine's own bundled material is in its NOTICE. */
 internal val THIRD_PARTY = listOf(
+    "Apache PDFBox and Commons Logging (printing on the desktop)" to "Apache License 2.0; PDFBox includes Adobe font data under Adobe's notices",
     "Lucide icons (https://lucide.dev)" to "ISC License; some icons derive from Feather, MIT License",
     "Kotlin, kotlinx.coroutines, kotlinx.serialization, Compose Multiplatform, AndroidX" to "Apache License 2.0",
     "JNA (Java Native Access)" to "used under the Apache License 2.0 (dual-licensed with LGPL 2.1 or later)",
