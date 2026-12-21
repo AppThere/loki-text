@@ -43,6 +43,11 @@ actual fun printPdf(path: String, jobName: String): String? {
 
 actual fun clipboardText(): String? = onMain { UIPasteboard.generalPasteboard.string }?.ifEmpty { null }
 
+// Plain text only here for now (#138 in Loki Text).
+actual fun clipboardContent(): ClipContent? = clipboardText()?.let { ClipContent(it) }
+
+actual fun setClipboardContent(content: ClipContent) = setClipboardText(content.text)
+
 actual fun setClipboardText(text: String) {
     onMain { UIPasteboard.generalPasteboard.string = text }
 }

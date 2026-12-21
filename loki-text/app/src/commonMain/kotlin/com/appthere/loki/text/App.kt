@@ -211,10 +211,6 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
 
-/** Clipboards round-trip text with different line endings and trailing newlines; ignore those. */
-private fun sameClipboardText(a: String, b: String) =
-    a.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') == b.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
-
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
 
@@ -622,16 +618,9 @@ private fun AppContent(
             return
         }
         var p = params
-        if (command == "edit.paste" || command == "edit.pasteSpecial" && params["as"] == null) {
-            val text = withContext(Dispatchers.Default) { clipboardText() }
-            val ours = lastCopied
-            if (text != null && ours != null && sameClipboardText(text, ours)) {
-                // Still our own copy: no `text`, so the engine pastes its formatted fragment.
-                p = JsonObject(emptyMap())
-            } else if (!text.isNullOrEmpty()) {
-                if (ours != null) println("paste: clipboard text differs from last copy: [$text] vs [$ours]")
-                p = buildJsonObject { put("text", text) }
-            }
+        if (command.startsWith("edit.paste")) {
+            val clip = withContext(Dispatchers.Default) { clipboardContent() }
+            p = pasteParams(command, params, clip, lastCopied)
         }
         if (command == "edit.pasteSpecial" && params["as"] == null) {
             // The engine lists what the clipboard can be pasted as; this UI asks which.
@@ -648,10 +637,9 @@ private fun AppContent(
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
-                val text = (r as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull
-                if (!text.isNullOrEmpty()) {
-                    setClipboardText(text)
-                    lastCopied = text
+                copied(r)?.let { clip ->
+                    setClipboardContent(clip)
+                    lastCopied = clip.text
                 }
             }
         }

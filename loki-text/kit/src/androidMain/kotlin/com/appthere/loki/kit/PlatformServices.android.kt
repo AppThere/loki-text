@@ -78,3 +78,22 @@ actual fun setClipboardText(text: String) {
     val label = host.applicationInfo.loadLabel(host.packageManager)
     clipboard()?.setPrimaryClip(ClipData.newPlainText(label, text))
 }
+
+// Android keeps HTML beside the text; it has no RTF.
+actual fun clipboardContent(): ClipContent? {
+    val clip = clipboard()?.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    val item = clip.getItemAt(0)
+    val text = item.coerceToText(HostActivity.current).toString()
+    val html = item.htmlText?.ifEmpty { null }
+    return if (text.isEmpty() && html == null) null else ClipContent(text, html)
+}
+
+actual fun setClipboardContent(content: ClipContent) {
+    val host = HostActivity.current ?: return
+    val html = content.html?.ifEmpty { null } ?: return setClipboardText(content.text)
+    val label = host.applicationInfo.loadLabel(host.packageManager)
+    // The system refuses a clip too big to hand between apps; the text alone may still fit.
+    runCatching { clipboard()?.setPrimaryClip(ClipData.newHtmlText(label, content.text, html)) }
+        .onFailure { runCatching { setClipboardText(content.text) } }
+}

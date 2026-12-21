@@ -19,3 +19,15 @@ expect fun clipboardText(): String?
 
 /** Puts [text] on the system clipboard. */
 expect fun setClipboardText(text: String)
+
+/**
+ * What is on, or goes on, the system clipboard: the plain [text], and the same content as [html] and [rtf] where the
+ * platform keeps them and the program that copied it offered them.
+ */
+class ClipContent(val text: String, val html: String? = null, val rtf: String? = null)
+
+/** The clipboard with its formatting, or null when it holds neither text nor HTML nor RTF. */
+expect fun clipboardContent(): ClipContent?
+
+/** Puts [content] on the clipboard in every form the platform takes, plain text always among them. */
+expect fun setClipboardContent(content: ClipContent)

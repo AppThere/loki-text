@@ -5,6 +5,10 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
@@ -39,4 +43,45 @@ actual fun clipboardText(): String? = runCatching {
 
 actual fun setClipboardText(text: String) {
     runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null) }
+}
+
+actual fun clipboardContent(): ClipContent? = runCatching {
+    Toolkit.getDefaultToolkit().systemClipboard.getContents(null)?.let(::contentOf)
+}.getOrNull()
+
+actual fun setClipboardContent(content: ClipContent) {
+    runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(transferableOf(content), null) }
+}
+
+private val HTML = DataFlavor("text/html;class=java.lang.String")
+// RTF is bytes to other programs, not a Java string.
+private val RTF = DataFlavor("text/rtf;class=java.io.InputStream")
+
+/** [content] as AWT offers it to other programs: text, and HTML and RTF when it has them. */
+internal fun transferableOf(content: ClipContent): Transferable {
+    val offered = buildMap<DataFlavor, () -> Any> {
+        put(DataFlavor.stringFlavor) { content.text }
+        content.html?.takeIf { it.isNotEmpty() }?.let { put(HTML) { it } }
+        content.rtf?.takeIf { it.isNotEmpty() }?.let { put(RTF) { ByteArrayInputStream(it.encodeToByteArray()) } }
+    }
+    return object : Transferable {
+        override fun getTransferDataFlavors() = offered.keys.toTypedArray()
+        override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in offered
+        override fun getTransferData(flavor: DataFlavor): Any = offered[flavor]?.invoke() ?: throw UnsupportedFlavorException(flavor)
+    }
+}
+
+/** What [offered] holds of text, HTML and RTF; null for none of them. A form that can't be read counts as absent. */
+internal fun contentOf(offered: Transferable): ClipContent? {
+    // Found by type and Java class, not by the whole flavor: another program's text/html comes with parameters of its
+    // own (which part of the page it is), so it never equals ours. The whole document is preferred to a part.
+    fun read(like: DataFlavor): Any? {
+        val found = offered.transferDataFlavors.filter { it.isMimeTypeEqual(like) && it.representationClass == like.representationClass }
+        val flavor = found.firstOrNull { it.getParameter("document") == "all" } ?: found.firstOrNull() ?: return null
+        return runCatching { offered.getTransferData(flavor) }.getOrNull()
+    }
+    val text = read(DataFlavor.stringFlavor) as? String ?: ""
+    val html = (read(HTML) as? String)?.removePrefix("\uFEFF")?.ifEmpty { null }
+    val rtf = (read(RTF) as? InputStream)?.use { it.readBytes().decodeToString() }?.ifEmpty { null }
+    return if (text.isEmpty() && html == null && rtf == null) null else ClipContent(text, html, rtf)
 }
