@@ -23,8 +23,10 @@ class KeyCommand(val command: String, val params: JsonObject = JsonObject(emptyM
  * not an editing key (the event then goes on to the rest of the UI). Shortcuts follow the engine's
  * own (`Mod+B`, `Mod+Z`, …); Ctrl or Meta both act as Mod.
  */
-fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys): KeyCommand? {
+fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): KeyCommand? {
     if (e.type != KeyEventType.KeyDown) return null
+    // A character being typed, not a command.
+    if (typesWithAltGr(e, ctrlAltTypes)) return null
     // The command key: on an Apple keyboard Command only, so Control never does Command's work.
     val mod = e.isMetaPressed || !apple && e.isCtrlPressed
     val extend = buildJsonObject { put("extend", e.isShiftPressed) }

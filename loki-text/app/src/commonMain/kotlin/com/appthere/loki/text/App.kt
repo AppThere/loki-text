@@ -1548,6 +1548,9 @@ private fun AppContent(
                 scope.launch { runCommand("draw.select") }
                 return true
             }
+            // An AltGr press is taken and does nothing: passed on, the hidden text field would run its own Ctrl+V or
+            // Ctrl+Z on it, whatever Alt says. Its character still arrives, as an event of its own.
+            if (typesWithAltGr(e)) return true
             // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
             val shortcut = shortcutCommand(e, keyMap)
             if (shortcut != null) shortcutTyping.took()
