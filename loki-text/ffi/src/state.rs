@@ -123,6 +123,8 @@ pub fn command_state(sess: &mut Session) -> Value {
         "on": on,
         "toggles": toggles(),
         "document": sess.document_id(),
+        // File › Options › Advanced: the app's page runs `text.overtype` on a bare Insert while this is on.
+        "insertKeyOvertype": sess.prefs.insert_key_overtype,
         "layout": layout_state(sess),
         "table": table,
         "picture": picture_state(sess),

@@ -23,7 +23,11 @@ class KeyCommand(val command: String, val params: JsonObject = JsonObject(emptyM
  * not an editing key (the event then goes on to the rest of the UI). Shortcuts follow the engine's
  * own (`Mod+B`, `Mod+Z`, …); Ctrl or Meta both act as Mod.
  */
-fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): KeyCommand? {
+fun keyCommand(
+    e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes,
+    /** File › Options › Advanced: Insert on its own switches overtype. */
+    insertKeyOvertype: Boolean = false,
+): KeyCommand? {
     if (e.type != KeyEventType.KeyDown) return null
     // A character being typed, not a command.
     if (typesWithAltGr(e, ctrlAltTypes)) return null
@@ -79,7 +83,10 @@ fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = 
         Key.Tab -> return KeyCommand(if (e.isShiftPressed) "text.backTab" else "text.tab")
         Key.Escape -> return KeyCommand("select.collapse")
         // The older key for Paste; Mod+Insert, Copy, is one of the engine's shortcuts.
-        Key.Insert -> if (e.isShiftPressed) return KeyCommand("edit.paste")
+        Key.Insert -> {
+            if (e.isShiftPressed) return KeyCommand("edit.paste")
+            if (insertKeyOvertype && !e.isAltPressed && !e.isCtrlPressed && !e.isMetaPressed) return KeyCommand("text.overtype")
+        }
     }
     // Printable text is not a key command: it reaches the document through the focused ImeInput
     // field, the one path for hardware keys, soft keyboards and IME composition. Inserting it here
