@@ -1547,7 +1547,7 @@ private fun AppContent(
             }
             // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
             val shortcut = shortcutCommand(e, keyMap)
-            if (shortcut != null) shortcutTyping.took(e)
+            if (shortcut != null) shortcutTyping.took()
             val k = shortcut ?: keyCommand(e) ?: return false
             runKey(k)
             return true
@@ -1877,7 +1877,7 @@ private fun AppContent(
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }
-        shortcutCommand(e, keyMap)?.let { shortcutTyping.took(e); sendKey(it); true } ?: false
+        shortcutCommand(e, keyMap)?.let { shortcutTyping.took(); sendKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
             screen, peekRibbon,

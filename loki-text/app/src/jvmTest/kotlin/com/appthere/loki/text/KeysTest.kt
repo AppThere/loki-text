@@ -28,22 +28,21 @@ class KeysTest {
         assertNull(shortcutCommand(press(Key.J, 'j', alt = true), shortcuts, optionTypes = false))
     }
 
-    // The desktop sends what a key typed as a second event: after an Alt shortcut it must not reach the document.
-    @Test fun whatAnAltShortcutsKeyTypedIsTakenToo() {
-        val typed = KeyEvent(key = Key.Unknown, type = KeyEventType.Unknown, codePoint = 'D'.code)
+    // The desktop sends what a key typed as a second event: after a shortcut it must not reach the document, where it
+    // would replace the selection the shortcut was for.
+    @Test fun whatAShortcutsKeyTypedIsTakenToo() {
+        val typed = KeyEvent(key = Key.Unknown, type = KeyEventType.Unknown, codePoint = '='.code)
         val guard = ShortcutTyping()
-        val date = press(Key.D, 'D', alt = true, shift = true)
-        assertFalse(guard.swallows(date))
-        guard.took(date)
-        assertTrue(guard.swallows(typed))
-        // Once only: what is typed next is the person's own.
-        assertFalse(guard.swallows(typed))
+        for (chord in listOf(press(Key.Equals, '=', ctrl = true), press(Key.D, 'D', alt = true, shift = true))) {
+            assertFalse(guard.swallows(chord))
+            guard.took()
+            assertTrue(guard.swallows(typed))
+            // Once only: what is typed next is the person's own.
+            assertFalse(guard.swallows(typed))
+        }
         // Where the shortcut's key typed nothing, the next key's text is not eaten in its place.
-        guard.took(date)
+        guard.took()
         assertFalse(guard.swallows(press(Key.X, 'x')))
-        assertFalse(guard.swallows(typed))
-        // A Ctrl shortcut types nothing to take.
-        guard.took(press(Key.B, 'b', ctrl = true))
         assertFalse(guard.swallows(typed))
     }
 
