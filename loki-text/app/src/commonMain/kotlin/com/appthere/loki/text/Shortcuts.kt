@@ -10,8 +10,8 @@ import com.appthere.loki.kit.chordOf
 import com.appthere.loki.kit.isShortcutChord
 
 /** The engine command [e] is a shortcut for, if it is one and the engine has one for it. */
-fun shortcutCommand(e: KeyEvent, shortcuts: Map<Chord, String>, optionTypes: Boolean = altTypes): KeyCommand? {
-    val c = chordOf(e)?.takeIf { isShortcutChord(it, optionTypes) } ?: return null
+fun shortcutCommand(e: KeyEvent, shortcuts: Map<Chord, String>, apple: Boolean = appleKeys): KeyCommand? {
+    val c = chordOf(e, apple)?.takeIf { isShortcutChord(it, optionTypes = apple) } ?: return null
     return shortcuts[c]?.let { KeyCommand(it) }
 }
 

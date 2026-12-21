@@ -5,6 +5,7 @@ import com.appthere.loki.kit.*
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
@@ -22,10 +23,17 @@ class KeyCommand(val command: String, val params: JsonObject = JsonObject(emptyM
  * not an editing key (the event then goes on to the rest of the UI). Shortcuts follow the engine's
  * own (`Mod+B`, `Mod+Z`, …); Ctrl or Meta both act as Mod.
  */
-fun keyCommand(e: KeyEvent): KeyCommand? {
+fun keyCommand(e: KeyEvent, apple: Boolean = appleKeys): KeyCommand? {
     if (e.type != KeyEventType.KeyDown) return null
-    val mod = e.isCtrlPressed || e.isMetaPressed
+    // The command key: on an Apple keyboard Command only, so Control never does Command's work.
+    val mod = e.isMetaPressed || !apple && e.isCtrlPressed
     val extend = buildJsonObject { put("extend", e.isShiftPressed) }
+
+    // The system's own text keys on an Apple keyboard: Control+A and Control+E go to the start and end of the line.
+    if (apple && e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) {
+        if (e.key == Key.A) return KeyCommand("caret.home", extend)
+        if (e.key == Key.E) return KeyCommand("caret.end", extend)
+    }
 
     if (mod) {
         return when (e.key) {

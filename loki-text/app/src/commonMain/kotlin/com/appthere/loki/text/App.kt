@@ -243,6 +243,9 @@ fun App(
     // density, since they have a zoom of their own.
     val device = LocalDensity.current
     val scale = UiSize.scale
+    // WordCraft's `Ctrl+` shortcuts mean a Mac's Control key, so here it is not the same key as Command (#136). Set
+    // before any key is read; the kit leaves them as one for the other apps' engines.
+    remember { controlApart = appleKeys }
     // The interface language: the saved choice, or the system's; the kit's words follow it too.
     LaunchedEffect(Unit) {
         I18n.source = LokiTextTranslations
@@ -884,7 +887,7 @@ private fun AppContent(
         val commands = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.commands() }.getOrNull() } }
         ribbon = commands?.let { runCatching { parseRibbon(it) }.getOrNull() }.orEmpty()
         catalog = runCatching { parseCommands(commands) }.getOrDefault(emptyList())
-        shortcuts = commands?.let { runCatching { parseShortcuts(it) }.getOrNull() }.orEmpty()
+        shortcuts = commands?.let { runCatching { parseShortcuts(it, apart = appleKeys) }.getOrNull() }.orEmpty()
     }
 
     LaunchedEffect(catalog.isNotEmpty()) {

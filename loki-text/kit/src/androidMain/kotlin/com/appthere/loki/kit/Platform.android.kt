@@ -4,4 +4,4 @@ actual val platformIsTouch: Boolean = true
 
 actual val appPlatform: AppPlatform = AppPlatform.Android
 
-actual val altTypes: Boolean = false
+actual val appleKeys: Boolean = false
