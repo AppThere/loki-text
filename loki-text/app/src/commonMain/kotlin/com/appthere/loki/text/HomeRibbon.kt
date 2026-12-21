@@ -62,19 +62,21 @@ class RibbonEnv(
 /** The groups of the Home tab that [HomeGroup] draws itself, instead of the generic button grid. */
 val HOME_GROUPS = setOf("Clipboard", "Font", "Paragraph", "Editing")
 
+/** Every group the app draws itself, by tab. The names are the engine's (`engine.commands`), which `EngineGroupsTest` checks. */
+internal val CUSTOM_GROUPS: Map<String, Set<String>> = mapOf(
+    "Home" to HOME_GROUPS,
+    "Layout" to LAYOUT_GROUPS,
+    "Insert" to INSERT_GROUPS,
+    "Table Design" to TABLE_DESIGN_GROUPS,
+    "Table Layout" to TABLE_LAYOUT_GROUPS,
+    "Picture Format" to PICTURE_GROUPS,
+    "Shape Format" to SHAPE_GROUPS,
+    "Equation" to EQUATION_GROUPS,
+    "Review" to REVIEW_GROUPS,
+)
+
 /** Does [group] of [tab] have controls of its own, drawn by [CustomGroup]? */
-fun hasCustomGroup(tab: String, group: String): Boolean = when (tab) {
-    "Home" -> group in HOME_GROUPS
-    "Layout" -> group in LAYOUT_GROUPS
-    "Insert" -> group in INSERT_GROUPS
-    "Table Design" -> group in TABLE_DESIGN_GROUPS
-    "Table Layout" -> group in TABLE_LAYOUT_GROUPS
-    "Picture Format" -> group in PICTURE_GROUPS
-    "Shape Format" -> group in SHAPE_GROUPS
-    "Equation" -> group in EQUATION_GROUPS
-    "Review" -> group in REVIEW_GROUPS
-    else -> false
-}
+fun hasCustomGroup(tab: String, group: String): Boolean = group in CUSTOM_GROUPS[tab].orEmpty()
 
 /** The group's own controls. */
 @Composable

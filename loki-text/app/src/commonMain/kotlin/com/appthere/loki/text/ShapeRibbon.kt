@@ -18,7 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /** The Shape Format groups that [ShapeGroup] draws itself; the rest keep their generic buttons. */
-val SHAPE_GROUPS = setOf("Insert Shapes", "Shape Styles", "WordArt Styles", "Text", "Accessibility", "Arrange")
+val SHAPE_GROUPS = setOf("Insert Shapes", "Shape Styles", "Decorative Text Styles", "Text", "Accessibility", "Arrange")
 
 private fun obj(build: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): JsonObject = buildJsonObject(build)
 
@@ -104,8 +104,8 @@ fun ShapeGroup(name: String, env: RibbonEnv) {
                     env.onRunWith("shape.effects", p)
                 }
             }
-            "WordArt Styles" -> {
-                IconMenuButton("wordArt.style", env.label("wordArt.style", "WordArt Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
+            "Decorative Text Styles" -> {
+                IconMenuButton("wordArt.style", env.label("wordArt.style", "Decorative Text Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
                     val s = WORDART_STYLES.getOrNull(i)?.second ?: return@IconMenuButton
                     env.onRunWith("wordArt.style", obj { put("style", s) })
                 }
