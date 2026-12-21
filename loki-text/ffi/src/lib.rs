@@ -74,6 +74,23 @@ fn err(msg: impl Into<String>) -> *mut c_char {
     reply(json!({"ok": false, "error": msg.into()}))
 }
 
+/// The reply to a command the engine refused: its words, and for a document that has a password a `code` as well
+/// (`passwordRequired` when none was given, `wrongPassword` when it was not the right one), so the app asks for it, or
+/// asks again, without reading the words. The engine's own checks decide; every other refusal has no code.
+fn refused(msg: String) -> *mut c_char {
+    let code = if wordcraft_engine::io::needs_password(&msg) {
+        Some("passwordRequired")
+    } else if wordcraft_engine::io::wrong_password(&msg) {
+        Some("wrongPassword")
+    } else {
+        None
+    };
+    match code {
+        Some(code) => reply(json!({"ok": false, "error": msg, "code": code})),
+        None => err(msg),
+    }
+}
+
 /// Borrow a C string as UTF-8. `None` for null or invalid UTF-8.
 ///
 /// # Safety
@@ -362,7 +379,7 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
             }
             reply(json!({"ok": true, "result": result}))
         }
-        Ok(Err(e)) => err(e),
+        Ok(Err(e)) => refused(e),
         Err(_) => err("internal error (panic caught); the document may have been restored"),
     }
 }
@@ -371,6 +388,10 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
 /// does not do, and reporting success would hide that.
 pub(crate) fn unsupported(command: &str, params: &Value) -> Option<&'static str> {
     use wordcraft_engine::cmd::view::TextSmoothing;
+    // While it is on the engine refuses every edit to the page, and there is no editor here for its text (#135).
+    if command == "view.markdownSource" {
+        return Some("Loki Text has no editor for Markdown Source yet. Edit the page instead; saving a .md file writes Markdown.");
+    }
     let smoothing = || params.get("value").cloned().and_then(|v| serde_json::from_value::<TextSmoothing>(v).ok());
     (command == "view.textSmoothing" && smoothing() == Some(TextSmoothing::Subpixel)).then_some(
         "Loki Text doesn't draw subpixel text: its pages are pictures the screen scales and turns, which would fringe the letters with colour. Choose system or grayscale.",

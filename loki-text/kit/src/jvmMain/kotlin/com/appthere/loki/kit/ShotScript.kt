@@ -63,7 +63,7 @@ fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
                 "key" -> scene?.let { s ->
                     val c = parseChord(arg) ?: error("unknown key: $arg")
                     for (type in listOf(androidx.compose.ui.input.key.KeyEventType.KeyDown, androidx.compose.ui.input.key.KeyEventType.KeyUp)) {
-                        s.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(c.key, type, isCtrlPressed = c.mod, isAltPressed = c.alt, isShiftPressed = c.shift))
+                        s.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(c.key, type, isCtrlPressed = c.ctrl || c.mod && !controlApart, isMetaPressed = c.mod && controlApart, isAltPressed = c.alt, isShiftPressed = c.shift))
                     }
                     pump(400)
                 }

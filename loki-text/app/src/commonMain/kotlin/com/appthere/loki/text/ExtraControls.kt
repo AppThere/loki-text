@@ -21,10 +21,10 @@ import kotlinx.serialization.json.put
  * Groups that keep their generic buttons and add controls for commands that take a value, as
  * (tab, group). Unlike the groups in [hasCustomGroup], nothing already in the group is replaced.
  */
-private val EXTRA_GROUPS = setOf(
+internal val EXTRA_GROUPS = setOf(
     "Review" to "Speech", "References" to "Table of Contents",
     "Outlining" to "Outline Tools", "Chart Design" to "Type", "Chart Design" to "Chart Layouts",
-    "SmartArt Design" to "Layouts", "SmartArt Design" to "SmartArt Styles",
+    "SmartArt Design" to "Layouts", "SmartArt Design" to "Diagram Styles",
 )
 
 /** Does [group] of [tab] get [GroupExtras] beside its generic buttons? */
@@ -105,7 +105,7 @@ fun GroupExtras(tab: String, group: String, env: RibbonEnv) {
                 val l = SMART_ART_LAYOUTS.getOrNull(i)?.second ?: return@IconMenuButton
                 env.onRunWith("smartArt.layout", buildJsonObject { put("layout", l) })
             }
-            "SmartArt Design" to "SmartArt Styles" -> IconMenuButton("smartArt.colors", env.label("smartArt.colors", "Change Colors"), SMART_ART_COLORS.map { it.first }, null, env.reason("smartArt.colors"), ButtonSize.Big) { i ->
+            "SmartArt Design" to "Diagram Styles" -> IconMenuButton("smartArt.colors", env.label("smartArt.colors", "Change Colors"), SMART_ART_COLORS.map { it.first }, null, env.reason("smartArt.colors"), ButtonSize.Big) { i ->
                 val v = SMART_ART_COLORS.getOrNull(i)?.second ?: return@IconMenuButton
                 env.onRunWith("smartArt.colors", buildJsonObject { put("variant", v) })
             }

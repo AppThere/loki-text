@@ -65,7 +65,8 @@ fn flag(v: &Value, k: &str) -> bool {
 pub fn command_state(sess: &mut Session) -> Value {
     let mut disabled = Map::new();
     for spec in sess.registry.all() {
-        if let Some(why) = sess.why_disabled(spec.id) {
+        // What Loki Text refuses whatever the params is greyed out too, in its own words.
+        if let Some(why) = crate::unsupported(spec.id, &Value::Null).or_else(|| sess.why_disabled(spec.id)) {
             disabled.insert(spec.id.to_string(), json!(why));
         }
     }

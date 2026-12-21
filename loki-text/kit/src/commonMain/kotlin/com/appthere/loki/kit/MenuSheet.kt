@@ -132,7 +132,7 @@ private fun MenuSheetContent(
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (tab != null) IconButton(onClick = { sheet.menu = null }, modifier = Modifier.size(44.dp)) { Icon(Lucide.ArrowLeft, contentDescription = "All menus", modifier = Modifier.size(20.dp)) }
-            Text(tab?.name ?: "Menus", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(tab?.let { displayTab(it.name) } ?: "Menus", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
         }
         HorizontalDivider()
         if (tab == null) {
@@ -140,7 +140,7 @@ private fun MenuSheetContent(
                 items(tabs) { t ->
                     val count = t.groups.sumOf { it.items.size }
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { sheet.menu = t.name }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        Text(displayTab(t.name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                         Text("$count", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
                         Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
                     }

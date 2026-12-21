@@ -50,6 +50,44 @@ fn hostile_arguments_are_errors_not_crashes() {
     }
 }
 
+/// A document with a password: the reply to opening it says why in a `code`, so the app asks for the password, or
+/// asks again, without reading the engine's words. A failure that is neither has no code.
+#[test]
+fn opening_a_protected_document_says_why_in_a_code() {
+    let dir = std::env::temp_dir().join(format!("loki-ffi-password-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("secret.docx");
+    let path_text = path.to_str().unwrap();
+    let open = |s, params: Value| call(s, "engine.execute", Some(&json!({"command": "file.open", "params": params}).to_string()));
+
+    let writer = loki_session_new();
+    call(writer, "engine.execute", Some(r#"{"command":"text.insert","params":{"text":"Hello"}}"#));
+    let saved = call(
+        writer,
+        "engine.execute",
+        Some(&json!({"command": "file.saveAs", "params": {"path": path_text, "password": "open sesame"}}).to_string()),
+    );
+    assert_eq!(saved["ok"], true, "{saved}");
+    unsafe { loki_session_free(writer) };
+
+    let s = loki_session_new();
+    let none = open(s, json!({"path": path_text}));
+    assert_eq!((none["ok"].clone(), none["code"].clone()), (json!(false), json!("passwordRequired")), "{none}");
+    let wrong = open(s, json!({"path": path_text, "password": "open sesame!"}));
+    assert_eq!((wrong["ok"].clone(), wrong["code"].clone()), (json!(false), json!("wrongPassword")), "{wrong}");
+    // The words stay as the engine says them: the code is added to the reply, not instead of it.
+    assert!(none["error"].as_str().is_some_and(|e| !e.is_empty()) && wrong["error"].as_str().is_some_and(|e| !e.is_empty()));
+    let right = open(s, json!({"path": path_text, "password": "open sesame"}));
+    assert_eq!(right["ok"], true, "{right}");
+    assert!(right.get("code").is_none(), "{right}");
+    // Any other refusal is just its words.
+    let missing = open(s, json!({"path": dir.join("no-such-file.docx").to_str().unwrap()}));
+    assert_eq!(missing["ok"], false, "{missing}");
+    assert!(missing.get("code").is_none(), "{missing}");
+    unsafe { loki_session_free(s) };
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Which document is open: the app names an untitled one by it, so it stays through edits and changes with a new one.
 #[test]
 fn command_state_says_which_document_is_open() {
@@ -1256,6 +1294,37 @@ fn subpixel_text_smoothing_is_refused_with_the_reason() {
     assert_eq!(call(s, "engine.execute", Some(&set("system")))["ok"], true);
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
+}
+
+/// Loki Text has no editor for Markdown Source, where the engine refuses every edit to the page: the view can't be
+/// turned on, however it is asked for, and command state greys it out with the reason (#135). For a `.md` file, which
+/// is the only kind the engine would do it for.
+#[test]
+fn markdown_source_is_refused_and_greyed_out() {
+    let dir = std::env::temp_dir().join(format!("loki-ffi-markdown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("notes.md");
+    std::fs::write(&path, "# Notes\n").unwrap();
+    let s = loki_session_new();
+    let opened = call(s, "engine.execute", Some(&json!({"command": "file.open", "params": {"path": path.to_str().unwrap()}}).to_string()));
+    assert_eq!(opened["ok"], true, "{opened}");
+
+    let state = call(s, "loki.commandState", None);
+    let why = state["result"]["disabled"]["view.markdownSource"].as_str().unwrap_or_default().to_string();
+    assert!(why.contains("Loki Text"), "{state}");
+
+    let run = r#"{"command":"view.markdownSource"}"#;
+    for (method, params) in [("engine.execute", run), ("command", run), ("loki.preview", run), ("view.markdownSource", "{}")] {
+        let r = call(s, method, Some(params));
+        assert_eq!((r["ok"].clone(), r["error"].clone()), (json!(false), json!(why)), "{method}: {r}");
+    }
+    assert_eq!(call(s, "loki.runSteps", Some(&format!(r#"{{"steps":[{run}]}}"#)))["ok"], false);
+    // The page can still be typed on.
+    let typed = call(s, "engine.execute", Some(r#"{"command":"text.insert","params":{"text":"More"}}"#));
+    assert_eq!(typed["ok"], true, "{typed}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Pages never get subpixel edges, whatever Screen Text Smoothing has stored (#100): a choice loaded from elsewhere,

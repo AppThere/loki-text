@@ -211,10 +211,6 @@ internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */
 private const val MAX_PAGE_PX_PER_PT = 6f
 
-/** Clipboards round-trip text with different line endings and trailing newlines; ignore those. */
-private fun sameClipboardText(a: String, b: String) =
-    a.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n') == b.replace("\r\n", "\n").replace('\r', '\n').trimEnd('\n')
-
 /** The commands that change the ribbon, the toolbar or the keys: after one runs, the app reads them again. */
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
 
@@ -243,6 +239,9 @@ fun App(
     // density, since they have a zoom of their own.
     val device = LocalDensity.current
     val scale = UiSize.scale
+    // WordCraft's `Ctrl+` shortcuts mean a Mac's Control key, so here it is not the same key as Command (#136). Set
+    // before any key is read; the kit leaves them as one for the other apps' engines.
+    remember { controlApart = appleKeys }
     // The interface language: the saved choice, or the system's; the kit's words follow it too.
     LaunchedEffect(Unit) {
         I18n.source = LokiTextTranslations
@@ -425,7 +424,7 @@ private fun AppContent(
 
     // Engine calls block, so they run off the UI thread. The native session is not thread-safe,
     // so every call (edits, geometry, rendering) goes through this lock, in the order issued.
-    suspend fun perform(requests: Boolean = true, block: Engine.() -> Unit) {
+    suspend fun perform(requests: Boolean = true, onRefused: (EngineException) -> String = ::engineFailed, block: Engine.() -> Unit) {
         status = try {
             val asked = engineLock.withLock {
                 withContext(Dispatchers.Default) {
@@ -438,7 +437,7 @@ private fun AppContent(
             revision++
             ""
         } catch (e: EngineException) {
-            engineFailed(e)
+            onRefused(e)
         }
     }
 
@@ -619,16 +618,9 @@ private fun AppContent(
             return
         }
         var p = params
-        if (command == "edit.paste" || command == "edit.pasteSpecial" && params["as"] == null) {
-            val text = withContext(Dispatchers.Default) { clipboardText() }
-            val ours = lastCopied
-            if (text != null && ours != null && sameClipboardText(text, ours)) {
-                // Still our own copy: no `text`, so the engine pastes its formatted fragment.
-                p = JsonObject(emptyMap())
-            } else if (!text.isNullOrEmpty()) {
-                if (ours != null) println("paste: clipboard text differs from last copy: [$text] vs [$ours]")
-                p = buildJsonObject { put("text", text) }
-            }
+        if (command.startsWith("edit.paste")) {
+            val clip = withContext(Dispatchers.Default) { clipboardContent() }
+            p = pasteParams(command, params, clip, lastCopied)
         }
         if (command == "edit.pasteSpecial" && params["as"] == null) {
             // The engine lists what the clipboard can be pasted as; this UI asks which.
@@ -645,10 +637,9 @@ private fun AppContent(
             // The engine's renderer draws plain paper; the colour laid over it is this app's to remember.
             if (command == "view.paperColor") paperColor = (r as? JsonObject)?.get("paperColor")?.jsonPrimitive?.contentOrNull
             if (command == "edit.copy" || command == "edit.cut") {
-                val text = (r as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull
-                if (!text.isNullOrEmpty()) {
-                    setClipboardText(text)
-                    lastCopied = text
+                copied(r)?.let { clip ->
+                    setClipboardContent(clip)
+                    lastCopied = clip.text
                 }
             }
         }
@@ -666,6 +657,8 @@ private fun AppContent(
 
     var saveFailure by remember { mutableStateOf<String?>(null) }
     var openFailure by remember { mutableStateOf<String?>(null) }
+    // A document that has a password, waiting for it: the dialog asks, and opens it again with what is typed.
+    var passwordAsk by remember { mutableStateOf<PasswordAsk?>(null) }
     val pickFailed = LocalPickFailed.current
     val usersFiles = LocalUsersFiles.current
     // A window brought back fetches its document before there is anything to type on.
@@ -853,9 +846,9 @@ private fun AppContent(
                 unreached = initialPath
                 openFailure = tr("The document this window had couldn't be read. Open it again when it is available.")
             } else {
-                perform { openFile(path, usersFiles) }
+                perform(onRefused = { e -> passwordAskAfter(e, path)?.let { passwordAsk = it; "" } ?: engineFailed(e) }) { openFile(path, usersFiles) }
                 if (status.isNotEmpty()) unreached = initialPath
-                else if (usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+                else if (passwordAsk == null && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
             }
             stylesRevision++
         }
@@ -882,7 +875,7 @@ private fun AppContent(
         val commands = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.commands() }.getOrNull() } }
         ribbon = commands?.let { runCatching { parseRibbon(it) }.getOrNull() }.orEmpty()
         catalog = runCatching { parseCommands(commands) }.getOrDefault(emptyList())
-        shortcuts = commands?.let { runCatching { parseShortcuts(it) }.getOrNull() }.orEmpty()
+        shortcuts = commands?.let { runCatching { parseShortcuts(it, apart = appleKeys) }.getOrNull() }.orEmpty()
     }
 
     LaunchedEffect(catalog.isNotEmpty()) {
@@ -1145,9 +1138,11 @@ private fun AppContent(
         }
     }
 
-    suspend fun openHere(path: String) {
-        perform { openFile(path, usersFiles) }
-        if (status.isEmpty() && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
+    // A document with a password is not a failure: the dialog asks for it, and opens it again with what is typed.
+    suspend fun openHere(path: String, password: String? = null) {
+        passwordAsk = null
+        perform(onRefused = { e -> passwordAskAfter(e, path)?.let { passwordAsk = it; "" } ?: engineFailed(e) }) { openFile(path, usersFiles, password) }
+        if (status.isEmpty() && passwordAsk == null && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
         stylesRevision++
     }
 
@@ -1425,6 +1420,7 @@ private fun AppContent(
     // What the page areas (PageAreaView.kt) and their pages (PageView.kt) ask of the app. One value, so that their lambdas
     // capture it and not the state behind it: Android's verifier refuses a method that has captured too much (#118, #119).
     val screenPageDensity = pageDensity
+    val shortcutTyping = remember { ShortcutTyping() }
     val pageHost = object : PageAreaHost {
         override val appScope = scope
         override val pointer = pagePointer
@@ -1540,8 +1536,15 @@ private fun AppContent(
                 scope.launch { runCommand("draw.select") }
                 return true
             }
+            // In Focus and Full Screen view Esc is left for the window, which leaves the view with it.
+            if (viewState.screen.immersive && e.key == Key.Escape) return false
+            // An AltGr press is taken and does nothing: passed on, the hidden text field would run its own Ctrl+V or
+            // Ctrl+Z on it, whatever Alt says. Its character still arrives, as an event of its own.
+            if (typesWithAltGr(e)) return true
             // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
-            val k = shortcutCommand(e, keyMap) ?: keyCommand(e) ?: return false
+            val shortcut = shortcutCommand(e, keyMap)
+            if (shortcut != null) shortcutTyping.took()
+            val k = shortcut ?: keyCommand(e) ?: return false
             runKey(k)
             return true
         }
@@ -1588,7 +1591,7 @@ private fun AppContent(
         }) { languageDialog = false }
         var recoveryOffered by remember { mutableStateOf(false) }
         // After what the window has to say about its document: the offer would cover it.
-        val telling = saveFailure != null || openFailure != null
+        val telling = saveFailure != null || openFailure != null || passwordAsk != null
         LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
             if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
                 recoveryOffered = true
@@ -1648,6 +1651,7 @@ private fun AppContent(
         zoteroFailure?.let { ZoteroFailureDialog(it) { zoteroFailure = null } }
         saveFailure?.let { SaveFailureDialog(it) { saveFailure = null } }
         openFailure?.let { SaveFailureDialog(it, tr("Couldn't open")) { openFailure = null } }
+        passwordAsk?.let { ask -> PasswordDialog(ask, onOpen = { secret -> scope.launch { openHere(ask.path, secret) } }, onCancel = { passwordAsk = null }) }
         pickFailure.value?.let { SaveFailureDialog(it, tr("Couldn't use that file")) { pickFailure.value = null } }
     }
     // Paste Special, lists, styles, and the Insert, Layout and Format dialogs.
@@ -1861,7 +1865,7 @@ private fun AppContent(
     val keytipFocus = remember { FocusRequester() }
     KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
-    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> keytips.onKey(e) }.onKeyEvent { e ->
+    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> shortcutTyping.swallows(e) || keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) }; return@onKeyEvent true }
         // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
@@ -1869,7 +1873,7 @@ private fun AppContent(
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }
-        shortcutCommand(e, keyMap)?.let { sendKey(it); true } ?: false
+        shortcutCommand(e, keyMap)?.let { shortcutTyping.took(); sendKey(it); true } ?: false
     }) {
         if (screen.immersive) ImmersiveBar(
             screen, peekRibbon,

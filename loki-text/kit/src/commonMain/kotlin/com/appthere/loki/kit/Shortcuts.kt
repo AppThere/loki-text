@@ -28,10 +28,17 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A key with its modifiers. [mod] is the engine's `Mod`: Ctrl, or Command on a Mac (either one
- * counts, as everywhere in this app). The engine's few `Ctrl+` shortcuts read the same way.
+ * Is the Control key a key of its own, beside Command? For an app whose engine lists `Ctrl+` shortcuts that mean a
+ * Mac's Control key (WordCraft's, where Command is taken), on an Apple keyboard; such an app sets it as it starts. Left
+ * off, Control and Command are one, as for the engines that write `Ctrl+` for the command key.
  */
-data class Chord(val key: Key, val mod: Boolean = false, val alt: Boolean = false, val shift: Boolean = false)
+var controlApart: Boolean = false
+
+/**
+ * A key with its modifiers. [mod] is the engine's `Mod`: Ctrl, or Command on a Mac. [ctrl] is set only where
+ * [controlApart]: the Control key, which is then not [mod].
+ */
+data class Chord(val key: Key, val mod: Boolean = false, val alt: Boolean = false, val shift: Boolean = false, val ctrl: Boolean = false)
 
 /** Key names as the engine writes them in a shortcut (`Mod+Shift+F12`, `Alt+=`). */
 private val KEY_NAMES: Map<String, Key> = buildMap {
@@ -58,17 +65,18 @@ fun keyNamed(name: String): Key? = KEY_NAMES[name] ?: KEY_NAMES[name.uppercase()
 private val F_KEYS = (1..12).mapNotNull { KEY_NAMES["F$it"] }.toSet()
 
 /** One chord of an engine shortcut, or null when it names a key this app doesn't know. */
-fun parseChord(text: String): Chord? {
+fun parseChord(text: String, apart: Boolean = controlApart): Chord? {
     val parts = text.trim().split('+').map { it.trim() }
     // An empty part (`Mod++`) names no key this app maps.
     if (parts.isEmpty() || parts.any { it.isEmpty() }) return null
     val mods = parts.dropLast(1)
     // The art engines write the same modifier as `Cmd`.
     if (mods.any { it !in setOf("Mod", "Cmd", "Ctrl", "Alt", "Shift") }) return null
-    // `Mod+Ctrl+F` (a Mac's full screen) would read as `Mod+F`: leave it to the platform.
-    if (("Mod" in mods || "Cmd" in mods) && "Ctrl" in mods) return null
+    val command = "Mod" in mods || "Cmd" in mods
+    // Where the two are one, `Mod+Ctrl+F` (a Mac's full screen) would read as `Mod+F`: leave it to the platform.
+    if (!apart && command && "Ctrl" in mods) return null
     val key = KEY_NAMES[parts.last()] ?: KEY_NAMES[parts.last().uppercase()] ?: return null
-    return Chord(key, mod = "Mod" in mods || "Cmd" in mods || "Ctrl" in mods, alt = "Alt" in mods, shift = "Shift" in mods)
+    return Chord(key, mod = command || !apart && "Ctrl" in mods, alt = "Alt" in mods, shift = "Shift" in mods, ctrl = apart && "Ctrl" in mods)
 }
 
 /**
@@ -76,34 +84,38 @@ fun parseChord(text: String): Chord? {
  * (`Mod+O / Mod+F12`). The first command to claim a chord keeps it. `ui.*` commands act on a
  * window this front end doesn't have, so they are left out.
  */
-fun parseShortcuts(commands: JsonElement, foreignPrefix: String = "ui."): Map<Chord, String> {
+fun parseShortcuts(commands: JsonElement, foreignPrefix: String = "ui.", apart: Boolean = controlApart): Map<Chord, String> {
     val out = LinkedHashMap<Chord, String>()
     for (c in (commands as? JsonArray).orEmpty()) {
         val o = c as? JsonObject ?: continue
         val id = o["id"]?.jsonPrimitive?.contentOrNull ?: continue
         if (id.isEmpty() || (foreignPrefix.isNotEmpty() && id.startsWith(foreignPrefix))) continue
         val shortcut = o["shortcut"]?.jsonPrimitive?.contentOrNull ?: continue
-        for (part in shortcut.split(" / ")) parseChord(part)?.let { out.getOrPut(it) { id } }
+        for (part in shortcut.split(" / ")) parseChord(part, apart)?.let { out.getOrPut(it) { id } }
     }
     return out
 }
 
 /** The chord of a key press, or null for anything but a press. */
-fun chordOf(e: KeyEvent): Chord? {
+fun chordOf(e: KeyEvent, apart: Boolean = controlApart): Chord? {
     if (e.type != KeyEventType.KeyDown) return null
-    return Chord(e.key, mod = e.isCtrlPressed || e.isMetaPressed, alt = e.isAltPressed, shift = e.isShiftPressed)
+    return Chord(
+        e.key, mod = e.isMetaPressed || !apart && e.isCtrlPressed, alt = e.isAltPressed, shift = e.isShiftPressed,
+        ctrl = apart && e.isCtrlPressed,
+    )
 }
 
 /**
  * Is [c] a shortcut rather than typing or moving the caret? Anything with Ctrl or Command, a
  * function key, Shift+Enter (a line break), or Alt with a non-text key. Alt with a letter, digit
- * or symbol is typing on a Mac (Option+E, Option+5), so it stays text.
+ * or symbol is a shortcut too, except where it types (Option+E, Option+5 on a Mac): [optionTypes].
  */
-fun isShortcutChord(c: Chord): Boolean = when {
-    c.mod -> true
+fun isShortcutChord(c: Chord, optionTypes: Boolean = appleKeys): Boolean = when {
+    c.mod || c.ctrl -> true
     c.key in F_KEYS -> true
     c.shift && c.key == Key.Enter -> true
-    c.alt -> c.key in ALT_KEYS
+    // A key the engine can name; Alt pressed by itself is none.
+    c.alt -> c.key in ALT_KEYS || !optionTypes && c.key in KEY_NAMES.values
     else -> false
 }
 
@@ -134,6 +146,7 @@ fun chordText(c: Chord): String? {
     val name = KEY_NAMES.entries.firstOrNull { it.value == c.key && it.key != "Esc" }?.key ?: return null
     return buildList {
         if (c.mod) add("Mod")
+        if (c.ctrl) add("Ctrl")
         if (c.alt) add("Alt")
         if (c.shift) add("Shift")
         add(name)
