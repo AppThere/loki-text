@@ -74,6 +74,35 @@ class KeysTest {
         assertNotEquals(parseChord("Mod+N", apart = true), parseChord("Ctrl+N", apart = true))
     }
 
+    // Windows sends AltGr as Ctrl+Alt: with a Polish layout AltGr+S is how "ś" is typed, not a shortcut (#137).
+    @Test fun aCharacterTypedWithAltGrRunsNoEngineShortcut() {
+        val shortcuts = mapOf(Chord(Key.S, mod = true, alt = true) to "view.split")
+        val typed = press(Key.S, 'ś', ctrl = true, alt = true)
+        assertNull(shortcutCommand(typed, shortcuts, apple = false, altGr = true))
+    }
+
+    // The app's own table looks at Ctrl alone, so AltGr+N ("ń") would otherwise have made a new document.
+    @Test fun aCharacterTypedWithAltGrRunsNothingFromTheAppsKeyTable() {
+        for ((key, typed) in listOf(Key.N to 'ń', Key.O to 'ó', Key.Z to 'ż', Key.A to 'ą', Key.C to 'ć', Key.X to 'ź', Key.S to 'ś')) {
+            assertNull(keyCommand(press(key, typed, ctrl = true, alt = true), apple = false, altGr = true), "AltGr+$typed")
+        }
+    }
+
+    // What is not an AltGr character stays a shortcut: no character, the key's own, or a system without AltGr as Ctrl+Alt.
+    @Test fun aCtrlAltPressThatTypesNothingElseIsStillAShortcut() {
+        val shortcuts = mapOf(
+            Chord(Key.S, mod = true, alt = true) to "view.split", Chord(Key.One, mod = true, alt = true) to "para.heading1",
+            Chord(Key.Spacebar, mod = true, alt = true) to "x.space",
+        )
+        fun run(e: KeyEvent, altGr: Boolean = true) = shortcutCommand(e, shortcuts, apple = false, altGr = altGr)?.command
+        for (typed in listOf('\uFFFF', 's', 'S', '\u0013')) assertEquals("view.split", run(press(Key.S, typed, ctrl = true, alt = true)), "code ${typed.code}")
+        assertEquals("para.heading1", run(press(Key.One, '1', ctrl = true, alt = true)))
+        assertEquals("x.space", run(press(Key.Spacebar, ' ', ctrl = true, alt = true)))
+        assertEquals("view.split", run(press(Key.S, 'ś', ctrl = true, alt = true), altGr = false))
+        // Ctrl alone is never AltGr, whatever it typed.
+        assertEquals("format.bold", keyCommand(press(Key.B, 'β', ctrl = true), apple = false, altGr = true)?.command)
+    }
+
     // The desktop sends what a key typed as a second event: after a shortcut it must not reach the document, where it
     // would replace the selection the shortcut was for.
     @Test fun whatAShortcutsKeyTypedIsTakenToo() {

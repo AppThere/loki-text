@@ -18,3 +18,6 @@ var isTouchPlatform: Boolean = platformIsTouch
  * is a key of its own beside Command. Elsewhere Ctrl is the command key and Alt types nothing.
  */
 expect val appleKeys: Boolean
+
+/** Does AltGr arrive as Ctrl+Alt, so that a press with both may be typing a character? It does on Windows. */
+expect val ctrlAltTypes: Boolean
