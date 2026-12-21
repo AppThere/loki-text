@@ -126,7 +126,7 @@ internal fun SmartArtTextPane(items: List<SmartArtItem>?, run: suspend (String, 
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (items == null) {
-            Text(tr("Select a SmartArt graphic to type its text here."), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Select a diagram to type its text here."), style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         draft.forEachIndexed { i, item ->

@@ -334,7 +334,7 @@ private fun RibbonTabRow(
             ) {
                 Box(Modifier.height(height).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr(t.name), style = MaterialTheme.typography.labelLarge, fontWeight = if (i == selectedIndex) FontWeight.Bold else FontWeight.Medium)
+                        Text(tr(displayTab(t.name)), style = MaterialTheme.typography.labelLarge, fontWeight = if (i == selectedIndex) FontWeight.Bold else FontWeight.Medium)
                         // The tab's letters while keytips show them, beside its name: the strip is too low to hang them under it.
                         LocalKeytips.current?.takeIf { it.phase == KeytipPhase.Tabs }?.tabCodes?.get(t.name)?.let { code ->
                             Box(Modifier.padding(start = 4.dp)) { KeytipBadge(code, Alignment.Center) }
@@ -491,7 +491,7 @@ fun Ribbon(
                     Box(Modifier.height(GROUP_NAME_HEIGHT)) {
                         // The room either side keeps the name clear of the corner control, so the group is never narrower than both.
                         Text(
-                            tr(g.name.ifEmpty { tab.name }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1,
+                            tr(g.name.ifEmpty { displayTab(tab.name) }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1,
                             modifier = Modifier.align(Alignment.Center).padding(horizontal = if (launcher != null || drawn) GROUP_NAME_HEIGHT + 2.dp else 0.dp),
                         )
                         // A group the app draws shows its chosen controls; this lists every command of the group by name.
@@ -499,7 +499,7 @@ fun Ribbon(
                             Box(Modifier.align(Alignment.CenterStart)) {
                                 CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu ->
                                     Icon(
-                                        Lucide.Ellipsis, contentDescription = trf("All {group} commands", "group" to tr(g.name.ifEmpty { tab.name })), tint = MaterialTheme.colorScheme.outline,
+                                        Lucide.Ellipsis, contentDescription = trf("All {group} commands", "group" to tr(g.name.ifEmpty { displayTab(tab.name) })), tint = MaterialTheme.colorScheme.outline,
                                         modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(onClick = openMenu),
                                     )
                                 }
@@ -566,9 +566,9 @@ private fun GalleryMenu(open: Boolean, gallery: RibbonGallery, onDismiss: () -> 
 private fun GroupPanelButton(tab: String, group: RibbonGroup, parts: RibbonParts) {
     var open by remember { mutableStateOf(false) }
     Box {
-        KeytipTarget(tr(group.name.ifEmpty { tab }), { open = true }, opensMenu = true) {
+        KeytipTarget(tr(group.name.ifEmpty { displayTab(tab) }), { open = true }, opensMenu = true) {
             TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 8.dp, end = 2.dp), modifier = Modifier.height(32.dp)) {
-                Text(tr(group.name.ifEmpty { tab }), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                Text(tr(group.name.ifEmpty { displayTab(tab) }), style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 Icon(Lucide.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }

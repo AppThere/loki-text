@@ -130,7 +130,7 @@ fun CommandBar(
         ScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = 0.dp, divider = {}) {
             for (t in tabs) Tab(selected = t.name == tab.name, onClick = { chosen = t.name }) {
                 Box(Modifier.height(40.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                    Text(t.name, style = MaterialTheme.typography.labelLarge, fontWeight = if (t.name == tab.name) FontWeight.Bold else FontWeight.Medium)
+                    Text(displayTab(t.name), style = MaterialTheme.typography.labelLarge, fontWeight = if (t.name == tab.name) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
@@ -206,7 +206,7 @@ private fun RibbonGroupFrame(
         FlowColumn(Modifier.height(GROUP_CONTENT), maxItemsInEachColumn = 3, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (item in group.items) RibbonLabelButton(item, disabled[item.id], item.id in on, hasIcon(item.id), icon, onRun)
         }
-        Text(group.name.ifEmpty { tabName }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.height(GROUP_NAME))
+        Text(group.name.ifEmpty { displayTab(tabName) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.height(GROUP_NAME))
     }
 }
 
