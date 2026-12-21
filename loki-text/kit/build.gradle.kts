@@ -62,7 +62,7 @@ kotlin {
 
 android {
     namespace = "com.appthere.loki.kit"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig { minSdk = 26 }
 }
 

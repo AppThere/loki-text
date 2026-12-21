@@ -43,6 +43,8 @@ from `iosApp/project.yml` and rebuilds both libraries in its build phase.
 - **Android release, ARM and Intel in one APK:** `ABIS="arm64-v8a x86_64" VARIANT=Release scripts/build-android.sh`
   writes `app/build/outputs/apk/release/app-release.apk`. It is signed with the debug key, so it installs over a debug
   build only if that build used the same key; an app with a different id or key installs beside it or needs an uninstall.
+- **Google Play:** `FORMAT=bundle` builds the App Bundle Play takes, signed with your upload key when it is set:
+  [docs/android-release.md](docs/android-release.md) says how, and how CI builds one.
 - **Install on a device:** use a USB cable for the APK (about 120 MB; wireless debugging drops during it). When adb
   lists the same phone twice (USB and wireless), name one: `adb -s <serial> install -r app-release.apk`, then
   `adb -s <serial> shell monkey -p com.appthere.loki.text -c android.intent.category.LAUNCHER 1`.

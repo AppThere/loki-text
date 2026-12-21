@@ -143,7 +143,8 @@ class MainActivity : ComponentActivity() {
 
     // Compose takes a Back key nothing else handles to clear the page's focus, so once the keyboard was down the first
     // Back would only do that. While closing would ask, Back goes straight to the question. Dialogs, menus and the
-    // keyboard are windows of their own, and still take Back first.
+    // keyboard are windows of their own, and still take Back first. Android 16 sends the Back of an app that targets it
+    // (API 36) to `back` with no key event, so this is for Android 15 and earlier, which still send the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()

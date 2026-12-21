@@ -1,0 +1,150 @@
+name: Loki Text Android bundle
+
+# Builds Loki Text's Android App Bundle (.aab), the format Google Play takes, for phones and tablets (arm64-v8a) and
+# Intel devices and emulators (x86_64), with the craft-i18n translations, and checks that every native library in it is
+# aligned for 16 KB memory pages, which Play requires of apps that target Android 15 and later.
+#
+# - Pull requests that touch the Android build, and pushes to main, build it signed with the debug key, as a check.
+# - Run it by hand on main (Actions › Loki Text Android bundle › Run workflow) for a bundle signed with Play's upload
+#   key, kept as the run's artifact. The key comes from the repository's LOKI_UPLOAD_* secrets, which only that job
+#   reads: loki-text/docs/android-release.md says how to make the key and add them. They are repository secrets, not
+#   an environment's: packaging/nightly-release-tests.py keeps environments for the Nightly signer alone.
+#
+# In a file of its own, as loki-text.yml is, so that syncing ci.yml from upstream never touches it. Nothing in
+# storytold/craft-common-actions builds Android, so the build steps are its own.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/loki-text-android.yml
+      - .github/gradle/**
+      - loki-text/*.gradle.kts
+      - loki-text/gradle.properties
+      - loki-text/gradle/**
+      - loki-text/app/**
+      - loki-text/kit/**
+      - loki-text/ffi/**
+      - loki-text/Cargo.*
+      - loki-text/scripts/build-android.sh
+      - loki-text/scripts/check-page-size.sh
+      - craft-i18n.rev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a PR branch cancels its older run; every other run goes to the end.
+concurrency:
+  group: loki-text-android-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  ABIS: arm64-v8a x86_64
+  BUNDLE: app/build/outputs/bundle/release/app-release.aab
+
+jobs:
+  check:
+    name: Bundle (debug key)
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+      # As in loki-text.yml: Maven Central refuses runners that download too much at once, so Google's mirror of it
+      # comes first and Gradle retries for longer.
+      - name: Point Gradle at Google's mirror of Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+          printf '%s\n' \
+            systemProp.org.gradle.internal.network.retry.max.attempts=6 \
+            systemProp.org.gradle.internal.network.retry.initial.backOff=4000 >> ~/.gradle/gradle.properties
+      - name: Build the release bundle
+        working-directory: loki-text
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          VARIANT=Release FORMAT=bundle scripts/build-android.sh
+      - name: Check it for 16 KB pages
+        working-directory: loki-text
+        run: scripts/check-page-size.sh "$BUNDLE"
+
+  signed:
+    name: Bundle for Google Play (upload key)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+      - uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,x86_64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
+      - name: Point Gradle at Google's mirror of Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+          printf '%s\n' \
+            systemProp.org.gradle.internal.network.retry.max.attempts=6 \
+            systemProp.org.gradle.internal.network.retry.initial.backOff=4000 >> ~/.gradle/gradle.properties
+      - name: Put the upload key where Gradle reads it
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LOKI_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::The repository has no LOKI_UPLOAD_KEYSTORE_BASE64 secret: loki-text/docs/android-release.md says how to add the upload key"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "LOKI_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build the release bundle
+        working-directory: loki-text
+        env:
+          # Gradle stops rather than sign with the debug key, which Play refuses.
+          LOKI_REQUIRE_UPLOAD_KEY: "1"
+          LOKI_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.LOKI_UPLOAD_KEYSTORE_PASSWORD }}
+          LOKI_UPLOAD_KEY_ALIAS: ${{ secrets.LOKI_UPLOAD_KEY_ALIAS }}
+          LOKI_UPLOAD_KEY_PASSWORD: ${{ secrets.LOKI_UPLOAD_KEY_PASSWORD }}
+          # Play takes each version code once, each higher than the last; the run number only grows.
+          LOKI_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          VARIANT=Release FORMAT=bundle scripts/build-android.sh
+      - name: Check it for 16 KB pages
+        working-directory: loki-text
+        run: scripts/check-page-size.sh "$BUNDLE"
+      # The certificate's SHA-256 fingerprint is the one Play Console shows for the upload key (App integrity).
+      - name: Show the certificate it is signed with
+        working-directory: loki-text
+        run: |
+          "$JAVA_HOME_21_X64/bin/jarsigner" -verify "$BUNDLE"
+          "$JAVA_HOME_21_X64/bin/keytool" -printcert -jarfile "$BUNDLE"
+      - name: Keep the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: loki-text-android-${{ github.run_number }}
+          path: loki-text/${{ env.BUNDLE }}
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

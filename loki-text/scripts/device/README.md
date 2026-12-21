@@ -78,8 +78,10 @@ Each of these cost a run on the emulator to find.
 
 - **Back with a page focused.** The first Back with the keyboard up only hides it. After that, Compose takes a Back key
   nothing else handles to clear the page's focus, so a Back the app wants must be taken before Compose sees it
-  (`MainActivity.dispatchKeyEvent`). `key('BACK')` sends the key, as three-button navigation does, and as a back
-  gesture does while the app targets SDK 35 without opting in to predictive back.
+  (`MainActivity.dispatchKeyEvent`). That holds on Android 15 and earlier, where three-button navigation and the back
+  gesture send the key, as `key('BACK')` does. On Android 16 the app, which targets API 36, gets no key: Back goes to
+  the `OnBackPressedCallback` while it is on, and otherwise home with the predictive animation. Run the Back checks on
+  an API 36 image and on an earlier one.
 - **Leaving.** Home and another app pause the window, then stop it. Recents (API 36) doesn't even pause it: the launcher
   becomes the top window while the app stays resumed, and a swipe there ends the process with no further call
   (`swipe_away()`). What must happen on leaving goes in `onPause` and in `onTopResumedActivityChanged(false)` (#92).
