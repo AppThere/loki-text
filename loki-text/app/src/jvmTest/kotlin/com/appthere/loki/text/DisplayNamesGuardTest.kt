@@ -16,13 +16,10 @@ class DisplayNamesGuardTest {
     private val banned = listOf("SmartArt", "WordArt")
 
     /**
-     * Names that stay in the sources because they are not shown:
-     * - `SmartArt Design` is the stable key of the diagram tab, which saved layouts and `ui.tab` use;
-     *   the tab is drawn as Diagram Design.
-     * - `SmartArt Styles` and `WordArt Styles` are the old group names the app still matches, which are out of date
-     *   with the engine's (#134). Remove them here when that is fixed.
+     * Names that stay in the sources because they are not shown: `SmartArt Design` is the stable key of the diagram
+     * tab, which saved layouts and `ui.tab` use; the tab is drawn as Diagram Design.
      */
-    private val identifiers = setOf("SmartArt Design", "SmartArt Styles", "WordArt Styles")
+    private val identifiers = setOf("SmartArt Design")
 
     private val literal = Regex(""""((?:[^"\\]|\\.)*)"""")
 
@@ -53,7 +50,7 @@ class DisplayNamesGuardTest {
         assertTrue(violations("""IconMenuButton("x", env.label("wordArt.style", "WordArt Styles"), a)""").isNotEmpty())
         assertTrue(violations("""Text(tr("SmartArt Design"))""").isNotEmpty())
         // The stable key, the identifiers, a longer word and the code's own names are not shown text.
-        assertTrue(violations("""val k = "SmartArt Design"; match("SmartArt Styles", "WordArt Styles")""").isEmpty())
+        assertTrue(violations("""val k = "SmartArt Design"; match("SmartArt Design")""").isEmpty())
         assertTrue(violations("""class SmartArtItem; val x = parseSmartArt(o); run("smartArt.items"); put("wordArt.style", s)""").isEmpty())
         assertTrue(violations("""val s = "SmartArtItem"; val w = "MySmartArt2"""").isEmpty())
         assertTrue(violations("// Text(\"SmartArt\")\n * \"WordArt\"").isEmpty())
