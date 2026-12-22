@@ -1390,3 +1390,15 @@ fn change_at_looks_in_the_story_under_the_pointer() {
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
+
+#[test]
+fn command_state_reports_radio_controls_and_open_embedded_refuses_without_selection() {
+    let s = loki_session_new();
+    let state = call(s, "loki.commandState", None)["result"].clone();
+    assert_eq!(state["hasRadioControls"], json!(false), "{state}");
+    let open = call(s, "loki.openEmbeddedWith", None);
+    assert_eq!(open["ok"], json!(false), "{open}");
+    assert!(open["error"].as_str().is_some_and(|e| !e.is_empty()), "{open}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}

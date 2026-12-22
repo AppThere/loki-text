@@ -357,6 +357,11 @@ fun ColorSplitButton(
     disabledReason: String?,
     /** Adds More Colors…, for a colour that isn't in [palette]. */
     custom: Boolean = false,
+    /** Whether a sticky mode (such as Text Highlight Color) is currently active. */
+    checked: Boolean = false,
+    toggleable: Boolean = false,
+    /** Clicking the button face instead of picking from the palette; defaults to [onApply]. */
+    onFaceClick: ((String?) -> Unit)? = null,
     onApply: (String?) -> Unit,
 ) {
     var last by remember { mutableStateOf(initial) }
@@ -372,7 +377,13 @@ fun ColorSplitButton(
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(contentAlignment = Alignment.BottomCenter) {
-                RibbonButton(iconId, label, ButtonSize.Icon, disabledReason = disabledReason) { onApply(last.param) }
+                RibbonButton(
+                    iconId, label, ButtonSize.Icon,
+                    // While a sticky mode is on, clicking its button can still turn it off even in a protected spot.
+                    disabledReason = if (checked) null else disabledReason,
+                    checked = checked,
+                    toggleable = toggleable,
+                ) { (onFaceClick ?: onApply)(last.param) }
                 Box(Modifier.padding(bottom = 4.dp).width(16.dp).height(3.dp).background(last.color))
             }
             SplitArrow(label, disabledReason) { open = true }

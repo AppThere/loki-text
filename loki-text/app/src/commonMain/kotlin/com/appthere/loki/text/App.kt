@@ -441,6 +441,38 @@ private fun AppContent(
         }
     }
 
+    // Sticky text-highlighter mode: active highlight colour name, or null when off.
+    var highlighterColor by remember { mutableStateOf<String?>(null) }
+    suspend fun applyStickyHighlight() {
+        val hl = highlighterColor ?: return
+        val outcome = engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                val geo = runCatching { engine.selection() }.getOrNull() ?: return@withContext null
+                if (geo.rects.isEmpty()) return@withContext null
+                runCatching { engine.execute("format.highlight", buildJsonObject { put("color", hl) }) }.fold(
+                    onSuccess = { "" },
+                    onFailure = { if (it is EngineException) engineFailed(it) else (it.message ?: tr("Highlight failed")) },
+                )
+            }
+        } ?: return
+        if (outcome.isNotEmpty()) {
+            highlighterColor = null
+            status = outcome
+        } else {
+            revision++
+        }
+    }
+    suspend fun openEmbeddedWith() {
+        val err = engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                runCatching { engine.call("loki.openEmbeddedWith") }.exceptionOrNull()?.let {
+                    if (it is EngineException) engineFailed(it) else (it.message ?: tr("Couldn't open the embedded file"))
+                }
+            }
+        }
+        status = err ?: tr("Choose an app to open the file with.")
+    }
+
     // What the mouse gestures of PageMouse.kt ask of the app: the engine, in order, and the state they show.
     val mouseHost = object : MouseHost {
         override suspend fun probe(p: MousePress): Probe = engineLock.withLock {
@@ -461,6 +493,7 @@ private fun AppContent(
         override suspend fun setCaret(page: Int, at: Offset, pxPerPt: Float, extend: Boolean) = perform { setCaret(page, at, pxPerPt, extend) }
         override fun guide(page: Int, from: Offset?, to: Offset?) { pagePointer.mouseGuide = if (from != null && to != null) MouseGuide(page, from, to) else null }
         override fun selecting(on: Boolean) { mouseSelecting = on }
+        override suspend fun selectionStrokeFinished() = applyStickyHighlight()
         override suspend fun preview(id: String, params: JsonObject) {
             engineLock.withLock {
                 withContext(Dispatchers.Default) { runCatching { engine.call("loki.preview", buildJsonObject { put("command", id); put("params", params) }) } }
@@ -547,6 +580,7 @@ private fun AppContent(
         }
         // Find, Replace and Go To live in a bar above the page. Commands with text go straight to the engine.
         val bare = params.isEmpty()
+        if (command == "app.openEmbeddedWith") { openEmbeddedWith(); return }
         val open: FindMode? = when {
             command == "edit.find" && bare || command == "edit.advancedFind" && bare -> FindMode.Find
             command == "edit.findReplace" -> if (params["tab"]?.jsonPrimitive?.contentOrNull == "find") FindMode.Find
@@ -727,6 +761,9 @@ private fun AppContent(
             }
         }
         if (!written && status.isNotEmpty()) return status.also { status = "" }
+        if (written && status.isEmpty()) {
+            (result as? JsonObject)?.get("warning")?.jsonPrimitive?.contentOrNull?.let { status = it }
+        }
         // It ran: deleting many comments at once says how many went (#104), as from the ribbon.
         deletedManySummary(c.id, params, result)?.let { status = it }
         if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
@@ -740,6 +777,8 @@ private fun AppContent(
     var recoverDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
     var exportCopyDialog by remember { mutableStateOf(false) }
+    var pendingRadioExport by remember { mutableStateOf<Triple<Long?, Int, CopyFormat>?>(null) }
+    var embeddedFileDialog by remember { mutableStateOf<EmbeddedFileInfo?>(null) }
     // View › Split: the page area twice, one above the other (the engine asks for it with a `toggle` request).
     var split by remember { mutableStateOf(false) }
     // View Side by Side: the window this one is beside, and whether they scroll together; Switch Windows' list.
@@ -760,6 +799,7 @@ private fun AppContent(
     // for the start screen, or before the document a window was opened for has arrived.
     var untitledNumber by remember { mutableStateOf<Int?>(null) }
     val document = commandState.document
+    LaunchedEffect(document) { highlighterColor = null; pendingRadioExport = null; embeddedFileDialog = null }
     // A window opened for a file first shows the blank document that file replaces: that one is never named. (One opened
     // for a template keeps the number its blank document took: the template's replaces it.)
     var placeholder by remember { mutableStateOf<Long?>(null) }
@@ -1169,6 +1209,13 @@ private fun AppContent(
             recovery = recovery.copy(copies = recovery.copies.filter { it.id != c.id })
         }
     }
+    fun reclaimBackups() {
+        scope.launch {
+            perform(requests = false) { execute("file.recover", buildJsonObject { put("reclaimBackups", true) }) }
+            val fresh = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("file.recover") }.getOrNull() } }
+            if (fresh != null) recovery = parseRecoveryState(fresh)
+        }
+    }
 
     // The engine lays the pages out and writes the PDF with the options chosen; the platform prints it.
     suspend fun printWith(options: PrintOptions) {
@@ -1373,6 +1420,7 @@ private fun AppContent(
             "customizeRibbon" -> openRibbonDialog()
             "exportPdf" -> exportTo("file.exportPdf")
             "exportPng" -> exportTo("file.exportPng")
+            "saveEmbedded" -> exportTo("object.saveEmbedded", text("name")?.takeIf { it.isNotEmpty() } ?: "embedded")
             "newWindow" -> if (onNewWindow != null) onNewWindow(null) else status = tr("This device shows one document at a time")
             "commands" -> showCommands = ""
             "options" -> optionsPane = OptionsPane.forId(text("pane"))
@@ -1432,6 +1480,7 @@ private fun AppContent(
         override val section get() = sectionInfo
         override val cropping get() = cropMode
         override val tool get() = tableTool
+        override val highlighting get() = highlighterColor != null
         override fun say(text: String) { status = text }
         override fun hintAfterStroke(tool: String) { if (tableTool == tool && status.isEmpty()) status = tableToolHint(tool) }
         override suspend fun command(command: String, params: JsonObject) = runCommand(command, params)
@@ -1450,6 +1499,23 @@ private fun AppContent(
             if (picked) revision++
             return picked
         }
+        override suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+            val fresh = engineLock.withLock {
+                withContext(Dispatchers.Default) {
+                    runCatching {
+                        val r = engine.execute("select.objectAt", buildJsonObject { put("page", page); put("x", at.x / pxPerPt); put("y", at.y / pxPerPt) }) as? JsonObject
+                        if (r?.get("selected")?.jsonPrimitive?.booleanOrNull != true) return@runCatching null
+                        parseCommandState(engine.call("loki.commandState"))
+                    }.getOrNull()
+                }
+            } ?: return false
+            commandState = fresh
+            val file = fresh.picture?.embeddedFile ?: return false
+            embeddedFileDialog = file
+            revision++
+            return true
+        }
+        override suspend fun applyHighlighterIfSelected() = applyStickyHighlight()
         // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
         override suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
             val entered = engineLock.withLock {
@@ -1467,11 +1533,16 @@ private fun AppContent(
         override suspend fun hasIssueAtCaret(): Boolean =
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
         override suspend fun openContextMenu(page: Int, at: Offset) {
-            val (issue, synonyms) = engineLock.withLock {
+            val (issue, synonyms, freshState) = engineLock.withLock {
                 withContext(Dispatchers.Default) {
-                    parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()) to parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull())
+                    Triple(
+                        parseIssue(runCatching { engine.execute("review.suggestions") }.getOrNull()),
+                        parseSynonyms(runCatching { engine.execute("review.thesaurus") }.getOrNull()),
+                        runCatching { parseCommandState(engine.call("loki.commandState")) }.getOrNull(),
+                    )
                 }
             }
+            if (freshState != null) commandState = freshState
             pagePointer.ctxMenu = ContextMenuData(page, at.x, at.y, issue, synonyms)
         }
         override val pageDensity = screenPageDensity
@@ -1493,10 +1564,10 @@ private fun AppContent(
         override val format get() = formatState
         override val fonts get() = fontFamilies
         override val selectionToolbarAllowed get() = readAloud?.playing != true && selection.rects.isNotEmpty() && selection.obj == null &&
-            pagePointer.ctxMenu == null && !pagePointer.handleDragging && !mouseSelecting && commandState.disabled["format.bold"] == null &&
+            pagePointer.ctxMenu == null && !pagePointer.handleDragging && !mouseSelecting && highlighterColor == null && commandState.disabled["format.bold"] == null &&
             fontDialog == null && paraDialog == null && pageDialog == null && !symbolDialog && !dateDialog && columnsDialog == null &&
             dropCapDialog == null && tabsDialog == null && bordersDialog == null && zoomDialog == null && !manageStyles && listLevels == null &&
-            listDialog == null && commandForm == null && commandResult == null && showCommands == null
+            listDialog == null && commandForm == null && commandResult == null && showCommands == null && embeddedFileDialog == null && pendingRadioExport == null
         override fun viewportSized(size: IntSize) { viewportPx = size }
         override fun zoomPinched(target: Float) { pinchPending = true; scope.launch { setZoom(target) } }
         override suspend fun reflowTo(widthPt: Float, heightPt: Float) {
@@ -1527,6 +1598,11 @@ private fun AppContent(
         }
         // The page takes its keys before the rest of the window does.
         override fun pageKey(e: KeyEvent): Boolean {
+            if (highlighterColor != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
+                highlighterColor = null
+                status = ""
+                return true
+            }
             if (tableTool != null && e.key == Key.Escape && e.type == KeyEventType.KeyDown) {
                 setTableTool(null)
                 return true
@@ -1582,8 +1658,39 @@ private fun AppContent(
         }
         if (exportCopyDialog) ExportCopyDialog(onPick = { format ->
             exportCopyDialog = false
-            scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
+            if (commandState.hasRadioControls && isWordPackageExtension(format.extension)) {
+                pendingRadioExport = Triple(commandState.document, revision, format)
+            } else {
+                scope.launch { exportTo("file.saveAs", copyName(docPath, format.extension), buildJsonObject { put("copy", true) }) }
+            }
         }, onDismiss = { exportCopyDialog = false })
+        pendingRadioExport?.let { (doc, rev, format) ->
+            RadioExportConfirmDialog(
+                onConfirm = {
+                    pendingRadioExport = null
+                    if (commandState.document != doc || revision != rev) {
+                        status = tr("The document changed. Choose Export again to confirm the current document.")
+                    } else {
+                        scope.launch {
+                            exportTo(
+                                "file.saveAs",
+                                copyName(docPath, format.extension),
+                                buildJsonObject { put("copy", true); put("flattenRadioControls", true) },
+                            )
+                        }
+                    }
+                },
+                onDismiss = { pendingRadioExport = null },
+            )
+        }
+        embeddedFileDialog?.let { file ->
+            EmbeddedFileDialog(
+                file = file,
+                onOpenWith = { embeddedFileDialog = null; scope.launch { openEmbeddedWith() } },
+                onSaveAs = { embeddedFileDialog = null; scope.launch { exportTo("object.saveEmbedded", file.name) } },
+                onDismiss = { embeddedFileDialog = null },
+            )
+        }
         if (languageDialog) LanguageDialog(AppSettings.value.language, onPick = { code ->
             languageDialog = false
             AppSettings.update { it.copy(language = code) }
@@ -1602,6 +1709,7 @@ private fun AppContent(
         if (recoverDialog) RecoveryDialog(
             recovery, ::restoreCopy, ::discardCopy,
             restoreWaits = if (savesUnderWay > 0) tr("Wait for the save to finish, then try again.") else null,
+            onReclaimBackups = ::reclaimBackups,
         ) { recoverDialog = false }
         if (templateDialog) TemplateGalleryDialog(personalTemplates, ::newFromTemplate, ::browseTemplate) { templateDialog = false }
     }
@@ -1917,6 +2025,31 @@ private fun AppContent(
             tableTool = tableTool,
             onTableTool = pickTableTool,
             equation = equationGallery,
+            highlighterColor = highlighterColor,
+            onHighlightFace = { c ->
+                if (highlighterColor != null) {
+                    highlighterColor = null
+                    status = ""
+                } else {
+                    val disabled = commandState.disabled["format.highlight"]
+                    if (disabled != null) status = disabled
+                    else if (selection.rects.isNotEmpty()) send("format.highlight", buildJsonObject { put("color", c ?: "None") })
+                    else {
+                        highlighterColor = c ?: "None"
+                        status = tr("Drag across text to highlight. Press Esc to stop.")
+                    }
+                }
+            },
+            onHighlightPick = { c ->
+                val chosen = c ?: "None"
+                val disabled = commandState.disabled["format.highlight"]
+                if (selection.rects.isNotEmpty()) send("format.highlight", buildJsonObject { put("color", chosen) })
+                else if (disabled != null) status = disabled
+                else {
+                    highlighterColor = chosen
+                    status = tr("Drag across text to highlight. Press Esc to stop.")
+                }
+            },
         )
         findBar?.let { b ->
             FindBar(

@@ -135,6 +135,8 @@ class CommandState(
     val document: Long? = null,
     /** Every command that is on or off, on or not: their buttons say which. */
     override val toggles: Set<String> = emptySet(),
+    /** Whether the open document contains ODF radio groups (which Word packages flatten to locked labels). */
+    val hasRadioControls: Boolean = false,
 ) : RibbonCommandState {
     companion object {
         val EMPTY = CommandState(emptyMap(), emptySet())
@@ -192,6 +194,7 @@ fun parseCommandState(state: JsonElement): CommandState {
         smartArt = parseSmartArt(o["smartArt"]),
         document = (o["document"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull(),
         toggles = (o["toggles"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.toSet(),
+        hasRadioControls = (o["hasRadioControls"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true,
     )
 }
 
@@ -410,12 +413,22 @@ fun LokiRibbon(
     collapsed: Boolean = false,
     /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */
     onCollapse: ((Boolean) -> Unit)? = null,
+    /** Active sticky text-highlighter colour name (null when off). */
+    highlighterColor: String? = null,
+    /** Clicking the Text Highlight Color face toggles sticky mode or applies to the selection. */
+    onHighlightFace: ((String?) -> Unit)? = null,
+    /** Picking a colour from the Text Highlight Color palette. */
+    onHighlightPick: ((String?) -> Unit)? = null,
 ) {
     val shown = remember(tabs, state.contextual) { visibleTabs(tabs, state) }
     if (shown.isEmpty()) return
     val previews = rememberPreviewFonts()
-    val env = remember(tabs, state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation) {
-        RibbonEnv(tabs.flatMap { t -> t.groups.flatMap { it.items } }.associateBy { it.id }, state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation)
+    val env = remember(tabs, state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation, highlighterColor, onHighlightFace, onHighlightPick) {
+        RibbonEnv(
+            tabs.flatMap { t -> t.groups.flatMap { it.items } }.associateBy { it.id },
+            state, format, fonts, previews, onRun, onRunWith, tableTool, onTableTool, equation,
+            highlighterColor = highlighterColor, onHighlightFace = onHighlightFace, onHighlightPick = onHighlightPick,
+        )
     }
     val parts = remember(env) { TextRibbonParts(env) }
     val gallery = if (styles.isEmpty()) null else RibbonGallery(
@@ -461,6 +474,14 @@ private class TextRibbonParts(private val env: RibbonEnv) : RibbonParts {
     }
 }
 
+/** A saveable file carried inside a selected embedded object (picture). */
+data class EmbeddedFileInfo(
+    val name: String,
+    val part: String,
+    val openable: Boolean,
+    val canOpenWith: Boolean,
+)
+
 /**
  * The selected picture, as Picture Format shows it: display size in points, crop as fractions of
  * the source (left, top, right, bottom), and its alt text, title and decorative mark.
@@ -472,7 +493,18 @@ class PictureState(
     val alt: String,
     val title: String,
     val decorative: Boolean,
+    /** The embedded file carried by this picture, or null for ordinary pictures and non-saveable objects. */
+    val embeddedFile: EmbeddedFileInfo? = null,
 )
+
+fun parseEmbeddedFileInfo(e: JsonElement?): EmbeddedFileInfo? {
+    val o = e as? JsonObject ?: return null
+    val name = (o["name"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() } ?: return null
+    val part = (o["part"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull.orEmpty()
+    val openable = (o["openable"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true
+    val canOpenWith = (o["canOpenWith"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true
+    return EmbeddedFileInfo(name, part, openable, canOpenWith)
+}
 
 fun parsePictureState(e: JsonElement?): PictureState? {
     val o = e as? JsonObject ?: return null
@@ -485,6 +517,7 @@ fun parsePictureState(e: JsonElement?): PictureState? {
         alt = p("alt")?.contentOrNull.orEmpty(),
         title = p("title")?.contentOrNull.orEmpty(),
         decorative = p("decorative")?.booleanOrNull == true,
+        embeddedFile = parseEmbeddedFileInfo(o["embeddedFile"]),
     )
 }
 

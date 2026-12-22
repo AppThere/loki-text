@@ -53,6 +53,12 @@ class RibbonEnv(
     val onTableTool: (String?) -> Unit = {},
     /** What the Equation tab offers: structure galleries and symbol sets. */
     val equation: EquationGallery = EquationGallery.EMPTY,
+    /** Active sticky text-highlighter colour name (null when off). */
+    val highlighterColor: String? = null,
+    /** Clicking the Text Highlight Color face toggles sticky mode or applies to the selection. */
+    val onHighlightFace: ((String?) -> Unit)? = null,
+    /** Picking a colour from the Text Highlight Color palette. */
+    val onHighlightPick: ((String?) -> Unit)? = null,
 ) {
     fun label(id: String, fallback: String) = items[id]?.label ?: fallback
     fun shortcut(id: String) = items[id]?.shortcut ?: ""
@@ -165,8 +171,19 @@ fun HomeGroup(name: String, env: RibbonEnv) {
                 Cmd(env, "format.subscript", "Subscript", ButtonSize.Icon)
                 Cmd(env, "format.superscript", "Superscript", ButtonSize.Icon)
                 Row(Modifier.padding(start = 6.dp)) {
-                    ColorSplitButton("format.highlight", env.label("format.highlight", "Text Highlight Color"), HIGHLIGHTS, HIGHLIGHTS.first(), "No Color", env.reason("format.highlight")) { c ->
-                        env.onRunWith("format.highlight", buildJsonObject { put("color", c ?: "None") })
+                    ColorSplitButton(
+                        "format.highlight",
+                        env.label("format.highlight", "Text Highlight Color"),
+                        HIGHLIGHTS,
+                        HIGHLIGHTS.first(),
+                        "No Color",
+                        env.reason("format.highlight"),
+                        checked = env.highlighterColor != null,
+                        toggleable = true,
+                        onFaceClick = env.onHighlightFace,
+                    ) { c ->
+                        val pick = env.onHighlightPick
+                        if (pick != null) pick(c) else env.onRunWith("format.highlight", buildJsonObject { put("color", c ?: "None") })
                     }
                     ColorSplitButton("format.color", env.label("format.color", "Font Color"), FONT_COLORS, FONT_COLORS[4], "Automatic", env.reason("format.color"), custom = true) { c ->
                         env.onRunWith("format.color", buildJsonObject { put("color", c ?: "auto") })

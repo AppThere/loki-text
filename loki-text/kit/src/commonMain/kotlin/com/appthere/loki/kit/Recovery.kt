@@ -13,6 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,13 +27,20 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 
 /** A copy of unsaved work the engine kept from an earlier run (a crash, or a window closed without saving). */
 data class RecoveryCopy(val id: String, val name: String, val savedAt: String)
 
-/** What `file.recover` reports: whether recovery runs, whether a job is under way, the copies, and the engine's complaint if any. */
-data class RecoveryState(val enabled: Boolean, val busy: Boolean, val copies: List<RecoveryCopy>, val error: String?) {
-    companion object { val NONE = RecoveryState(false, false, emptyList(), null) }
+/** What `file.recover` reports: whether recovery runs, whether a job is under way, the copies, retained save backups, and the engine's complaint if any. */
+data class RecoveryState(
+    val enabled: Boolean,
+    val busy: Boolean,
+    val copies: List<RecoveryCopy>,
+    val error: String?,
+    val retainedBackupCount: Int = 0,
+) {
+    companion object { val NONE = RecoveryState(false, false, emptyList(), null, 0) }
 }
 
 fun parseRecoveryState(r: JsonElement?): RecoveryState {
@@ -44,6 +55,7 @@ fun parseRecoveryState(r: JsonElement?): RecoveryState {
         (o["busy"] as? JsonPrimitive)?.booleanOrNull == true,
         copies,
         str(o, "error"),
+        (o["retainedBackupCount"] as? JsonPrimitive)?.intOrNull?.coerceAtLeast(0) ?: 0,
     )
 }
 
@@ -85,8 +97,31 @@ fun RecoveryDialog(
     onDiscard: (RecoveryCopy) -> Unit,
     /** Why nothing can be restored just now; null when it can. */
     restoreWaits: String? = null,
+    onReclaimBackups: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
+    var confirmReclaim by remember { mutableStateOf(false) }
+    if (confirmReclaim && state.retainedBackupCount > 0 && onReclaimBackups != null) {
+        AlertDialog(
+            onDismissRequest = { confirmReclaim = false },
+            title = { Text(tr("Reclaim temporary save backups")) },
+            text = {
+                Text(
+                    trn(
+                        state.retainedBackupCount,
+                        "{n} previous version kept beside your documents will be deleted permanently. The saved documents themselves are not touched.",
+                        "{n} previous versions kept beside your documents will be deleted permanently. The saved documents themselves are not touched.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmReclaim = false; onReclaimBackups() }) { Text(tr("Reclaim")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReclaim = false }) { Text(tr("Cancel")) }
+            },
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Recover unsaved documents")) },
@@ -99,6 +134,11 @@ fun RecoveryDialog(
                         Text(tr("Restore opens a copy as a new, unsaved document; Save As keeps it. Discard deletes the copy for good."), style = MaterialTheme.typography.bodySmall)
                         restoreWaits?.let { Text(it, Modifier.announces(), color = MaterialTheme.colorScheme.error) }
                         RecoveryList(state.copies, onRestore, onDiscard, canRestore = restoreWaits == null)
+                    }
+                }
+                if (state.retainedBackupCount > 0 && onReclaimBackups != null) {
+                    TextButton(onClick = { confirmReclaim = true }, enabled = !state.busy) {
+                        Text(trf("Reclaim temporary save backups ({count})", "count" to state.retainedBackupCount))
                     }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
