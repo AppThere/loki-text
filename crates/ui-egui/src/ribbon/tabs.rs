@@ -17,7 +17,8 @@ pub fn has_picture_selected(s: &wordcraft_engine::Session) -> bool {
     wordcraft_engine::ribbon::has_picture_selected(s)
 }
 
-/// Whether Shape Format has a target: a selected shape or canvas, or the text box being edited.
+/// A selected shape or group (including a drawing canvas), or the text box being edited.
+/// A group keeps Shape Format available for Arrange › Ungroup.
 pub fn has_shape_selected(s: &wordcraft_engine::Session) -> bool {
     wordcraft_engine::ribbon::has_shape_selected(s)
 }
