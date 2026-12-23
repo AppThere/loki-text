@@ -249,7 +249,7 @@ internal fun PageAreaView(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
-            ImeInput(Modifier.focusRequester(areaFocus)) { k -> host.appScope.launch { host.command(k.command, k.params) } }
+            ImeInput(Modifier.focusRequester(areaFocus)) { k -> host.appScope.launch { host.pointer.awaitPresses(); host.command(k.command, k.params) } }
             // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
             val tint = pageTint(host.drawn.firstPt, host.tintName)
             val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
