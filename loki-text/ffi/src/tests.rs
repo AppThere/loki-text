@@ -104,6 +104,17 @@ fn command_state_says_which_document_is_open() {
 }
 
 #[test]
+fn command_state_says_whether_the_insert_key_switches_overtype() {
+    let s = loki_session_new();
+    let insert = |s| call(s, "loki.commandState", None)["result"]["insertKeyOvertype"].as_bool();
+    assert_eq!(insert(s), Some(false));
+    call(s, "engine.execute", Some(r#"{"command":"file.options","params":{"insertKeyOvertype":true}}"#));
+    assert_eq!(insert(s), Some(true));
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+#[test]
 fn command_state_reports_disabled_commands_and_toggles() {
     let s = loki_session_new();
     let r = call(s, "loki.commandState", None);

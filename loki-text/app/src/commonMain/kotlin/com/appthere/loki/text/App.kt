@@ -1544,7 +1544,7 @@ private fun AppContent(
             // The engine's shortcuts first (Ctrl+O, F7, …), then typing and moving the caret.
             val shortcut = shortcutCommand(e, keyMap)
             if (shortcut != null) shortcutTyping.took()
-            val k = shortcut ?: keyCommand(e) ?: return false
+            val k = shortcut ?: keyCommand(e, insertKeyOvertype = commandState.insertKeyOvertype) ?: return false
             runKey(k)
             return true
         }

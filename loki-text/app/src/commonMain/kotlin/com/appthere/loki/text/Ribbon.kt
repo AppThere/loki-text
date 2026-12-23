@@ -135,6 +135,8 @@ class CommandState(
     val document: Long? = null,
     /** Every command that is on or off, on or not: their buttons say which. */
     override val toggles: Set<String> = emptySet(),
+    /** Does the Insert key switch overtype on and off (File › Options › Advanced)? */
+    val insertKeyOvertype: Boolean = false,
 ) : RibbonCommandState {
     companion object {
         val EMPTY = CommandState(emptyMap(), emptySet())
@@ -192,6 +194,7 @@ fun parseCommandState(state: JsonElement): CommandState {
         smartArt = parseSmartArt(o["smartArt"]),
         document = (o["document"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull(),
         toggles = (o["toggles"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.toSet(),
+        insertKeyOvertype = (o["insertKeyOvertype"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true,
     )
 }
 
