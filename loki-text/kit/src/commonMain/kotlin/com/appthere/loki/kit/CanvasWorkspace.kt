@@ -162,7 +162,7 @@ fun ToolRail(tools: List<RailTool>, current: String, vertical: Boolean, onPick: 
             Box {
                 TooltipBox(
                     positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                    tooltip = { PlainTooltip { Text(if (tool.shortcut.isEmpty()) tool.label else "${tool.label}  (${tool.shortcut})") } },
+                    tooltip = { PlainTooltip { Text(if (tool.shortcut.isEmpty()) tool.label else "${tool.label}  (${displayShortcut(tool.shortcut)})") } },
                     state = rememberTooltipState(),
                 ) {
                     Box(
@@ -186,7 +186,7 @@ fun ToolRail(tools: List<RailTool>, current: String, vertical: Boolean, onPick: 
                     ) {
                         Box(Modifier.size(28.dp), contentAlignment = Alignment.CenterStart) { m.icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) } }
                         Text(m.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (m.id == current) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                        if (m.shortcut.isNotEmpty()) Text(m.shortcut, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 16.dp))
+                        if (m.shortcut.isNotEmpty()) Text(displayShortcut(m.shortcut), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 16.dp))
                     }
                 }
             }

@@ -137,6 +137,8 @@ class CommandState(
     override val toggles: Set<String> = emptySet(),
     /** Whether the open document contains ODF radio groups (which Word packages flatten to locked labels). */
     val hasRadioControls: Boolean = false,
+    /** Does the Insert key switch overtype on and off (File › Options › Advanced)? */
+    val insertKeyOvertype: Boolean = false,
 ) : RibbonCommandState {
     companion object {
         val EMPTY = CommandState(emptyMap(), emptySet())
@@ -195,6 +197,7 @@ fun parseCommandState(state: JsonElement): CommandState {
         document = (o["document"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.toLongOrNull(),
         toggles = (o["toggles"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }.toSet(),
         hasRadioControls = (o["hasRadioControls"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true,
+        insertKeyOvertype = (o["insertKeyOvertype"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true,
     )
 }
 

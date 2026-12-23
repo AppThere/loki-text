@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Menu
 
-/** One entry of the File menu: the command id (which picks the icon), its label and shortcut. */
-internal class FileMenuItem(val id: String, val label: String, val shortcut: String = "")
+/** One entry of the File menu: the command id (which picks the icon) and its label. */
+internal class FileMenuItem(val id: String, val label: String)
 
 /**
  * The File menu's entries in order; a null is a divider. `file.*` and `review.*` ids are engine
@@ -29,18 +29,18 @@ internal class FileMenuItem(val id: String, val label: String, val shortcut: Str
  * `app.*` ids are this app's own: the theme, the all-commands list, updates, About.
  */
 internal val FILE_MENU: List<FileMenuItem?> = listOf(
-    FileMenuItem("file.new", "New", "Ctrl+N"),
-    FileMenuItem("file.open", "Open…", "Ctrl+O"),
+    FileMenuItem("file.new", "New"),
+    FileMenuItem("file.open", "Open…"),
     FileMenuItem("app.templates", "New from Template…"),
     null,
-    FileMenuItem("file.save", "Save", "Ctrl+S"),
+    FileMenuItem("file.save", "Save"),
     FileMenuItem("file.saveAs", "Save As…"),
     FileMenuItem("app.exportCopy", "Export a Copy…"),
     FileMenuItem("file.saveTemplate", "Save as Template…"),
     null,
     FileMenuItem("file.exportPdf", "Export PDF…"),
     FileMenuItem("file.exportPng", "Export Page as PNG…"),
-    FileMenuItem("file.print", "Print…", "Ctrl+P"),
+    FileMenuItem("file.print", "Print…"),
     null,
     FileMenuItem("file.recover", "Recover Unsaved Documents…"),
     FileMenuItem("file.info", "Info"),
@@ -62,7 +62,7 @@ internal val FILE_MENU: List<FileMenuItem?> = listOf(
     FileMenuItem("app.about", "About $APP_NAME"),
 )
 
-/** The menu button in the top panel; [onRun] gets the chosen entry's id. */
+/** The menu button in the top panel; [onRun] gets the chosen entry's id, and [keys] the keys of those that have any. */
 @Composable
 internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> = emptyMap(), onRun: (String) -> Unit) {
     val sizeChecked = "app.uiSize.${UiSize.name}"
@@ -78,7 +78,7 @@ internal fun FileMenuButton(checked: String? = null, keys: Map<String, String> =
                         DropdownMenuItem(
                             text = { Text((if (item.id == checked || item.id == sizeChecked) "✓ " else "") + tr(item.label)) },
                             leadingIcon = { if (hasRibbonIcon(item.id)) RibbonIcon(item.id) },
-                            trailingIcon = (keys[item.id] ?: item.shortcut).takeIf { it.isNotEmpty() }?.let { keyText ->
+                            trailingIcon = keys[item.id]?.takeIf { it.isNotEmpty() }?.let { keyText ->
                                 { Text(displayShortcut(keyText), style = MaterialTheme.typography.labelSmall) }
                             },
                             onClick = choose,

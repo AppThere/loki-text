@@ -124,6 +124,15 @@ class KeysTest {
         assertNull(keyCommand(press(Key.Insert), apple = false))
     }
 
+    @Test fun insertSwitchesOvertypeWhenTheOptionIsOn() {
+        fun run(e: KeyEvent, on: Boolean = true) = keyCommand(e, apple = false, insertKeyOvertype = on)?.command
+        assertEquals("text.overtype", run(press(Key.Insert)))
+        assertNull(run(press(Key.Insert), on = false))
+        // With a modifier it is another key: Paste with Shift, and nothing of this with Alt.
+        assertEquals("edit.paste", run(press(Key.Insert, shift = true)))
+        assertNull(run(press(Key.Insert, alt = true)))
+    }
+
     // The desktop sends what a key typed as a second event: after a shortcut it must not reach the document, where it
     // would replace the selection the shortcut was for.
     @Test fun whatAShortcutsKeyTypedIsTakenToo() {
