@@ -60,7 +60,7 @@ fun parseKeyCustom(r: JsonElement?): KeyCustom {
 }
 
 /** A key as the engine writes it (`Cmd+Shift+K`, `Mod+B`) as this platform names it. */
-fun keyLabel(key: String) = displayShortcut(key.replace("Cmd+", "Mod+"))
+fun keyLabel(key: String) = displayShortcut(key)
 
 /** Commands whose name or id contains [query] (all words of it, any order), the closest first; at most [limit]. */
 fun findCommands(all: Collection<CommandInfo>, query: String, limit: Int = 8): List<CommandInfo> {
@@ -128,7 +128,7 @@ fun KeyboardDialog(
                         }
                         .focusable().padding(12.dp)
                         .semantics { contentDescription = tr("Shortcut key: press the keys") },
-                ) { Text(key.ifEmpty { if (listening) tr("Press the keys…") else tr("Click here, then press the keys") }) }
+                ) { Text(if (key.isNotEmpty()) keyLabel(key) else if (listening) tr("Press the keys…") else tr("Click here, then press the keys")) }
                 OutlinedTextField(key, { key = it.trim() }, singleLine = true, label = { Text(tr("Or type it")) }, modifier = Modifier.weight(1f))
             }
             TextButton(

@@ -215,7 +215,7 @@ private const val MAX_PAGE_PX_PER_PT = 6f
 internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customizeKeyboard")
 
 /** Quick-access buttons above the ribbon until the engine's toolbar list has been read: command ids with no parameters. */
-private val QUICK_ACCESS = listOf(Triple("Undo", "edit.undo", "Ctrl+Z"), Triple("Redo", "edit.redo", "Ctrl+Y"))
+private val QUICK_ACCESS = listOf(Triple("Undo", "edit.undo", "Mod+Z"), Triple("Redo", "edit.redo", "Mod+Y"))
 
 /**
  * Walking skeleton: a text box feeds `text.insert`, Bold runs `format.bold`, and the page the Rust
@@ -896,7 +896,8 @@ private fun AppContent(
         val keyed = applyRibbonKeyText(ribbon, keyCustom)
         ribbonLayout?.let { applyRibbonLayout(keyed, it, catalogById) } ?: keyed
     }
-    val fileKeys = remember(keyCustom) { shownShortcuts(FILE_MENU.filterNotNull().filter { it.shortcut.isNotEmpty() }.associate { it.id to it.shortcut }, keyCustom) }
+    // The engine's keys for the File menu's commands, as the person has them now.
+    val fileKeys = remember(catalogById) { FILE_MENU.mapNotNull { item -> catalogById[item?.id]?.let { it.id to it.shortcut } }.toMap() }
     val keyMap = remember(shortcuts, keyCustom) { applyKeyOverrides(shortcuts, keyCustom) }
 
     // The Equation tab's structures and symbols don't change while the app runs.
@@ -1403,7 +1404,7 @@ private fun AppContent(
     val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> scope.launch { runFileMenu(id) } } })
     val quickCommands: @Composable () -> Unit = {
         // The Quick Access Toolbar's commands as the person arranged them (the engine's list); Undo and Redo until it is read.
-        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, displayShortcut(it.shortcut)) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
+        val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, it.shortcut) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
         qat.forEachIndexed { i, (label, command, shortcut) ->
             // Numbered from 1, as the toolbar's keytips are, beside the tab letters.
             CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, command in commandState.toggles, keytip = if (i < 9) "${i + 1}" else null) {
