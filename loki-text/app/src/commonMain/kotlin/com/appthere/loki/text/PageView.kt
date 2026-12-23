@@ -60,8 +60,12 @@ import com.appthere.loki.text.engine.Engine
 import com.appthere.loki.text.engine.SelectionGeometry
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -111,6 +115,26 @@ internal class PagePointer {
      * has answered.
      */
     var pressOwned = false
+
+    /** Presses that are over, whose work with the engine may not be. */
+    private val finishing = mutableListOf<Job>()
+    private val keyTurn = Mutex()
+
+    /** [work] is what a press that is over still does: keys pressed from now on wait for it. */
+    fun finishes(work: Job) {
+        finishing.removeAll { it.isCompleted }
+        finishing += work
+    }
+
+    /**
+     * Returns once the presses made before now have done their work. A press takes several turns at the engine to place
+     * the caret, and a key that got in between would act at the old caret, and then lose it to the press (#202). Keys
+     * come out of here in the order they went in.
+     */
+    suspend fun awaitPresses() {
+        val before = finishing.toList()
+        keyTurn.withLock { before.joinAll() }
+    }
 }
 
 /** What a page asks of the app. Everything read here is as it is now, not as it was when a gesture began. */
@@ -230,10 +254,10 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                         if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
                             down.consume()
                             area.focus.requestFocus()
-                            host.appScope.launch {
+                            host.pointer.finishes(host.appScope.launch {
                                 if (!pointInSelection(host.shownSelection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) host.edit { setCaret(i, down.position, pxPerPt, false) }
                                 host.openContextMenu(i, down.position)
-                            }
+                            })
                         }
                     }
                 }.pointerInput(i, pxPerPt) {
@@ -241,7 +265,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                         // Long press selects the word under the finger; the handles then adjust it.
                         onLongPress = { o ->
                             area.focus.requestFocus()
-                            host.appScope.launch {
+                            host.pointer.finishes(host.appScope.launch {
                                 // On the selection already: its menu. Elsewhere: select the word, and if it is a
                                 // misspelling offer its fixes at once (the handles and toolbar cover the rest).
                                 if (host.selectObjectAt(i, o, pxPerPt)) {
@@ -252,14 +276,14 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                                     host.edit { setCaret(i, o, pxPerPt, false); execute("select.word") }
                                     if (host.hasIssueAtCaret()) host.openContextMenu(i, o)
                                 }
-                            }
+                            })
                         },
                     ) { o ->
                         area.focus.requestFocus()
                         // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
                         val taps = host.pointer.tapCounter.press(o, host.tapSlop)
                         val twice = taps == 2
-                        host.appScope.launch {
+                        host.pointer.finishes(host.appScope.launch {
                             // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
                             // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
                             host.awaitEngine()
@@ -279,7 +303,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                                 keyboard?.show()
                                 host.edit { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
                             }
-                        }
+                        })
                     }
                 }
                 .pointerInput(i, pxPerPt) {
@@ -294,7 +318,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                         val mods = currentEvent.keyboardModifiers
                         val press = MousePress(i, pxPerPt, down.position, host.pointer.mouseCounter.press(down.position, host.tapSlop), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
                         val moves = Channel<Offset>(Channel.CONFLATED)
-                        host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
+                        val gesture = host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
                         var dragging = false
                         host.pointer.pressedPage = i
                         while (true) {
@@ -304,6 +328,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                             if (!change.pressed) break
                         }
                         moves.close()
+                        host.pointer.finishes(gesture)
                         host.pointer.pressedPage = -1
                     }
                 }

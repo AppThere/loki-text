@@ -1391,7 +1391,10 @@ private fun AppContent(
     fun runKey(k: KeyCommand) {
         // The same press may also reach the menu bar's key equivalent: whichever comes second is dropped.
         if (menuBridge?.allow(k.command, fromMenu = false) == false) return
-        scope.launch { if (k.command in FILE_MENU_COMMANDS) runFileMenu(k.command) else runCommand(k.command, k.params) }
+        scope.launch {
+            pagePointer.awaitPresses()
+            if (k.command in FILE_MENU_COMMANDS) runFileMenu(k.command) else runCommand(k.command, k.params)
+        }
     }
     if (menuBridge != null) {
         SideEffect {
