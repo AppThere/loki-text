@@ -133,6 +133,7 @@ pub fn command_state(sess: &mut Session) -> Value {
         "arrange": arrange_state(sess),
         "styleAt": style_at(sess),
         "contextual": contextual(sess),
+        "hasRadioControls": sess.doc.has_radio_controls(),
     })
 }
 
@@ -247,6 +248,7 @@ fn picture_state(sess: &Session) -> Value {
         "alt": o.alt_text(),
         "title": float.alt.title,
         "decorative": float.alt.decorative,
+        "embeddedFile": crate::embedded::state(sess),
     })
 }
 

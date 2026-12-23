@@ -8,11 +8,17 @@ import kotlin.test.assertTrue
 
 class RecoveryTest {
     @Test fun readsTheEnginesState() {
-        val s = parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"error":null,"documents":[
+        val s = parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"retainedBackupCount":3,"error":null,"documents":[
             {"id":"a1","name":"Report.docx","savedAt":"2026-11-23T10:44:12Z"},{"id":"b2","name":"","savedAt":""},{"name":"no id"},3]}"""))
         assertTrue(s.enabled)
         assertFalse(s.busy)
+        assertEquals(3, s.retainedBackupCount)
         assertEquals(listOf(RecoveryCopy("a1", "Report.docx", "2026-11-23T10:44:12Z"), RecoveryCopy("b2", "Untitled", "")), s.copies)
+    }
+
+    @Test fun negativeOrMissingRetainedBackupCountIsZero() {
+        assertEquals(0, parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"retainedBackupCount":-2,"documents":[]}""")).retainedBackupCount)
+        assertEquals(0, parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"documents":[]}""")).retainedBackupCount)
     }
 
     @Test fun anythingElseIsNoRecovery() {

@@ -152,6 +152,8 @@ internal interface PageHost {
     val cropping: Boolean
     /** Draw Table or Eraser while one is on. */
     val tool: String?
+    /** Sticky text-highlighter mode is active. */
+    val highlighting: Boolean
     fun say(text: String)
     /** Puts the tool's hint back after a stroke, unless the stroke left something else to say. */
     fun hintAfterStroke(tool: String)
@@ -160,6 +162,10 @@ internal interface PageHost {
     /** Returns once the engine calls already queued have been made. */
     suspend fun awaitEngine()
     suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    /** Selects an embedded object at ([page], [at]) and opens its prompt; returns true when one was opened. */
+    suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    /** Applies the active sticky highlighter colour if text is currently selected. */
+    suspend fun applyHighlighterIfSelected()
     suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean
     suspend fun hasIssueAtCaret(): Boolean
     suspend fun openContextMenu(page: Int, at: Offset)
@@ -202,6 +208,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                     host.pointer.penStroke?.takeIf { it.page == i }?.let { drawPenStroke(it, pxPerPt, penInk) }
                     if (inkTool != null && host.pointer.inkPage == i) drawInkPreview(inkTool, host.pointer.inkPoints, pxPerPt, penInk)
                 }
+                .then(if (host.highlighting && host.tool == null && inkTool == null) Modifier.pointerHoverIcon(PointerIcon.Crosshair) else Modifier)
                 .then(if (inkTool == null || host.tool != null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
                     // A Draw tab tool: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put.
                     awaitEachGesture {
@@ -255,7 +262,9 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                             down.consume()
                             area.focus.requestFocus()
                             host.pointer.finishes(host.appScope.launch {
-                                if (!pointInSelection(host.shownSelection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) host.edit { setCaret(i, down.position, pxPerPt, false) }
+                                if (!pointInSelection(host.shownSelection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) {
+                                    if (!host.selectObjectAt(i, down.position, pxPerPt)) host.edit { setCaret(i, down.position, pxPerPt, false) }
+                                }
                                 host.openContextMenu(i, down.position)
                             })
                         }
@@ -295,6 +304,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                                 else host.edit { execute("shape.link", buildJsonObject { put("target", box) }) }
                                 return@launch
                             }
+                            if (twice && host.activateEmbeddedAt(i, o, pxPerPt)) { keyboard?.hide(); return@launch }
                             if (twice && host.enterHeaderFooterAt(i, o, pxPerPt)) return@launch
                             if (twice && host.shownSelection.hf != null) { host.edit { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }; return@launch }
                             // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
@@ -302,6 +312,7 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                             else {
                                 keyboard?.show()
                                 host.edit { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
+                                if (taps >= 2 && host.highlighting) host.applyHighlighterIfSelected()
                             }
                         })
                     }
@@ -341,7 +352,10 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                 SelectionHandle(
                     end, pt, pxPerPt,
                     // The far end stays put; this end follows the finger.
-                    onEnd = { host.pointer.handleDragging = false },
+                    onEnd = {
+                        host.pointer.handleDragging = false
+                        if (host.highlighting) host.appScope.launch { host.applyHighlighterIfSelected() }
+                    },
                     onStart = { e -> host.pointer.handleDragging = true; host.appScope.launch { host.edit { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
                     onDrag = { _, pos -> host.appScope.launch { host.edit { setCaret(i, pos, pxPerPt, true) } } },
                 )

@@ -22,6 +22,7 @@ use wordcraft_layout::DocLayout;
 use wordcraft_mcp::{Backend, Headless};
 
 mod dialogs;
+mod embedded;
 mod plurals;
 mod pointer;
 mod publish;
@@ -280,6 +281,13 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         return match catch_unwind(AssertUnwindSafe(|| state::command_state(&mut session.inner.session))) {
             Ok(v) => reply(json!({"ok": true, "result": v})),
             Err(_) => err("internal error (panic caught) reading command state"),
+        };
+    }
+    if method == "loki.openEmbeddedWith" {
+        return match catch_unwind(AssertUnwindSafe(|| embedded::open_with(&session.inner.session))) {
+            Ok(Ok(v)) => reply(json!({"ok": true, "result": v})),
+            Ok(Err(e)) => err(e),
+            Err(_) => err("internal error (panic caught) opening an embedded file"),
         };
     }
     if method == "loki.speechVoice" {

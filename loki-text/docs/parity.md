@@ -299,6 +299,14 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   and Page Setup, New Documents Based on This Template (Modify Style) and Reset Default Formatting (File › Options ›
   Advanced). The app has no code of its own for them: they are in their groups' command lists and the all-commands
   list, as `EngineCoverageTest` checks.
+* **From the WordCraft sync of 22 December** (#200): `object.saveEmbedded` (Save Embedded File As…) and Open Embedded
+  File With… (`loki.openEmbeddedWith`, using the desktop portal on Linux and `OpenWith.exe` on Windows, with the same
+  macro-free content checks as upstream) in the picture context menu and on double-clicking/double-tapping an embedded
+  object (`EmbeddedFileDialog.kt`), with `handleUiRequest` handling `"saveEmbedded"` through the platform save picker;
+  Reclaim temporary save backups (`file.recover {"reclaimBackups": true}` and `retainedBackupCount`) in
+  `RecoveryDialog`; confirmation before flattening ODF radio groups (`flattenRadioControls`) when exporting a Word copy
+  in `ExportCopyDialog`; and sticky Text Highlight Color mode (click the highlight face at a caret or pick a colour to
+  drag-highlight across text until toggled off or Esc is pressed).
 * **Loki Kit** (#159 to #168, #174, #175, #178 to #180, 12 to 16 December): saving and recovery, kept settings,
   recent files and the start screen, About and updates, the clipboard and printing, translation, keytips, the
   ribbon and its customisation, forms that start with the document's values, the engine binding on every platform

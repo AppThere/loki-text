@@ -104,7 +104,7 @@ internal fun catalogSections(commands: List<CommandInfo>): List<String> = com.ap
 internal fun showsResult(c: CommandInfo, result: JsonElement?): Boolean = LOKI_PROFILE.showsResult(c, result)
 
 /** Does a command write the file its `path` names (so the picker asks where to save), rather than read it? */
-internal fun writesFile(id: String): Boolean = id.startsWith("file.export") || id.startsWith("file.save") || id == "file.printPdf"
+internal fun writesFile(id: String): Boolean = id.startsWith("file.export") || id.startsWith("file.save") || id == "file.printPdf" || id == "object.saveEmbedded"
 
 /** Commands this app answers with a dialog, bar or pane of its own when they are run without parameters. */
 internal val APP_DIALOGS = setOf(

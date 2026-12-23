@@ -40,6 +40,8 @@ internal interface MouseHost {
     fun guide(page: Int, from: Offset?, to: Offset?)
     /** A drag is selecting (the floating toolbar waits). */
     fun selecting(on: Boolean)
+    /** Called after a mouse/pen drag that selected text finishes, for sticky highlighter mode. */
+    suspend fun selectionStrokeFinished() {}
     /**
      * Shows what a drag would do as it goes: runs [id] in the document from where the drag began (taking back the last
      * preview first) and redraws. [endPreview] takes the last one back, before the drag's own command runs.
@@ -148,6 +150,7 @@ internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel
             selecting(false)
             // A double-click along a cell's left edge selects its row, as in Word.
             if (spot.kind == "cell" && p.clicks == 2) exec("table.selectRow")
+            selectionStrokeFinished()
         }
         else -> textGesture(p, probe.hit, moves)
     }
@@ -203,6 +206,7 @@ private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: 
             exec("select.dragUnit", dragUnitParams(unit, start, end, pos))
         } else for (m in moves) {}
         selecting(false)
+        selectionStrokeFinished()
         return
     }
     // Alt+drag: a block of text between the press and the pointer.
@@ -213,6 +217,7 @@ private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: 
             exec("select.column", columnParams(p.page, p.down, m, k))
         }
         selecting(false)
+        if (started) selectionStrokeFinished()
         return
     }
     // A press with clicks selects a unit at once (a drag from it grows by whole units); a plain press selects by its first move.
@@ -237,7 +242,10 @@ private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: 
             setCaret(p.page, m, k, true)
         }
     }
-    if (began) selecting(false)
+    if (began) {
+        selecting(false)
+        selectionStrokeFinished()
+    }
 }
 
 /** Counts presses that follow each other closely (within [DOUBLE_TAP_MS] and [slopPx]): 1, 2, 3, then 1 again. */

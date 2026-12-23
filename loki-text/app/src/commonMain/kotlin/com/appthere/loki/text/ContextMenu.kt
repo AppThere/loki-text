@@ -96,6 +96,13 @@ fun contextMenuEntries(data: ContextMenuData, state: CommandState): List<MenuEnt
     add(item("Paragraph…", "para.dialog"))
     add(MenuEntry.Item(tr("Link…"), dialog = InsertDialog.Link, enabled = state.disabled["insert.link"] == null))
     add(MenuEntry.Item(tr("New Comment"), dialog = InsertDialog.NewComment, enabled = state.disabled["review.newComment"] == null))
+    state.picture?.embeddedFile?.let { file ->
+        add(MenuEntry.Divider)
+        if (file.canOpenWith) {
+            add(MenuEntry.Item(tr("Open Embedded File With…"), listOf("app.openEmbeddedWith" to NO_PARAMS)))
+        }
+        add(item("Save Embedded File As…", "object.saveEmbedded"))
+    }
     if ("Table Layout" in state.contextual) {
         add(MenuEntry.Divider)
         add(item("Insert Row Above", "table.insertRowAbove"))

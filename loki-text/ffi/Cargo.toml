@@ -17,10 +17,16 @@ wordcraft-layout = { path = "../../crates/layout" }
 wordcraft-render = { path = "../../crates/render" }
 # Plural rules, as the desktop's translations use them; at the rev of the engine workspace's craft-libs crates.
 craft = { git = "https://github.com/storytold/craft-libs", rev = "7097741460d683b4ddf1ba78026e7759f2d5ee21", version = "=0.1.0", default-features = false }
+craft-zip = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", version = "=0.1.0" }
+craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "c09cc994ba803972cbf7ae7f0c911035a6f43ce4", version = "=0.1.0" }
 wordcraft-zotero = { path = "../../crates/zotero" }
 serde_json = "1"
 # The transform that picks a strip of a page (the version the renderer draws with).
 kurbo = "0.13"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Desktop portal OpenURI.OpenFile with ask=true for Open Embedded File With…
+zbus = "=5.19.0"
 
 [lints.clippy]
 unwrap_used = "deny"
