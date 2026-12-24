@@ -124,12 +124,21 @@ class KeysTest {
         assertEquals(emptyList(), different)
     }
 
-    // The test above sees only the keys of the system it runs on; these are the ones Word for Mac has of its own.
-    @Test fun onAMacTheAppsKeyTableHasWordForMacsKeys() {
-        fun run(key: Key, shift: Boolean = false) = keyCommand(press(key, meta = true, shift = shift), apple = true)?.command
-        assertEquals("file.saveAs", run(Key.S, shift = true))
-        assertEquals("edit.findNext", run(Key.G))
-        assertEquals("edit.findPrevious", run(Key.G, shift = true))
+    // The test above sees only the keys of the system it runs on. These are the engine's where it is built for a Mac.
+    @Test fun onAMacTheAppsKeyTableHasTheEnginesMacKeys() {
+        fun run(keys: String) = parseChord(keys, apart = true)!!.let { c ->
+            keyCommand(press(c.key, meta = c.mod, ctrl = c.ctrl, alt = c.alt, shift = c.shift), apple = true)
+        }
+        val engine = mapOf(
+            "Mod+Shift+S" to "file.saveAs", "Mod+G" to "edit.findNext", "Mod+Shift+G" to "edit.findPrevious",
+            "Mod+Left" to "caret.home", "Mod+Right" to "caret.end", "Alt+Tab" to "text.insertTab",
+            "Ctrl+Shift+Left" to "para.promote", "Ctrl+Shift+Right" to "para.demote",
+            "Ctrl+Shift+Up" to "para.moveUp", "Ctrl+Shift+Down" to "para.moveDown",
+        )
+        assertEquals(engine, engine.mapValues { (keys, _) -> run(keys)?.command })
+        // Option with Shift selects by word, as every Mac text field does.
+        assertEquals("caret.wordLeft", run("Alt+Shift+Left")?.command)
+        assertEquals("true", run("Alt+Shift+Left")?.params?.get("extend").toString())
     }
 
     @Test fun escCollapsesTheSelection() {
