@@ -94,7 +94,7 @@ fn readouts(app: &mut WordApp, ui: &mut Ui) -> (egui::Rect, f32) {
     let (page, pages) = page_in_view(app);
     let text = crate::i18n::fmt(tl!("Page {page} of {pages}"), &[("page", &page.to_string()), ("pages", &pages.to_string())]);
     // Bound to Go To, which opens its tab: the tooltip ends with Go To's key as this platform writes it
-    // ("Go To (Ctrl+Alt+G)", "Go To (⌘⌥G)" on macOS, #3172).
+    // ("Go To (Ctrl+G)", "Go To (⌘⌥G)" on macOS, #3172).
     let page = |ui: &mut Ui| {
         Button::command(CommandRef::new("edit.goto")).label(text.clone()).variant(Variant::GHOST).tooltip(tl!("Go To").to_string()).show(ui)
     };

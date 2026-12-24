@@ -113,6 +113,25 @@ class KeysTest {
         assertFalse(typesWithAltGr(down, ctrlAltTypes = false))
     }
 
+    // The app's own table answers when the engine's map can't be read: a key must not do something else then (#147).
+    @Test fun theAppsKeyTableGivesNoKeyAnotherCommandThanTheEngine() {
+        val engine = Engine().use { parseShortcuts(it.commands(), apart = appleKeys) }
+        assertTrue(engine.isNotEmpty())
+        val different = engine.mapNotNull { (c, id) ->
+            val e = press(c.key, meta = c.mod && appleKeys, ctrl = c.ctrl || c.mod && !appleKeys, alt = c.alt, shift = c.shift)
+            keyCommand(e)?.command?.takeIf { it != id }?.let { "${chordText(c)}: the engine has $id, the table $it" }
+        }
+        assertEquals(emptyList(), different)
+    }
+
+    // The test above sees only the keys of the system it runs on; these are the ones Word for Mac has of its own.
+    @Test fun onAMacTheAppsKeyTableHasWordForMacsKeys() {
+        fun run(key: Key, shift: Boolean = false) = keyCommand(press(key, meta = true, shift = shift), apple = true)?.command
+        assertEquals("file.saveAs", run(Key.S, shift = true))
+        assertEquals("edit.findNext", run(Key.G))
+        assertEquals("edit.findPrevious", run(Key.G, shift = true))
+    }
+
     @Test fun escCollapsesTheSelection() {
         assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = false)?.command)
         assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = true)?.command)
