@@ -21,7 +21,8 @@ class KeyCommand(val command: String, val params: JsonObject = JsonObject(emptyM
 /**
  * Maps a key press on the page to the command the engine runs for it, or null when the key is
  * not an editing key (the event then goes on to the rest of the UI). Shortcuts follow the engine's
- * own (`Mod+B`, `Mod+Z`, …); Ctrl or Meta both act as Mod.
+ * own (`Mod+B`, `Mod+Z`, …); Ctrl or Meta both act as Mod. The engine's map is asked first, so this answers for the
+ * keys it lists only when it can't be read: it must then give none of them another command (`KeysTest` compares the two).
  */
 fun keyCommand(
     e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes,
@@ -42,31 +43,61 @@ fun keyCommand(
     }
 
     if (mod) {
+        val shift = e.isShiftPressed
+        val alt = e.isAltPressed
+        // Word for Mac's own keys: elsewhere they are Apply Styles, Go To, Word Count and moving by words.
+        if (apple && !alt) when (e.key) {
+            Key.S -> if (shift) return KeyCommand("file.saveAs")
+            Key.G -> return KeyCommand(if (shift) "edit.findPrevious" else "edit.findNext")
+            Key.DirectionLeft -> return KeyCommand("caret.home", extend)
+            Key.DirectionRight -> return KeyCommand("caret.end", extend)
+        }
+        // With Shift or Alt many of these are another of the engine's keys, which this table doesn't have.
+        fun unless(another: Boolean, id: String) = if (another) null else KeyCommand(id)
         return when (e.key) {
             Key.B -> KeyCommand("format.bold")
-            Key.I -> KeyCommand("format.italic")
+            Key.I -> unless(alt, "format.italic")
             Key.U -> KeyCommand("format.underline")
-            Key.Z -> KeyCommand(if (e.isShiftPressed) "edit.redo" else "edit.undo")
+            // Not left to the hidden text field, which would undo its own typing.
+            Key.Z -> KeyCommand(if (alt) "edit.goBack" else if (shift) "edit.redo" else "edit.undo")
             Key.Y -> KeyCommand("edit.redo")
-            Key.S -> KeyCommand(if (e.isShiftPressed) "file.saveAs" else "file.save")
-            Key.N -> KeyCommand("file.new")
-            Key.D -> KeyCommand("format.fontDialog")
-            Key.F -> KeyCommand("edit.find")
-            Key.H -> KeyCommand("edit.findReplace")
-            Key.G -> KeyCommand(if (e.isShiftPressed) "edit.findPrevious" else "edit.goto")
-            Key.O -> KeyCommand("file.open")
-            Key.A -> KeyCommand("select.all")
-            Key.C -> KeyCommand("edit.copy")
-            Key.X -> KeyCommand("edit.cut")
-            Key.V -> KeyCommand("edit.paste")
+            Key.S -> unless(shift || alt, "file.save")
+            Key.N -> unless(shift || alt, "file.new")
+            Key.D -> unless(shift || alt, "format.fontDialog")
+            Key.F -> unless(shift || alt, "edit.find")
+            Key.H -> unless(shift || alt, "edit.findReplace")
+            Key.G -> unless(shift || alt, "edit.goto")
+            Key.O -> unless(alt, "file.open")
+            Key.A -> unless(shift, "select.all")
+            Key.C -> unless(shift || alt, "edit.copy")
+            Key.X -> unless(shift, "edit.cut")
+            // Nor these, which it would take for its own Paste.
+            Key.V -> KeyCommand(if (shift && alt) "edit.pasteText" else if (shift) "edit.pasteFormat" else if (alt) "edit.pasteSpecial" else "edit.paste")
             Key.DirectionLeft -> KeyCommand("caret.wordLeft", extend)
             Key.DirectionRight -> KeyCommand("caret.wordRight", extend)
-            Key.Backspace -> KeyCommand("text.deleteWordBack")
+            Key.Backspace -> KeyCommand(if (shift) "text.deleteSentenceBack" else "text.deleteWordBack")
             Key.Delete -> KeyCommand("text.deleteWordForward")
             Key.MoveHome -> KeyCommand("caret.docStart", extend)
             Key.MoveEnd -> KeyCommand("caret.docEnd", extend)
             else -> null
         }
+    }
+    // The arrows that move a paragraph, or change its level.
+    if (e.isShiftPressed && if (apple) e.isCtrlPressed else e.isAltPressed) when (e.key) {
+        Key.DirectionLeft -> return KeyCommand("para.promote")
+        Key.DirectionRight -> return KeyCommand("para.demote")
+        Key.DirectionUp -> return KeyCommand("para.moveUp")
+        Key.DirectionDown -> return KeyCommand("para.moveDown")
+    }
+    // Alt goes by words and paragraphs.
+    if (e.isAltPressed) when (e.key) {
+        Key.DirectionLeft -> return KeyCommand("caret.wordLeft", extend)
+        Key.DirectionRight -> return KeyCommand("caret.wordRight", extend)
+        Key.DirectionUp -> return KeyCommand("caret.paraUp", extend)
+        Key.DirectionDown -> return KeyCommand("caret.paraDown", extend)
+        Key.Backspace -> return KeyCommand("text.deleteWordBack")
+        Key.Delete -> return KeyCommand("text.deleteWordForward")
+        Key.Tab -> if (apple) return KeyCommand("text.insertTab")
     }
     when (e.key) {
         Key.DirectionLeft -> return KeyCommand("caret.left", extend)
@@ -79,7 +110,7 @@ fun keyCommand(
         Key.PageDown -> return KeyCommand("caret.pageDown", extend)
         Key.Backspace -> return KeyCommand("text.backspace")
         Key.Delete -> return KeyCommand("text.delete")
-        Key.Enter, Key.NumPadEnter -> return KeyCommand("text.newParagraph")
+        Key.Enter, Key.NumPadEnter -> return KeyCommand(if (e.isShiftPressed) "text.lineBreak" else "text.newParagraph")
         Key.Tab -> return KeyCommand(if (e.isShiftPressed) "text.backTab" else "text.tab")
         Key.Escape -> return KeyCommand("select.collapse")
         // The older key for Paste; Mod+Insert, Copy, is one of the engine's shortcuts.

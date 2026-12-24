@@ -37,7 +37,7 @@ Severity:
 | M8 | Desktop printing has no printer choice | Medium | Needs a device test | #139 |
 | M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Verified in code | #140 |
 | L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Verified in code | #141 |
-| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Verified in code | #147 |
+| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Fixed; the website's guide is left | #147 |
 | L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
 | L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
 | L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code | #144 |
@@ -215,6 +215,8 @@ Count: 2 High, 9 Medium, 7 Low when written; on 2026-12-20, 2 High, 9 Medium and
 
 ### L2. Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees
 
+- **Fixed (2026-12-23):** off a Mac Ctrl+G is Go To in the engine, and `Keys.kt` agrees with the engine's keys, Shift and
+  Alt included; `KeysTest` compares the two. The website's shortcut table is left. What follows is as it was found.
 - **Decision (2026-12-12):** match Word. Off a Mac, Ctrl+Shift+S stays Apply Styles, as in Word for Windows; on a
   Mac, Command+Shift+S stays Save As, as in Word for Mac. The engine already does this.
 - **What's wrong:** the app's fallback key table, which is used only if the engine's key map can't be read, disagrees

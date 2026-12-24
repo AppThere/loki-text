@@ -113,6 +113,34 @@ class KeysTest {
         assertFalse(typesWithAltGr(down, ctrlAltTypes = false))
     }
 
+    // The app's own table answers when the engine's map can't be read: a key must not do something else then (#147).
+    @Test fun theAppsKeyTableGivesNoKeyAnotherCommandThanTheEngine() {
+        val engine = Engine().use { parseShortcuts(it.commands(), apart = appleKeys) }
+        assertTrue(engine.isNotEmpty())
+        val different = engine.mapNotNull { (c, id) ->
+            val e = press(c.key, meta = c.mod && appleKeys, ctrl = c.ctrl || c.mod && !appleKeys, alt = c.alt, shift = c.shift)
+            keyCommand(e)?.command?.takeIf { it != id }?.let { "${chordText(c)}: the engine has $id, the table $it" }
+        }
+        assertEquals(emptyList(), different)
+    }
+
+    // The test above sees only the keys of the system it runs on. These are the engine's where it is built for a Mac.
+    @Test fun onAMacTheAppsKeyTableHasTheEnginesMacKeys() {
+        fun run(keys: String) = parseChord(keys, apart = true)!!.let { c ->
+            keyCommand(press(c.key, meta = c.mod, ctrl = c.ctrl, alt = c.alt, shift = c.shift), apple = true)
+        }
+        val engine = mapOf(
+            "Mod+Shift+S" to "file.saveAs", "Mod+G" to "edit.findNext", "Mod+Shift+G" to "edit.findPrevious",
+            "Mod+Left" to "caret.home", "Mod+Right" to "caret.end", "Alt+Tab" to "text.insertTab",
+            "Ctrl+Shift+Left" to "para.promote", "Ctrl+Shift+Right" to "para.demote",
+            "Ctrl+Shift+Up" to "para.moveUp", "Ctrl+Shift+Down" to "para.moveDown",
+        )
+        assertEquals(engine, engine.mapValues { (keys, _) -> run(keys)?.command })
+        // Option with Shift selects by word, as every Mac text field does.
+        assertEquals("caret.wordLeft", run("Alt+Shift+Left")?.command)
+        assertEquals("true", run("Alt+Shift+Left")?.params?.get("extend").toString())
+    }
+
     @Test fun escCollapsesTheSelection() {
         assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = false)?.command)
         assertEquals("select.collapse", keyCommand(press(Key.Escape), apple = true)?.command)

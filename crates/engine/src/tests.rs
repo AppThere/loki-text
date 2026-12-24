@@ -214,6 +214,9 @@ fn word_default_shortcuts_resolve() {
 fn word_default_shortcuts_resolve_per_platform() {
     if cfg!(target_os = "macos") {
         assert_eq!(id("Mod+Shift+G"), Some("edit.findPrevious"));
+        // Word for Mac: ⌘G is Find Next, and Go To takes Option too.
+        assert_eq!(id("Mod+G"), Some("edit.findNext"));
+        assert_eq!(id("Mod+Alt+G"), Some("edit.goto"));
         // Word for Mac's own keys: ⌘⇧S Save As, ⌘⌥E endnote (⌘⌥D hides the Dock), ⌘⌥A comment, ⌃H Replace.
         assert_eq!(id("Mod+Shift+S"), Some("file.saveAs"));
         assert_eq!(id("Mod+Alt+E"), Some("references.endnote"));
@@ -226,6 +229,8 @@ fn word_default_shortcuts_resolve_per_platform() {
         assert_eq!(id("Mod+Alt+D"), Some("references.endnote"));
         assert_eq!(id("Mod+Alt+A"), None);
         assert_eq!(id("Mod+Shift+G"), Some("review.wordCount"));
+        // Word for Windows: Ctrl+G is Go To.
+        assert_eq!(id("Mod+G"), Some("edit.goto"));
         assert_eq!(id("Mod+Alt+C"), Some("text.copyright"));
         assert_eq!(id("Mod+Alt+H"), Some("format.highlight"));
         assert_eq!(id("Alt+Shift+L"), Some("outline.firstLineOnly"));
