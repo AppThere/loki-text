@@ -1182,6 +1182,7 @@ private fun AppContent(
     // A document with a password is not a failure: the dialog asks for it, and opens it again with what is typed.
     suspend fun openHere(path: String, password: String? = null) {
         passwordAsk = null
+        start = false
         perform(onRefused = { e -> passwordAskAfter(e, path)?.let { passwordAsk = it; "" } ?: engineFailed(e) }) { openFile(path, usersFiles, password) }
         if (status.isEmpty() && passwordAsk == null && usersFiles.isUnsent(path)) saveFailure = neverReachedTheFile()
         stylesRevision++
@@ -1367,8 +1368,9 @@ private fun AppContent(
 
     suspend fun runFileMenu(id: String) {
         when (id) {
-            // New and Open go to a new window unless this one is blank (Open) or the platform has only one.
-            "file.new" -> if (onNewWindow != null) onNewWindow(null) else guarded {
+            // New and Open go to a new window unless this one is blank (Open) or the platform has only one. On the start
+            // screen New is its own button: the blank document is there already.
+            "file.new" -> if (start) start = false else if (onNewWindow != null) onNewWindow(null) else guarded {
                 unreached = null
                 scope.launch { perform { execute("file.new") }; stylesRevision++ }
             }
@@ -1479,6 +1481,7 @@ private fun AppContent(
         override val mouse = mouseHost
         override val tips = changeTips
         override val tapSlop = tapSlopPx
+        override val covered get() = start
         override val shownSelection get() = selection
         override val commands get() = commandState
         override val section get() = sectionInfo
@@ -1911,6 +1914,14 @@ private fun AppContent(
             )
         }
     }
+    val startFocus = remember { FocusRequester() }
+    // Runs the shortcut [e] presses. On the start screen only New and Open, which it has buttons for: the rest act on a
+    // document, and the one there is out of sight.
+    val takeShortcut: (KeyEvent) -> Boolean = { e ->
+        val key = shortcutCommand(e, keyMap)?.takeIf { !start || it.command == "file.new" || it.command == "file.open" }
+        if (key != null) { shortcutTyping.took(); sendKey(key) }
+        key != null
+    }
     val startScreenView: @Composable () -> Unit = {
         if (start) StartScreen(
             appName = APP_NAME,
@@ -1921,7 +1932,6 @@ private fun AppContent(
                 scope.launch {
                     // Cancelling the picker leaves the start screen where it is.
                     val path = withContext(Dispatchers.IO) { PlatformFiles.pick(save = false, failed = pickFailed) } ?: return@launch
-                    start = false
                     openHere(path)
                 }
             },
@@ -1934,13 +1944,12 @@ private fun AppContent(
                         else { AppSettings.update { it.withoutRecent(r) }; recentsRevision++ }
                         return@launch
                     }
-                    start = false
                     openHere(path)
                 }
             },
             onForget = { r -> AppSettings.update { it.withoutRecent(r) }; recentsRevision++ },
             templates = { TemplateGallery(personalTemplates, ::newFromTemplate, ::browseTemplate, limit = 4, onMore = { templateDialog = true }) },
-            modifier = Modifier.padding(top = titleBar?.height ?: 0.dp),
+            modifier = Modifier.padding(top = titleBar?.height ?: 0.dp).onKeyEvent(takeShortcut).focusRequester(startFocus).focusable(),
         )
     }
     // Android 15 draws edge to edge; keep content clear of the system bars, display cutout and keyboard.
@@ -1977,7 +1986,7 @@ private fun AppContent(
     val keytipFocus = remember { FocusRequester() }
     KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
-    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> shortcutTyping.swallows(e) || keytips.onKey(e) }.onKeyEvent { e ->
+    Column(Modifier.fillMaxSize().focusRequester(keytipFocus).focusable().onPreviewKeyEvent { e -> shortcutTyping.swallows(e) || !start && keytips.onKey(e) }.onKeyEvent { e ->
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) }; return@onKeyEvent true }
         // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
@@ -1985,7 +1994,7 @@ private fun AppContent(
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }
-        shortcutCommand(e, keyMap)?.let { shortcutTyping.took(); sendKey(it); true } ?: false
+        takeShortcut(e)
     }) {
         if (screen.immersive) ImmersiveBar(
             screen, peekRibbon,
@@ -2073,8 +2082,12 @@ private fun AppContent(
         pageFocusRef[0] = pageFocus
         // With a keyboard (desktop), the page takes focus at once so typing and shortcuts work
         // before the first click. On a touch screen that would pop up the on-screen keyboard.
+        // The start screen has it first, and the page once that goes: a click there takes the
+        // focus, and leaves a desktop's input mode at Touch (#207).
         val inputMode = LocalInputModeManager.current
-        LaunchedEffect(pageFocus) { if (inputMode.inputMode == InputMode.Keyboard) runCatching { pageFocus.requestFocus() } }
+        LaunchedEffect(pageFocus, start) {
+            if (!isTouchPlatform || inputMode.inputMode == InputMode.Keyboard) runCatching { (if (start) startFocus else pageFocus).requestFocus() }
+        }
         // The Navigation pane follows the engine's View › Navigation Pane toggle: beside the page, or above it in a narrow window.
         val navOpen = "view.navigationPane" in commandState.on
         val navRun: suspend (String, JsonObject) -> Result<kotlinx.serialization.json.JsonElement?> = { cmd, p ->
