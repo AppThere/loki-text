@@ -762,7 +762,7 @@ private fun AppContent(
         }
         if (!written && status.isNotEmpty()) return status.also { status = "" }
         if (written && status.isEmpty()) {
-            (result as? JsonObject)?.get("warning")?.jsonPrimitive?.contentOrNull?.let { status = it }
+            (result as? JsonObject)?.get("warning")?.jsonPrimitive?.contentOrNull?.let { status = engineMessage(it) }
         }
         // It ran: deleting many comments at once says how many went (#104), as from the ribbon.
         deletedManySummary(c.id, params, result)?.let { status = it }

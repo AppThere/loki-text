@@ -3,6 +3,7 @@ package com.appthere.loki.text.engine
 import com.appthere.loki.kit.EngineClient
 import com.appthere.loki.kit.NativeSession
 import com.appthere.loki.kit.PluralRule
+import com.appthere.loki.text.engineMessage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonArray
@@ -92,6 +93,8 @@ typealias EngineException = com.appthere.loki.kit.EngineException
  * document's pages need. Calls block; run them off the UI thread.
  */
 class Engine(private val native: NativeSession = nativeSession()) : EngineClient(native) {
+    override fun explain(message: String) = engineMessage(message)
+
     fun insertText(text: String) = execute("text.insert", buildJsonObject { put("text", text) })
     fun inspect(): JsonElement = call("document.inspect")
 
