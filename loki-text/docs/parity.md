@@ -1,7 +1,7 @@
 # Loki Text: parity with the WordCraft desktop front end
 
-Status: 18 December 2026 (after the WordCraft sync of 13 December, #158, and the move of shared code into Loki Kit,
-ending with #180). Measured against the engine's own command list (699 commands) and the egui front end
+Status: 26 December 2026 (after the WordCraft sync of 26 December, which added no commands and two Multilevel List
+presets, and the move of shared code into Loki Kit, ending with #180). Measured against the engine's own command list (699 commands) and the egui front end
 (`crates/ui-egui`). Checked by `:app:jvmTest` (`EngineCoverageTest`)
 and looked at with the off-screen screenshot harness at phone (390 dp), tablet (760–800 dp) and
 desktop (1280 dp) widths, light and dark. Android release builds are built and tried on devices (a
