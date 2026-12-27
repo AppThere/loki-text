@@ -1638,7 +1638,7 @@ fn ctrl_space_clears_formatting_on_windows() {
     assert!(!is_bold(&mut h), "bold cleared after Ctrl+Space");
 }
 
-/// #11908: Find Next, Change Case and Word Count (on macOS Find Previous) run from their keys, not the steps of the
+/// #11908: Find Next, Change Case, Go To and Word Count (on macOS Find Previous) run from their keys, not the steps of the
 /// framework's find bar, which has the same default keys and no place in WordCraft.
 #[test]
 fn find_next_change_case_and_word_count_run_from_their_keys() {
@@ -1661,8 +1661,10 @@ fn find_next_change_case_and_word_count_run_from_their_keys() {
         };
         press(&mut h, "F3");
         assert_eq!(selected(&h), (4, 8), "{os:?}: F3 goes to the first match");
-        press(&mut h, "Mod+G");
-        assert_eq!(selected(&h), (12, 16), "{os:?}: Mod+G goes to the next one");
+        // Off a Mac, Mod+G is Go To (checked below).
+        let next = if cfg!(target_os = "macos") { "Mod+G" } else { "F3" };
+        press(&mut h, next);
+        assert_eq!(selected(&h), (12, 16), "{os:?}: {next} goes to the next one");
         press(&mut h, "Shift+F3");
         assert_eq!(body(h.state()), "one word, a WORD", "{os:?}: Shift+F3 changes the case");
         press(&mut h, "Mod+Shift+G");
@@ -1671,6 +1673,13 @@ fn find_next_change_case_and_word_count_run_from_their_keys() {
         } else {
             let open = h.state().dialog_host.open_dialogs();
             assert!(open.iter().any(|dialog| dialog.key.as_deref() == Some("wordCount")), "{os:?}: Mod+Shift+G counts the words");
+            // A window with no dialog open yet: Go To is a tab of Find and Replace.
+            let mut h = alt_frame_app();
+            craft::ui::testing::windows::set_os(&h.ctx, os);
+            crate::test_harness::frame(&mut h);
+            press(&mut h, "Mod+G");
+            let open = h.state().dialog_host.open_dialogs();
+            assert!(open.iter().any(|dialog| dialog.key.as_deref() == Some("find")), "{os:?}: Mod+G opens Go To");
         }
     }
 }
