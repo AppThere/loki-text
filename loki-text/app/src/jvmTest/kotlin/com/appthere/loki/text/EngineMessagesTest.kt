@@ -2,6 +2,7 @@ package com.appthere.loki.text
 
 import com.appthere.loki.kit.EngineException
 import com.appthere.loki.text.engine.Engine
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -36,5 +37,12 @@ class EngineMessagesTest {
             assertTrue(APP_NAME in said, said)
             assertTrue(said.first().isUpperCase(), said)
         }
+    }
+
+    @Test fun whyACommandIsOffNamesTheAppNotTheEngine() {
+        val reply = """{"disabled":{"chart.editData":"this chart was made in another program: WordCraft shows it but can't edit it"},"on":[]}"""
+        val why = parseCommandState(Json.parseToJsonElement(reply)).disabled.getValue("chart.editData")
+        assertFalse("WordCraft" in why, why)
+        assertTrue(APP_NAME in why, why)
     }
 }
