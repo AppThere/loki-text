@@ -865,8 +865,15 @@ private fun AppContent(
     LaunchedEffect(Unit) {
         // Before any document is opened, so that a document's own zoom wins over the kept one.
         val kept = AppSettings.value.view ?: KeptView()
-        engineLock.withLock { withContext(Dispatchers.Default) { engine.applyView(kept) } }
+        // As the engine has it: a pane that couldn't be put back isn't one the person closed.
+        val shown = engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                engine.applyView(kept)
+                runCatching { parseViewState(engine.execute("view.state")) }.getOrDefault(ViewState.DEFAULT)
+            }
+        }
         localPanes = kept.panes.filter { it.flag == null }.toSet()
+        viewKeeper.startsWith(KeptView.of(shown, localPanes).panes)
         if (installDocumentFonts(engine, engineLock)) revision++
         val fromTemplate = templateOfRequest(initialPath)
         if (fromTemplate != null) {

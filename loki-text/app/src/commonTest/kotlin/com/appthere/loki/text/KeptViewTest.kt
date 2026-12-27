@@ -46,6 +46,14 @@ class KeptViewTest {
         assertEquals(setOf(PaneKind.Styles), kept().panes)
     }
 
+    // Start-up goes on for a while after the panes are back: until the document is open, nothing is kept yet.
+    @Test fun aPaneClosedBeforeTheFirstPictureIsKeptClosed() {
+        val (window, kept) = keeper(KeptView(panes = setOf(PaneKind.Styles, PaneKind.Reviewing)))
+        window.startsWith(setOf(PaneKind.Styles, PaneKind.Reviewing))
+        window.saw(KeptView(zoom = 2f, panes = setOf(PaneKind.Styles)), "/docs/zoomed.docx")
+        assertEquals(KeptView(panes = setOf(PaneKind.Styles)), kept(), "the pane is closed, and the document's zoom stays its own")
+    }
+
     // A document brings its own zoom: opening it isn't the person choosing one.
     @Test fun whatOpeningADocumentChangesIsNotKept() {
         val (window, kept) = keeper()
