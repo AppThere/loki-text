@@ -869,7 +869,7 @@ private fun AppContent(
         val shown = engineLock.withLock {
             withContext(Dispatchers.Default) {
                 engine.applyView(kept)
-                runCatching { parseViewState(engine.execute("view.state")) }.getOrDefault(ViewState.DEFAULT)
+                runCatching { parseViewState(engine.execute("view.state")) }.getOrElse { warnOnce("view.state", it, ViewState.DEFAULT) }
             }
         }
         localPanes = kept.panes.filter { it.flag == null }.toSet()
