@@ -1,5 +1,6 @@
 package com.appthere.loki.text
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -57,7 +58,7 @@ class TableControlNamesTest {
         val state = """{"disabled":{"table.look":"$reason","table.cellAlign":"$reason"},"on":[],"table":null}"""
         setContent {
             MaterialTheme {
-                androidx.compose.foundation.layout.Column {
+                Column {
                     TableGroup("Table Style Options", env(state))
                     TableLayoutGroup("Alignment", emptyList(), env(state))
                 }
