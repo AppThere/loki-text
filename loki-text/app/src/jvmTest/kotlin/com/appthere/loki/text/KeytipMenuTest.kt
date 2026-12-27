@@ -49,6 +49,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.KeyEventType
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -109,6 +110,27 @@ class KeytipMenuTest {
         press(Key.AltLeft)
         press(Key.Eight)
         assertEquals(listOf("8.0"), picked)
+    }
+
+    @Test fun everyApplyToRowOfTheTableBordersPanelIsReachedByKeytip() = runComposeUiTest {
+        val keytips = keytipState().apply { tabs = listOf("Home") }
+        val applied = ArrayList<String?>()
+        val env = RibbonEnv(
+            emptyMap(), CommandState.EMPTY, FormatState.EMPTY, emptyList(), emptyMap(), onRun = {},
+            onRunWith = { _, params -> applied += params["kind"]?.jsonPrimitive?.content },
+        )
+        window(keytips) { TableExtras("Table Design", "Borders", env) }
+        val kinds = listOf("all", "outside", "inside", "top", "bottom", "left", "right", "none")
+        for (row in kinds.indices) {
+            homeTab(keytips)
+            press(Key.B)
+            // The rows are the last things in the panel, one under another; each one's letters are whatever its badge says.
+            val code = onAllNodes(hasContentDescription("Keytip", substring = true)).fetchSemanticsNodes()
+                .sortedBy { it.positionInRoot.y }.takeLast(kinds.size)[row]
+                .config[SemanticsProperties.ContentDescription].single().removePrefix("Keytip ")
+            for (ch in code) press(keyFor(ch))
+        }
+        assertEquals<List<String?>>(kinds, applied)
     }
 
     @Test fun aNumberBoxReachedByKeytipKeepsTheKeyboardAndTakesTheValue() = runComposeUiTest {
