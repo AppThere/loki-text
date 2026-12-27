@@ -120,6 +120,7 @@ internal fun numberingPreset(listGet: JsonElement?): String? {
 
 /** The Multilevel List menu: label and `list.multilevelPreset` preset. */
 val MULTILEVEL_PRESETS = listOf(
-    "1  1.1  1.1.1  (Headings)" to "headings", "Article I.  Section 1.01  (a)" to "article",
+    "1  1.1  1.1.1  (Headings)" to "headings", "1  1.01  1.01.01  (Headings)" to "paddedHeadings",
+    "1  1(a)  1(a)(1)  (Headings)" to "statute", "Article I.  Section 1.01  (a)" to "article",
     "I.  A.  1.  (Headings)" to "outlineHeadings", "Chapter 1" to "chapter",
 )
