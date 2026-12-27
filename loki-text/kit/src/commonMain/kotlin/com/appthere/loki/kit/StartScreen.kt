@@ -24,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,8 @@ fun StartScreen(
     newLabel: String = tr("New document"),
     templates: (@Composable () -> Unit)? = null,
 ) {
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.TopCenter) {
+    // The pointer input takes nothing: having it is what keeps clicks and scrolling from the window drawn under this (#209).
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}, contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp)) {
             Text(appName, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { contentDescription = trf("{app} start", "app" to appName) })
             Spacer(Modifier.height(16.dp))
