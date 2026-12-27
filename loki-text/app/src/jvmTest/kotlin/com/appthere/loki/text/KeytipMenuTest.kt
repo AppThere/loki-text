@@ -150,14 +150,6 @@ class KeytipMenuTest {
     }
 
     @OptIn(InternalComposeUiApi::class)
-    private fun typedByTheDesktop(ch: Char) = androidx.compose.ui.input.key.KeyEvent(
-        key = Key.Unknown, type = KeyEventType.Unknown, codePoint = ch.code,
-        nativeEvent = java.awt.event.KeyEvent(
-            object : java.awt.Component() {}, java.awt.event.KeyEvent.KEY_TYPED, 0, 0, java.awt.event.KeyEvent.VK_UNDEFINED, ch,
-        ),
-    )
-
-    @OptIn(InternalComposeUiApi::class)
     private fun wentDownAgain(key: Key, ch: Char) = androidx.compose.ui.input.key.KeyEvent(key = key, type = KeyEventType.KeyDown, codePoint = ch.code)
 
     private fun ComposeUiTest.box() = onNode(hasSetTextAction())
@@ -189,3 +181,12 @@ class KeytipMenuTest {
         assertEquals(KeytipPhase.Off, keytips.phase)
     }
 }
+
+/** The event that carries the character a key typed, which the desktop sends after the key goes down. */
+@OptIn(InternalComposeUiApi::class)
+internal fun typedByTheDesktop(ch: Char) = androidx.compose.ui.input.key.KeyEvent(
+    key = Key.Unknown, type = KeyEventType.Unknown, codePoint = ch.code,
+    nativeEvent = java.awt.event.KeyEvent(
+        object : java.awt.Component() {}, java.awt.event.KeyEvent.KEY_TYPED, 0, 0, java.awt.event.KeyEvent.VK_UNDEFINED, ch,
+    ),
+)

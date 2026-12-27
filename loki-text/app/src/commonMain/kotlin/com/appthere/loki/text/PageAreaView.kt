@@ -28,6 +28,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -106,6 +107,8 @@ internal interface PageAreaHost : PageHost {
     val path: String?
     /** The kept view is back in the engine. */
     val viewReady: Boolean
+    /** The start screen lies over the pages: they take no keys. */
+    val covered: Boolean
     /** What each page area shows, by whether it is the main one. */
     val panes: MutableMap<Boolean, PaneWindow>
     val gapPx: Int
@@ -249,7 +252,7 @@ internal fun PageAreaView(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // The page is a bitmap, so this hidden input is what the on-screen keyboard and IME talk to.
-            ImeInput(Modifier.focusRequester(areaFocus)) { k -> host.appScope.launch { host.pointer.awaitPresses(); host.command(k.command, k.params) } }
+            ImeInput(Modifier.focusRequester(areaFocus).focusProperties { canFocus = !host.covered }) { k -> host.appScope.launch { host.pointer.awaitPresses(); host.command(k.command, k.params) } }
             // The engine draws the page's colours (page colour, Read Mode, Dark Mode); the app only adds its screen paper tint.
             val tint = pageTint(host.drawn.firstPt, host.tintName)
             val pageFilter = tint?.let { ColorFilter.tint(it, BlendMode.Multiply) }
