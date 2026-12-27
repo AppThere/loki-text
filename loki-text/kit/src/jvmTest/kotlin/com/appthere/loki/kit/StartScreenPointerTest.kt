@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Density
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** The start screen drawn over a window, as an app draws it, in a scene wider than the screen's own content. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -28,14 +30,17 @@ class StartScreenPointerTest {
     private var clicksUnder = 0
     private var scrolledUnder = 0f
     private var time = 0L
+    // More than fit in the scene, so that the start screen has something to scroll.
+    private val recents = List(20) { RecentDocument("/docs/$it.docx", openedAt = 0) }
+    private val opened = mutableListOf<RecentDocument>()
 
     private val scene = ImageComposeScene(1000, 400, Density(1f)) {
         Box(Modifier.fillMaxSize()) {
             val scroll = rememberScrollableState { scrolledUnder += it; it }
             Box(Modifier.fillMaxSize().scrollable(scroll, Orientation.Vertical).clickable { clicksUnder++ })
             if (start) StartScreen(
-                "App", recents = emptyList(), exists = { true }, now = 0, recoveryCopies = emptyList(), onRestore = {}, onDiscard = {},
-                onNew = { start = false }, onOpen = {}, onOpenRecent = {}, onForget = {},
+                "App", recents = recents, exists = { true }, now = 0, recoveryCopies = emptyList(), onRestore = {}, onDiscard = {},
+                onNew = { start = false }, onOpen = {}, onOpenRecent = { opened += it }, onForget = {},
             )
         }
     }
@@ -59,7 +64,10 @@ class StartScreenPointerTest {
     }
 
     private val beside = Offset(40f, 40f)
+    /** Under the heading, near the left of the content, which is 640 wide and centred. */
     private val newButton = Offset(240f, 96f)
+    /** Somewhere in the list of recent documents, whichever one is there. */
+    private val inTheList = Offset(400f, 300f)
 
     @Test fun theEmptySpaceKeepsClicksTapsAndScrollingFromTheWindowUnderIt() {
         press(beside, PointerType.Mouse)
@@ -70,11 +78,21 @@ class StartScreenPointerTest {
 
         // Its own controls still work, and once it is gone the same places are the window's again.
         press(newButton, PointerType.Mouse)
-        assertEquals(false, start, "New was clicked")
+        assertFalse(start, "New was clicked")
         press(beside, PointerType.Mouse)
         press(beside, PointerType.Touch)
         wheel(beside)
         assertEquals(2, clicksUnder)
-        assertEquals(true, scrolledUnder != 0f, "the window scrolls")
+        assertTrue(scrolledUnder != 0f, "the window scrolls")
+    }
+
+    @Test fun itsOwnListOpensDocumentsAndScrolls() {
+        press(inTheList, PointerType.Mouse)
+        wheel(inTheList)
+        press(inTheList, PointerType.Touch)
+        assertEquals(2, opened.size)
+        assertTrue(recents.indexOf(opened[1]) > recents.indexOf(opened[0]), "scrolled to a later one: $opened")
+        assertEquals(0, clicksUnder)
+        assertEquals(0f, scrolledUnder)
     }
 }
