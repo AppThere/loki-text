@@ -12,10 +12,10 @@ private val UNREADABLE_OR_TEXT = Regex("(.*): not a document or text file WordCr
  * starts as a sentence does.
  */
 fun engineMessage(said: String, app: String = APP_NAME): String {
-    UNREADABLE.matchEntire(said)?.let { (_, name, why) ->
+    UNREADABLE.matchEntire(said)?.groupValues?.let { (_, name, why) ->
         return trf("{app} can't open {name}: it isn't a document it can read ({why})", "app" to app, "name" to name, "why" to why)
     }
-    UNREADABLE_OR_TEXT.matchEntire(said)?.let { (_, name) ->
+    UNREADABLE_OR_TEXT.matchEntire(said)?.groupValues?.let { (_, name) ->
         return trf("{app} can't open {name}: it isn't a document or a text file it can read", "app" to app, "name" to name)
     }
     return said.replace("WordCraft's", "$app's").replace("WordCraft", app).replaceFirstChar { it.uppercase() }
