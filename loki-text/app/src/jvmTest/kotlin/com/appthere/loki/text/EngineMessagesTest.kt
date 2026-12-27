@@ -3,8 +3,6 @@ package com.appthere.loki.text
 import com.appthere.loki.kit.EngineException
 import com.appthere.loki.text.engine.Engine
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
@@ -16,7 +14,7 @@ class EngineMessagesTest {
     @Test fun anUnreadableFileIsRefusedInTheAppsWordsNotTheEngines() {
         val bad = File.createTempFile("broken", ".docx").apply { writeText("this is not a zip"); deleteOnExit() }
         Engine().use { engine ->
-            val said = assertFailsWith<EngineException> { engine.execute("file.open", buildJsonObject { put("path", bad.path) }) }.message!!
+            val said = assertFailsWith<EngineException> { engine.openFile(bad.path, AppFiles) }.message!!
             assertFalse("WordCraft" in said, said)
             assertTrue(APP_NAME in said, said)
             assertTrue(bad.name in said, said)
