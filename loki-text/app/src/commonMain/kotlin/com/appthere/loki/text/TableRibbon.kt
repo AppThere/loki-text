@@ -420,20 +420,16 @@ private fun TableBordersButton(env: RibbonEnv) {
             }
             Text(tr("Apply to"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             for ((name, kind) in TABLE_BORDER_KINDS) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        open = false
-                        env.onRunWith("table.borders", buildJsonObject {
-                            put("kind", kind)
-                            if (kind != "none") {
-                                put("width", width)
-                                color?.let { put("color", it.param) }
-                            }
-                        })
-                    }.padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                MenuTextRow(name) {
+                    open = false
+                    env.onRunWith("table.borders", buildJsonObject {
+                        put("kind", kind)
+                        if (kind != "none") {
+                            put("width", width)
+                            color?.let { put("color", it.param) }
+                        }
+                    })
+                }
             }
         }
     }
