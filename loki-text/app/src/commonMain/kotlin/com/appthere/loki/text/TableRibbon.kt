@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,6 +48,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -138,14 +144,15 @@ private fun StyleOptions(env: RibbonEnv) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     for ((label, key) in pair) {
                         val on = look[key] == true
+                        val name = tr(label)
                         val flip = { env.onRunWith("table.look", buildJsonObject { put(key, !on) }) }
-                        KeytipTarget(label, flip, enabled = reason == null) {
+                        KeytipTarget(name, flip, enabled = reason == null) {
                             Row(
-                                Modifier.width(118.dp).clickable(enabled = reason == null, onClick = flip).padding(vertical = 2.dp),
+                                Modifier.width(118.dp).toggleable(on, enabled = reason == null, role = Role.Checkbox) { flip() }.padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(on, onCheckedChange = null, enabled = reason == null, modifier = Modifier.size(24.dp).padding(4.dp))
-                                Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                                Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
                             }
                         }
                     }
@@ -318,21 +325,24 @@ internal fun InchField(iconId: String, label: String, pt: Float?, disabledReason
 private fun CellAlignGrid(current: String?, disabledReason: String?, onPick: (String) -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurface
     val marked = MaterialTheme.colorScheme.secondaryContainer
-    Column(Modifier.alpha(if (disabledReason == null) 1f else 0.45f)) {
+    Column(Modifier.alpha(if (disabledReason == null) 1f else 0.45f).selectableGroup()) {
         CELL_ALIGNS.forEachIndexed { row, values ->
             Row {
                 values.forEachIndexed { col, v ->
                     val pick = { onPick(v) }
-                    KeytipTarget(cellAlignLabel(v), pick, enabled = disabledReason == null) {
+                    val name = tr(cellAlignLabel(v))
+                    KeytipTarget(name, pick, enabled = disabledReason == null) {
                         TooltipBox(
                             positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                            tooltip = { PlainTooltip { Text(cellAlignLabel(v)) } },
+                            tooltip = { PlainTooltip { Text(name) } },
                             state = rememberTooltipState(),
                         ) {
                             Box(
                                 Modifier.size(28.dp).padding(1.dp)
                                     .background(if (v == current) marked else Color.Transparent, RoundedCornerShape(3.dp))
-                                    .clickable(enabled = disabledReason == null, onClick = pick),
+                                    // The drawing says nothing, and the tooltip that does isn't part of the button.
+                                    .semantics { contentDescription = name }
+                                    .selectable(v == current, enabled = disabledReason == null, role = Role.RadioButton, onClick = pick),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Canvas(Modifier.size(16.dp)) {
