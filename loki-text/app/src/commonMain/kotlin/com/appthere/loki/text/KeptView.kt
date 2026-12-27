@@ -116,13 +116,20 @@ data class KeptView(
 internal class ViewKeeper(private val keep: ((KeptView) -> KeptView) -> Unit) {
     private var seen: Pair<KeptView, String?>? = null
     private var windowMode: Pair<String, Boolean>? = null
+    private var started: Set<PaneKind>? = null
 
     /** The window is about to switch to [mode] by itself, as a phone-width one does to Web Layout. */
     fun windowSets(mode: String) { windowMode = mode to false }
 
+    /**
+     * Start-up has put [panes] back, and may still have a document to open before the first [saw]: a pane opened or closed
+     * until then is a choice too. Only panes: the rest of the first view may be the document's own.
+     */
+    fun startsWith(panes: Set<PaneKind>) { started = panes }
+
     /** The window now shows [view], with the document at [path]. */
     fun saw(view: KeptView, path: String?) {
-        val before = seen
+        val before = seen ?: started?.let { view.copy(panes = it) to path }
         seen = view to path
         var was = before?.first
         if (was != null && (view.mode != was.mode || view.readMode != was.readMode)) {

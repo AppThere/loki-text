@@ -3,6 +3,7 @@ package com.appthere.loki.text
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,8 @@ import com.appthere.loki.text.engine.Engine
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -40,6 +43,32 @@ class KeptViewAppTest {
         assertEquals(kept, AppSettings.value.view, "starting up changes nothing that is kept")
         onNodeWithContentDescription(close).performClick()
         waitUntil("the closed pane to be forgotten", 10_000) { AppSettings.value.view == kept.copy(panes = emptySet()) }
+    }
+
+    // The panes are back before the document is open, so a person can close one while a slow one is still on its way.
+    @Test fun aPaneClosedWhileTheDocumentIsStillOpeningStaysClosed() = runComposeUiTest {
+        val file = File.createTempFile("loki-slow-", ".docx").apply { delete(); deleteOnExit() }
+        Engine().use { it.execute("file.saveAs", buildJsonObject { put("path", file.path) }) }
+        val opening = CountDownLatch(1)
+        val files = object : UsersFiles {
+            override fun isUnsent(path: String): Boolean { opening.await(60, TimeUnit.SECONDS); return false }
+        }
+        val kept = KeptView(panes = setOf(PaneKind.Reviewing))
+        AppSettings.update { it.copy(view = kept) }
+        try {
+            setContent {
+                CompositionLocalProvider(LocalUsersFiles provides files) { Box(Modifier.size(1400.dp, 800.dp)) { App(initialPath = file.path) } }
+            }
+            waitForNode("Close Reviewing pane")
+            onNodeWithContentDescription("Close Reviewing pane").performClick()
+            waitUntil("the pane to close", 10_000) {
+                onAllNodesWithContentDescription("Close Reviewing pane").fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(kept, AppSettings.value.view, "start-up isn't done, so nothing is kept yet")
+        } finally {
+            opening.countDown()
+        }
+        waitUntil("the closed pane to be forgotten", 40_000) { AppSettings.value.view == kept.copy(panes = emptySet()) }
     }
 
     @Test fun anEnginePaneComesBackAndStaysClosed() = startsAsKeptAndKeepsWhatIsClosed(PaneKind.Styles, "Close Styles pane")

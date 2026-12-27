@@ -275,7 +275,8 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   is not kept. It is looked at when the area's width or the document changes, so zooming, or a wider section further
   down, doesn't switch; side panes narrow the area.
   A pane the app opens itself (Comments, after adding one) is kept as open. A change drawn together with a new document
-  path, such as one made during a first Save, is not. Not kept: Focus,
+  path, such as one made during a first Save, is not, except a task pane opened or closed while the app starts (#215);
+  that is written once the document is open, so quitting before then loses it. Not kept: Focus,
   the full screen views, Split, the Draw tool, Show/Hide ¶ and the Styles pane's position. Pane widths and positions
   aren't settings here. Not tried by quitting and relaunching on a device or the desktop.
 * **System fonts**: the engine's font database scans the platform's font folders (on Android
