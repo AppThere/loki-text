@@ -3,8 +3,10 @@ package com.appthere.loki.text
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.appthere.loki.kit.FilesConfig
 import com.appthere.loki.kit.tr
+import com.appthere.loki.kit.trf
 import com.appthere.loki.kit.usersFiles
 import com.appthere.loki.text.engine.Engine
+import com.appthere.loki.text.engine.EngineException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -62,12 +64,24 @@ internal object AppFiles : UsersFiles
 
 internal val LocalUsersFiles = staticCompositionLocalOf<UsersFiles> { AppFiles }
 
+/** [e] with the file it is about: a damaged document is refused with what its reader said alone (#144). One with a code is a question to ask. */
+private fun notOpened(e: EngineException, path: String): EngineException {
+    val name = path.substringAfterLast('/').substringAfterLast('\\')
+    val why = e.message.orEmpty()
+    if (e.code != null || name in why) return e
+    return EngineException(trf("{app} can't open {name}. {why}", "app" to APP_NAME, "name" to name, "why" to why))
+}
+
 /** Opens [path], with [password] for a document that has one; a staged copy that never got to the person's file is shown as unsaved. */
 internal fun Engine.openFile(path: String, files: UsersFiles, password: String? = null) {
-    execute("file.open", JsonObject(buildMap {
-        put("path", JsonPrimitive(path))
-        if (password != null) put("password", JsonPrimitive(password))
-    }))
+    try {
+        execute("file.open", JsonObject(buildMap {
+            put("path", JsonPrimitive(path))
+            if (password != null) put("password", JsonPrimitive(password))
+        }))
+    } catch (e: EngineException) {
+        throw notOpened(e, path)
+    }
     if (files.isUnsent(path)) call("loki.holdUnsaved")
 }
 

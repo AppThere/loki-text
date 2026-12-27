@@ -125,7 +125,7 @@ internal fun FindBar(
     fun step(forward: Boolean) = scope.launch {
         if (state.query.isEmpty()) return@launch
         message = run(if (forward) "edit.findNext" else "edit.findPrevious", findParams(state))
-            .fold({ matchText(it) }, { if (it.message?.contains("no matches") == true) tr("No matches") else it.message ?: tr("Search failed") })
+            .fold({ matchText(it) }, { if (it.message?.contains("no matches", ignoreCase = true) == true) tr("No matches") else it.message ?: tr("Search failed") })
     }
 
     fun go() = scope.launch {

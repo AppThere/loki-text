@@ -42,8 +42,11 @@ open class EngineClient(private val transport: EngineTransport) : AutoCloseable 
             null
         } ?: throw EngineException("the engine's reply to $method was not readable")
         if (reply["ok"]?.jsonPrimitive?.contentOrNull == "true") return reply["result"] ?: JsonObject(emptyMap())
-        throw EngineException(reply["error"]?.jsonPrimitive?.contentOrNull ?: "unknown engine error", reply["code"]?.jsonPrimitive?.contentOrNull)
+        throw EngineException(explain(reply["error"]?.jsonPrimitive?.contentOrNull ?: "unknown engine error"), reply["code"]?.jsonPrimitive?.contentOrNull)
     }
+
+    /** What the engine said when it refused a command, in the words an app shows. An app that names itself or translates overrides this. */
+    open fun explain(message: String): String = message
 
     fun execute(command: String, params: JsonObject = JsonObject(emptyMap())): JsonElement =
         call("engine.execute", buildJsonObject {
