@@ -441,6 +441,16 @@ private fun AppContent(
         }
     }
 
+    // The user name this window's engine has, once it has been given one.
+    var givenUser by remember { mutableStateOf<UserName?>(null) }
+    // Keeps the user name or initials a command has just set, for this and every other window.
+    fun keepUser(command: String, params: JsonObject, result: JsonElement?) {
+        val before = CurrentUser.value
+        CurrentUser.set(before.after(command, params, result))
+        // This window's engine has it already, unless it was still to be given what another window set.
+        if (givenUser == before) givenUser = CurrentUser.value
+    }
+
     // Sticky text-highlighter mode: active highlight colour name, or null when off.
     var highlighterColor by remember { mutableStateOf<String?>(null) }
     suspend fun applyStickyHighlight() {
@@ -677,6 +687,7 @@ private fun AppContent(
                 }
             }
         }
+        keepUser(command, p, answer)
         if (status.isEmpty()) deletedManySummary(command, p, answer)?.let { status = it }
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
     }
@@ -760,6 +771,7 @@ private fun AppContent(
                 }
             }
         }
+        keepUser(c.id, params, result)
         if (!written && status.isNotEmpty()) return status.also { status = "" }
         if (written && status.isEmpty()) {
             (result as? JsonObject)?.get("warning")?.jsonPrimitive?.contentOrNull?.let { status = engineMessage(it) }
@@ -865,10 +877,12 @@ private fun AppContent(
     LaunchedEffect(Unit) {
         // Before any document is opened, so that a document's own zoom wins over the kept one.
         val kept = AppSettings.value.view ?: KeptView()
+        val user = CurrentUser.value
         // As the engine has it: a pane that couldn't be put back isn't one the person closed.
         val shown = engineLock.withLock {
             withContext(Dispatchers.Default) {
                 engine.applyView(kept)
+                if (engine.applyUser(user)) givenUser = user
                 runCatching { parseViewState(engine.execute("view.state")) }.getOrElse { warnOnce("view.state", it, ViewState.DEFAULT) }
             }
         }
@@ -903,6 +917,13 @@ private fun AppContent(
         opening = false
         // A picture of the view from here on, which what is kept is compared against.
         revision++
+    }
+    // A name set in any window is every window's. One this window's document refuses is tried again as things change
+    // here: its protection may stop, or another document take its place.
+    val user = CurrentUser.value
+    LaunchedEffect(user, viewRestored, if (user == givenUser) 0 else revision) {
+        if (!viewRestored || user == givenUser) return@LaunchedEffect
+        if (engineLock.withLock { withContext(Dispatchers.Default) { engine.applyUser(user) } }) givenUser = user
     }
     // The font families to pick from: the bundled ones, the document's, and those installed on the system (which the font
     // database scans as it needs them); read again when asked to load the system's.
@@ -1254,7 +1275,9 @@ private fun AppContent(
     }
     fun applyOptions(changes: JsonObject) {
         scope.launch {
-            perform(requests = false) { execute("file.options", changes) }
+            var answer: JsonElement? = null
+            perform(requests = false) { answer = execute("file.options", changes) }
+            keepUser("file.options", changes, answer)
             if (status.isNotEmpty()) { optionsError = status; status = ""; return@launch }
             optionsPane = null; optionsForm = null
         }
