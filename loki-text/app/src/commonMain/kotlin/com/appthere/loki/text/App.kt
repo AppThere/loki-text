@@ -1444,6 +1444,11 @@ private fun AppContent(
     suspend fun runAny(id: String) { if (id in FILE_MENU_COMMANDS) runFileMenu(id) else runFromUi(id) }
     LaunchedEffect(Unit) { for (r in uiRequests) runCatching { handleUiRequest(r) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it } }
 
+    // What the person chooses with the mouse ends keytips where it is chosen, as a press on the page does (PageAreaView);
+    // keys do in KeytipState. A new picture of the document alone doesn't: opening a tab whose row is of another height
+    // lays the page out again (#126).
+    val keytips = remember { keytipState() }
+
     // A key's command: file commands that need a picker or a window go through the File menu's path.
     fun runKey(k: KeyCommand) {
         // The same press may also reach the menu bar's key equivalent: whichever comes second is dropped.
@@ -1458,16 +1463,17 @@ private fun AppContent(
             menuBridge.catalog = catalogById
             menuBridge.disabled = commandState.disabled
             menuBridge.on = commandState.on + "app.theme.$themeChoice"
-            menuBridge.runner = { id -> scope.launch { runFileMenu(id) } }
+            menuBridge.runner = { id -> keytips.off(); scope.launch { runFileMenu(id) } }
         }
     }
-    val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> scope.launch { runFileMenu(id) } } })
+    val fileMenu: @Composable () -> Unit = if (menuBridge != null) ({}) else ({ FileMenuButton("app.theme.$themeChoice", fileKeys) { id -> keytips.off(); scope.launch { runFileMenu(id) } } })
     val quickCommands: @Composable () -> Unit = {
         // The Quick Access Toolbar's commands as the person arranged them (the engine's list); Undo and Redo until it is read.
         val qat = ribbonLayout?.qat?.mapNotNull { id -> catalogById[id]?.let { Triple(it.label, id, it.shortcut) } } ?: QUICK_ACCESS.map { (label, id, keys) -> Triple(tr(label), id, keys) }
         qat.forEachIndexed { i, (label, command, shortcut) ->
             // Numbered from 1, as the toolbar's keytips are, beside the tab letters.
             CommandIconButton(command, label, shortcut, commandState.disabled[command], command in commandState.on, command in commandState.toggles, keytip = if (i < 9) "${i + 1}" else null) {
+                keytips.off()
                 scope.launch { if (command in FILE_MENU_COMMANDS) runFileMenu(command) else runFromUi(command) }
             }
         }
@@ -1641,10 +1647,10 @@ private fun AppContent(
     }
     // The window's lambdas below reach commands through these values, so that each captures one thing and not the state
     // behind it: Android's verifier refuses a method that has captured too much (#118, #119).
-    val send: (String, JsonObject) -> Unit = { id, params -> scope.launch { runCommand(id, params) } }
-    val sendAny: (String) -> Unit = { id -> scope.launch { runAny(id) } }
+    val send: (String, JsonObject) -> Unit = { id, params -> keytips.off(); scope.launch { runCommand(id, params) } }
+    val sendAny: (String) -> Unit = { id -> keytips.off(); scope.launch { runAny(id) } }
     val sendKey: (KeyCommand) -> Unit = ::runKey
-    val sendZoom: (Float) -> Unit = { z -> scope.launch { setZoom(z.coerceIn(MIN_ZOOM, maxZoomFor(screenDensity))) } }
+    val sendZoom: (Float) -> Unit = { z -> keytips.off(); scope.launch { setZoom(z.coerceIn(MIN_ZOOM, maxZoomFor(screenDensity))) } }
     val pickTableTool: (String?) -> Unit = ::setTableTool
     // About, printing, the document, other windows, languages, recovery copies and templates.
     val fileDialogs: @Composable () -> Unit = {
@@ -1981,15 +1987,12 @@ private fun AppContent(
     LaunchedEffect(screen) { peekRibbon = false }
     val chrome = !screen.immersive
     val pageFocusRef = remember { arrayOfNulls<FocusRequester>(1) }
-    val keytips = remember { keytipState() }
     SideEffect {
         keytips.onCommand = { id -> sendAny(id) }
         keytips.onSearch = { sendAny("tools.search") }
         // A Mac has its own menu bar: the old Alt menu sequences are for the other systems.
         keytips.legacy = if (menuBridge != null) emptyMap() else LEGACY_KEYTIPS
     }
-    // A click on the page ends keytips, as any key they don't use does.
-    LaunchedEffect(selection) { keytips.off() }
     val keytipFocus = remember { FocusRequester() }
     KeytipFocus(keytips, keytipFocus) { if (!start) pageFocusRef[0]?.requestFocus() }
     CompositionLocalProvider(LocalKeytips provides keytips) {
@@ -2076,10 +2079,11 @@ private fun AppContent(
                 b, { findBar = it },
                 run = { cmd, p ->
                     runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }
-                        .onSuccess { revision++ }
+                        .onSuccess { keytips.off(); revision++ }
                         .recoverCatching { e -> throw (e as? EngineException ?: e) }
                 },
                 onClose = {
+                    keytips.off()
                     findBar = null
                     scope.launch { runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute("edit.advancedFind", buildJsonObject { put("highlight", false) }) } } }; revision++ }
                 },
@@ -2098,16 +2102,16 @@ private fun AppContent(
         // The Navigation pane follows the engine's View › Navigation Pane toggle: beside the page, or above it in a narrow window.
         val navOpen = "view.navigationPane" in commandState.on
         val navRun: suspend (String, JsonObject) -> Result<kotlinx.serialization.json.JsonElement?> = { cmd, p ->
-            runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd != "nav.headings" && cmd != "nav.search" && cmd != "review.comments") revision++ }
+            runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd != "nav.headings" && cmd != "nav.search" && cmd != "review.comments") { keytips.off(); revision++ } }
         }
         if (chrome && navOpen && sizeClass == SizeClass.Compact) {
             NavPane(revision, counts?.pages ?: 0, selection.caret?.page?.plus(1), navRun, { send("view.navigationPane", JsonObject(emptyMap())) }, Modifier.fillMaxWidth().height(240.dp))
         }
         // The other task panes share one place: beside the page, or above it in a narrow window.
         val openPanes = viewState.panes + PaneKind.entries.filter { it in localPanes }
-        val closePane: (PaneKind) -> Unit = { k -> if (k.flag == null) localPanes = localPanes - k else scope.launch { runCommand(k.toggle) } }
+        val closePane: (PaneKind) -> Unit = { k -> keytips.off(); if (k.flag == null) localPanes = localPanes - k else scope.launch { runCommand(k.toggle) } }
         val paneRun: suspend (String, JsonObject) -> Result<JsonElement?> = { cmd, p ->
-            runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd !in PANE_READS) revision++ }
+            runCatching { engineLock.withLock { withContext(Dispatchers.Default) { engine.execute(cmd, p) } } }.onSuccess { if (cmd !in PANE_READS) { keytips.off(); revision++ } }
         }
         val paneUi: (String) -> Unit = { id -> sendAny(id) }
         if (chrome && openPanes.isNotEmpty() && sizeClass == SizeClass.Compact) {

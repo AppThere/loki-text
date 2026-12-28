@@ -142,9 +142,12 @@ internal fun PageAreaView(
     host: PageAreaHost,
 ) = CompositionLocalProvider(LocalDensity provides host.pageDensity) {
     val areaFocus = if (primary) pageFocus else remember { FocusRequester() }
+    val keytips = LocalKeytips.current
     BoxWithConstraints(
         areaModifier.background(if (host.view.flat) pagePaper(host.drawn.firstPt?.paper, pageTint(host.drawn.firstPt, host.tintName)) else if (host.view.screen == Screen.Focus) FOCUS_DESK else if (host.dark) DESK_COLOR_DARK else DESK_COLOR)
             .onGloballyPositioned { if (primary) host.areaOrigin = it.positionInRoot() }
+            // A press on the page ends keytips, as any key they don't use does. It is only seen here, not taken.
+            .pointerInput(keytips) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); keytips?.off() } }
             // Two fingers zoom; one finger is left alone so it scrolls and taps. Seen before the
             // pages are (Initial pass) and consumed only while pinching.
             .pointerInput(maxZoom) {
