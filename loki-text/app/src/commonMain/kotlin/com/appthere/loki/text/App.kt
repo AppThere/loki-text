@@ -978,7 +978,8 @@ private fun AppContent(
         fitZoom(viewState.fit, pg.width, pg.height, viewportPx.width - gutter, viewportPx.height - gutter, PAGE_SCALE * screenDensity.coerceIn(0.5f, 4f))
             ?.let { ((it * 100f).roundToInt() / 100f).coerceIn(MIN_ZOOM, maxZoomFor(screenDensity)) }
     }
-    LaunchedEffect(revision, fitTarget) {
+    // Read again when the interface language changes, for why commands are off.
+    LaunchedEffect(revision, fitTarget, I18n.version) {
         // Geometry and pixels come from the same engine state and are published together, so the
         // caret is never drawn over a page image from before the edit.
         val shownZoom = zoom
