@@ -45,7 +45,8 @@ class SmallRibbonKeytipsTest {
         settle()
     }
 
-    private fun ComposeUiTest.clickThePage() = onNode(page, useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
+    /** Near its top: this narrow, the window turns to Web Layout by itself, whose page is only as tall as its text. */
+    private fun ComposeUiTest.clickThePage() = onNode(page, useUnmergedTree = true).performMouseInput { click(Offset(200f, 50f)) }
 
     /** Long enough for the engine, on its own thread, to answer whatever the last step asked of it. */
     private fun ComposeUiTest.settle() = repeat(10) { waitForIdle(); Thread.sleep(100) }
