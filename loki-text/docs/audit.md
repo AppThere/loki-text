@@ -40,7 +40,7 @@ Severity:
 | L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Fixed; the website's guide is left | #147 |
 | L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
 | L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
-| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Verified in code | #144 |
+| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Fixed; rarer messages stay in English | #144 |
 | L6 | Other names that may belong to another company's product | Low | Fixed on `main` (#181); the naming review is left | #145 |
 | L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Fixed on `main`; #146 is closed | #146 |
 
@@ -246,6 +246,9 @@ Count: 2 High, 9 Medium, 7 Low when written; on 2026-12-20, 2 High, 9 Medium and
 
 ### L5. Engine messages reach the status bar untranslated and naming WordCraft
 
+- **Fixed (2026-12-27):** `EngineMessages.kt` puts the app's name for WordCraft's, words the common failures itself and looks
+  up the reasons commands are off in the catalogs; the engine's rarer messages stay in English. What follows is as it
+  was found.
 - **What's wrong:** when a command fails, the app shows the engine's message as it is: English only, starting in lower
   case, and some name WordCraft rather than Loki Text. Examples: opening an unreadable file gives "name.docx: not a
   document WordCraft can open (…)"; a diagram or chart from another program says "WordCraft shows it but can't edit

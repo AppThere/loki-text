@@ -221,8 +221,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   English; translations are added in craft-i18n. `UntranslatedTextGuardTest` fails for English written
   straight into `Text`, a content description, label, title or placeholder; it can't follow a string through
   a variable, a list or a helper of the app's own. Still English: many labels and menu choices of the ribbon's own controls, colour names,
-  the About box's license and third-party names, the iOS print messages, the kit's form validation messages, and what
-  the engine and the kit's result dialogs report. The pinned catalogs have no `@plural` rows for the app's counts in
+  the About box's license and third-party names, the iOS print messages, the kit's form validation messages, what
+  the kit's result dialogs report, and the engine's less common messages (`EngineMessages.kt` words the common failures,
+  and looks up the rest and the reasons commands are off in the catalogs). The pinned catalogs have no `@plural` rows for the app's counts in
   the two files it loads, so counts show in English until craft-i18n adds them.
   File › Interface Language or the system's), and keytips (the kit's `Keytips.kt`, with Loki Text's letters in the app's: Alt alone or F10 shows the tabs'
   letters, as the desktop's, and the Quick Access Toolbar's numbers; a tab's letter shows its
@@ -244,8 +245,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   `ui.zotero.*` ids, including `status` and `answer`. `loki-ffi` adds the six actions to `engine.commands`. A command
   runs on a thread of its own; the app answers Zotero's calls with `loki.zoteroPoll` while it runs, shows Zotero's
   questions as a dialog, and says how it ended: in the status bar, or in a dialog when it failed. On Android and iOS
-  the commands say, in that dialog, that there is no Zotero on the device. Errors from `crates/zotero` still name
-  WordCraft. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
+  the commands say, in that dialog, that there is no Zotero on the device. They have no keyboard shortcuts, and Customize Ribbon and Customize Keyboard don't take them
   (the engine doesn't have them). The desktop's Provider menu (Zotero only) is not shown. Tried on the desktop
   against a stand-in for Zotero in the screenshot harness, not against Zotero itself.
 * **Updates** (File › Check for Updates…, and the menu bar's Help; `Updates.kt`, in the kit's `UpdatesDialog`): a dialog shows the version and how

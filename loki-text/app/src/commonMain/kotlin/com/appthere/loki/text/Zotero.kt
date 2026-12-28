@@ -51,7 +51,7 @@ internal fun parseZoteroPoll(r: JsonElement?): ZoteroPoll {
     val ended = (o?.get("ended") as? JsonObject)?.let { e ->
         val refused = ((e["errors"] as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.contentOrNull
         // Why the command failed already names Zotero; an error in one of its calls doesn't.
-        val failed = e.text("error") ?: refused?.let { "Zotero: $it" }
+        val failed = e.text("error")?.let { engineMessage(it) } ?: refused?.let { "Zotero: ${engineReason(it)}" }
         when {
             failed != null -> ZoteroEnd(failed, true)
             e.flag("completed") -> ZoteroEnd(tr("Zotero: done"), false)
