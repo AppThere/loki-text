@@ -13,11 +13,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
@@ -51,7 +49,7 @@ class SmallRibbonKeytipsTest {
     private fun ComposeUiTest.settle() = repeat(10) { waitForIdle(); Thread.sleep(100) }
 
     private fun ComposeUiTest.press(key: Key) {
-        onAllNodes(isFocused()).onFirst().performKeyInput { pressKey(key) }
+        keysToFocused { pressKey(key) }
         settle()
     }
 
@@ -85,7 +83,7 @@ class SmallRibbonKeytipsTest {
             runComposeUiTest {
                 openApp(path = file.path)
                 // By key, not a click: this narrow, the window turns to Web Layout by itself, which moves the table.
-                onAllNodes(isFocused()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveHome) } }
+                keysToFocused { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveHome) } }
                 waitUntil("the table's tabs", 20_000) { onAllNodes(hasText("Table Layout"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
                 settle()
                 press(Key.F10)
