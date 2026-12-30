@@ -39,11 +39,16 @@ class SmallRibbonKeytipsTest {
     private fun ComposeUiTest.openApp(width: Dp = 700.dp, path: String? = null) {
         setContent { Box(Modifier.size(width, 800.dp)) { App(initialPath = path) } }
         waitUntil("the page", 40_000) { onAllNodes(page, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        // Once the page holds still: a press while it is laid out again at another scale is dropped (#225).
+        settle()
         clickThePage()
         settle()
     }
 
-    private fun ComposeUiTest.clickThePage() = onNode(page, useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
+    // Near the page's top. A window narrower than a page turns to Web Layout by itself just after the page shows, and
+    // there an empty document's page is one line tall: a click lower down, once the switch was made, missed the page and
+    // gave nothing the keyboard (#225).
+    private fun ComposeUiTest.clickThePage() = onNode(page, useUnmergedTree = true).performMouseInput { click(Offset(200f, 20f)) }
 
     /** Long enough for the engine, on its own thread, to answer whatever the last step asked of it. */
     private fun ComposeUiTest.settle() = repeat(10) { waitForIdle(); Thread.sleep(100) }
