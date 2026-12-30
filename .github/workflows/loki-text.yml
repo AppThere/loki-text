@@ -24,6 +24,11 @@ jobs:
     with:
       # Its own dependency-cache entry: the `gate` one is ci.yml's.
       cache-name: loki-text
+      # Cargo builds into Loki Text's own target directory, so that is the one the dependency cache keeps: the engine's
+      # dependencies, built once on main, aren't built again by every run, debug for the bridge's tests and release
+      # for the app's (#226). Absolute, as check.sh runs Cargo from loki-text/ and Gradle reads target/release there.
+      env: |
+        CARGO_TARGET_DIR=${{ github.workspace }}/loki-text/target
       # Gradle needs the Android SDK to configure :app and :kit, and freeing disk space deletes it.
       free-disk-space: false
       # The tests pass without craft-fonts, so it isn't checked out.
