@@ -1,0 +1,98 @@
+name: Re-run after a missing runner
+
+# GitHub's hosted macOS runners sometimes have no capacity. A Printing job on macOS then waits in the queue, never gets a
+# runner, and is cancelled after about 15 minutes ("The job was not acquired by Runner of type hosted even after
+# multiple attempts"), so the run goes red with no code at fault. Printing on main was red this way on every run from
+# Dec 22 to Dec 27 (#227).
+#
+# This workflow re-runs the failed jobs of such a run, and only such a run: every job that did not pass must be a
+# cancelled job that never got a runner. A real build, test or lint failure is left alone, and so is a job cancelled
+# while it ran, such as one that hit its time limit. A run that a newer run on the same branch has replaced is left
+# alone too, since re-running it would cancel the newer one through Printing's concurrency group.
+#
+# It runs in two ways:
+# - When a Printing run completes, it retries straight away, at most twice per run (attempt 3).
+# - Every four hours it looks at the latest Printing push run on main, because a shortage can outlast the quick
+#   retries. It keeps retrying that run, up to attempt 10, until a runner picks the jobs up.
+#
+# Upstream WordCraft has no copy of this file: it is the fork's own, like rerun-on-download-limit.yml.
+
+on:
+  workflow_run:
+    workflows: ["Printing"]
+    types: [completed]
+  schedule:
+    - cron: "41 */4 * * *"
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: re-run after a missing runner
+    if: >-
+      github.repository == 'AppThere/loki-text' && (github.event_name == 'schedule' ||
+      (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Re-run the failed jobs when the only failures are jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TRIGGER: ${{ github.event_name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$TRIGGER" == schedule ]]; then
+            BRANCH=main
+            EVENT=push
+            run=$(gh api "repos/$REPO/actions/workflows/printing.yml/runs?branch=$BRANCH&event=$EVENT&per_page=1" \
+              --jq '.workflow_runs[0] // empty | [.id, .run_attempt, .status, (.conclusion // "none"), .workflow_id] | @tsv')
+            if [[ -z "$run" ]]; then
+              echo "No Printing push run on $BRANCH; nothing to re-run."
+              exit 0
+            fi
+            read -r RUN_ID ATTEMPT status conclusion WORKFLOW_ID <<< "$run"
+            echo "Latest Printing run on $BRANCH: $RUN_ID, attempt $ATTEMPT, $status, $conclusion."
+            if [[ "$status" != completed || "$conclusion" != failure ]]; then
+              echo "Nothing to re-run."
+              exit 0
+            fi
+            if (( ATTEMPT >= 10 )); then
+              echo "::warning::Run $RUN_ID has had $ATTEMPT attempts; not re-running it again. Re-run it by hand once macOS runners are back."
+              exit 0
+            fi
+          fi
+
+          # The jobs of this attempt that neither passed nor were skipped, with the runner each got ("" for none).
+          not_passed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+                   | {name, conclusion, runner: (.runner_name // "")}]')
+          echo "Jobs that did not pass in attempt $ATTEMPT:"
+          echo "$not_passed" | jq -r '.[] | "  \(.name): \(.conclusion) (runner: \(if .runner == "" then "none" else .runner end))"'
+
+          if [[ "$(echo "$not_passed" | jq 'length')" -eq 0 ]]; then
+            echo "No job failed; nothing to re-run."
+            exit 0
+          fi
+          if [[ "$(echo "$not_passed" | jq '[.[] | select(.conclusion != "cancelled" or .runner != "")] | length')" -ne 0 ]]; then
+            echo "At least one job ran and failed, or was cancelled while it ran; not re-running."
+            exit 0
+          fi
+
+          latest=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_ID/runs?branch=$BRANCH&event=$EVENT&per_page=1" \
+            --jq '.workflow_runs[0].id')
+          if [[ "$latest" != "$RUN_ID" ]]; then
+            echo "Run $latest has replaced run $RUN_ID on $BRANCH; not re-running."
+            exit 0
+          fi
+
+          echo "Every failed job never got a runner; re-running the failed jobs of run $RUN_ID."
+          gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" --silent
