@@ -26,9 +26,11 @@ jobs:
       cache-name: loki-text
       # Cargo builds into Loki Text's own target directory, so that is the one the dependency cache keeps: the engine's
       # dependencies, built once on main, aren't built again by every run, debug for the bridge's tests and release
-      # for the app's (#226). Absolute, as check.sh runs Cargo from loki-text/ and Gradle reads target/release there.
+      # for the app's (#226). Absolute, as check.sh runs Cargo from loki-text/ and the cache step resolves the path from
+      # the checkout root. `github.workspace` is empty where a called workflow's inputs are evaluated, and gate.yml
+      # writes these lines as they are, so the path is the GitHub-hosted runner's checkout, /home/runner/work/<repo>/<repo>.
       env: |
-        CARGO_TARGET_DIR=${{ github.workspace }}/loki-text/target
+        CARGO_TARGET_DIR=/home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/loki-text/target
       # Gradle needs the Android SDK to configure :app and :kit, and freeing disk space deletes it.
       free-disk-space: false
       # The tests pass without craft-fonts, so it isn't checked out.
