@@ -109,19 +109,6 @@
     <ID>CyclomaticComplexMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox$fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null)</ID>
     <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
-    <ID>DestructuringDeclarationWithTooManyEntries:Engine.kt$val (x, y, w, h) = listOf(f("x"), f("y"), f("w"), f("h"))</ID>
-    <ID>DestructuringDeclarationWithTooManyEntries:ObjectFrameOverlay.kt$val (l, t, r, b) = crop</ID>
-    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i == at) it.copy(level = (it.level + 1).coerceAtMost(most)) else it }</ID>
-    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i in at until end) it.copy(level = (it.level - 1).coerceAtLeast(0)) else it }</ID>
-    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ j, it -&gt; if (j == i) it.copy(text = t) else it }</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_buffer_free(p: Pointer?, len: Long)</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_call(s: Pointer?, method: String, paramsJson: String?): Pointer?</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_render_page(s: Pointer?, page: Int, scale: Float, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_render_slice(s: Pointer?, page: Int, scale: Float, top: Int, rows: Int, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_session_free(s: Pointer?)</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_session_new(): Pointer?</ID>
-    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_string_free(p: Pointer?)</ID>
-    <ID>FunctionNaming:MainViewController.kt$fun MainViewController(): UIViewController</ID>
     <ID>LongMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>LongMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
     <ID>LongMethod:App.kt$suspend fun runCommandNow(command: String, params: JsonObject)</ID>
@@ -722,33 +709,6 @@
     <ID>MagicNumber:ZoomDialog.kt$50</ID>
     <ID>MagicNumber:ZoomDialog.kt$75</ID>
     <ID>MagicNumber:Zotero.kt$ZoteroQuestion$3</ID>
-    <ID>MatchingDeclarationName:About.kt$AboutInfo</ID>
-    <ID>MatchingDeclarationName:CanvasText.kt$CanvasTextEdit</ID>
-    <ID>MatchingDeclarationName:ChartData.kt$ChartTable</ID>
-    <ID>MatchingDeclarationName:DesktopTitleBar.kt$InstalledTitleBar</ID>
-    <ID>MatchingDeclarationName:ExportCopy.kt$CopyFormat</ID>
-    <ID>MatchingDeclarationName:FileMenu.kt$FileMenuItem</ID>
-    <ID>MatchingDeclarationName:FontDialog.kt$FontForm</ID>
-    <ID>MatchingDeclarationName:FormDefaults.kt$DefaultsSource</ID>
-    <ID>MatchingDeclarationName:HomeRibbon.kt$RibbonEnv</ID>
-    <ID>MatchingDeclarationName:KeyboardDialog.kt$KeyCustom</ID>
-    <ID>MatchingDeclarationName:Keys.kt$KeyCommand</ID>
-    <ID>MatchingDeclarationName:MenuSheet.kt$MenuSheetState</ID>
-    <ID>MatchingDeclarationName:PasteSpecial.kt$PasteSpecialRequest</ID>
-    <ID>MatchingDeclarationName:Plurals.kt$PluralRule</ID>
-    <ID>MatchingDeclarationName:Recents.kt$RecentDocument</ID>
-    <ID>MatchingDeclarationName:RecipientsDialog.kt$RecipientTable</ID>
-    <ID>MatchingDeclarationName:RibbonDialog.kt$RibbonNode</ID>
-    <ID>MatchingDeclarationName:SaveFlow.kt$SaveOutcome</ID>
-    <ID>MatchingDeclarationName:ShapePanes.kt$SmartArtItem</ID>
-    <ID>MatchingDeclarationName:StructuredParams.kt$ParamShape</ID>
-    <ID>MatchingDeclarationName:SymbolDialog.kt$SymbolSubset</ID>
-    <ID>MatchingDeclarationName:Updates.kt$AppPlatform</ID>
-    <ID>MemberNameEqualsClassName:LocalFiles.ios.kt$Lock$actual fun lock()</ID>
-    <ID>MemberNameEqualsClassName:LocalFiles.ios.kt$Lock$private val lock = NSRecursiveLock()</ID>
-    <ID>MemberNameEqualsClassName:LocalFiles.java.kt$Lock$actual fun lock()</ID>
-    <ID>MemberNameEqualsClassName:LocalFiles.java.kt$Lock$private val lock = ReentrantLock()</ID>
-    <ID>MemberNameEqualsClassName:LocalFiles.kt$Lock$fun lock()</ID>
     <ID>NestedBlockDepth:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
     <ID>NestedBlockDepth:CommandParams.kt$internal fun matchingClose(s: String, open: Int): Int</ID>
     <ID>NestedBlockDepth:CommandParams.kt$internal fun splitTopLevel(s: String, sep: Char): List&lt;String&gt;</ID>
@@ -834,7 +794,6 @@
     <ID>ReturnCount:UsersFiles.ios.kt$IosFiles$private fun urlFor(source: String): NSURL?</ID>
     <ID>ReturnCount:ViewState.kt$internal fun parseInkTool(draw: JsonElement?): InkTool?</ID>
     <ID>ReturnCount:ZoomDialog.kt$internal fun zoomParams(f: ZoomForm, range: IntRange): JsonObject?</ID>
-    <ID>ThrowsCount:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
     <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
     <ID>TooManyFunctions:App.kt$com.appthere.loki.text.App.kt</ID>
     <ID>TooManyFunctions:ColumnsDialog.kt$com.appthere.loki.text.ColumnsDialog.kt</ID>
@@ -873,7 +832,5 @@
     <ID>TooManyFunctions:UsersFiles.android.kt$AndroidFiles : UsersFiles</ID>
     <ID>TooManyFunctions:UsersFiles.ios.kt$IosFiles : UsersFiles</ID>
     <ID>TooManyFunctions:WindowHost.kt$WindowHost</ID>
-    <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("$label: needs a colour like 1F4E79")</ID>
-    <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("${fieldLabel(f.name)} is needed")</ID>
   </CurrentIssues>
 </SmellBaseline>

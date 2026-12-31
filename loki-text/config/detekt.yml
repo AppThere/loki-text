@@ -5,6 +5,15 @@ naming:
   FunctionNaming:
     # Composable functions are named like the things they draw (AboutDialog), as Compose names its own.
     ignoreAnnotated: ['Composable']
+    # JNA calls the engine's C functions by these names (loki_call), so they keep the C spelling.
+    excludeClassPattern: 'LokiAbi'
+    # The iOS host app's Swift code calls MainViewController() by that name (iosApp/LokiText/LokiTextApp.swift). detekt reads
+    # no test sources here, so this replaces only the default's test globs.
+    excludes: ['**/iosMain/kotlin/com/appthere/loki/text/MainViewController.kt']
+  MatchingDeclarationName:
+    # A file is named for what it does (SaveFlow.kt, HomeRibbon.kt). Each one detekt reports also holds functions
+    # beside its one class, so the class's name would describe less of the file.
+    active: false
 
 potential-bugs:
   UnsafeCallOnNullableType:
@@ -12,6 +21,9 @@ potential-bugs:
     active: true
 
 style:
+  DestructuringDeclarationWithTooManyEntries:
+    # A rectangle's four values (x, y, w, h, or a crop's left, top, right, bottom) read best taken apart together.
+    maxDestructuringEntries: 4
   MaxLineLength:
     # The project has no line-length rule.
     active: false

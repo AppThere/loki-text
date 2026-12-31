@@ -67,16 +67,16 @@ internal expect class Sha256() {
 
 /** A lock one thread holds at a time, which the thread holding it may take again. */
 expect class Lock() {
-    fun lock()
-    fun unlock()
+    fun acquire()
+    fun release()
 }
 
 inline fun <T> Lock.held(block: () -> T): T {
-    lock()
+    acquire()
     try {
         return block()
     } finally {
-        unlock()
+        release()
     }
 }
 
