@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 
 class SettingsTest {
     @Test fun settingsRoundTrip() {
-        val s = Settings("dark", "cream").withRecent("/a/b.docx", 5L).withRecent("/c/d.odt", 9L)
+        val s = Settings("dark", "cream", user = UserName("Ada Lovelace", "AL")).withRecent("/a/b.docx", 5L).withRecent("/c/d.odt", 9L)
         assertEquals(s, Settings.parse(s.toJson()))
     }
 

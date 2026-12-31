@@ -26,8 +26,8 @@ expect fun profileDir(): String?
 
 /**
  * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
- * documents are shown, and the person's key changes and ribbon layout (as the engine reports them; null while they
- * have changed nothing).
+ * documents are shown, the user name, and the person's key changes and ribbon layout (as the engine reports them;
+ * null while they have changed nothing).
  */
 data class Settings(
     val theme: String = "system",
@@ -43,6 +43,8 @@ data class Settings(
     val view: KeptView? = null,
     /** The ribbon shows only its tab bar, leaving more of the screen to the page. */
     val ribbonCollapsed: Boolean = false,
+    /** The user name and initials set in File › Options. */
+    val user: UserName = UserName(),
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
@@ -62,6 +64,8 @@ data class Settings(
         if (language != "auto") put("language", language)
         view?.let { put("view", it.toJson()) }
         if (ribbonCollapsed) put("ribbonCollapsed", true)
+        user.name?.let { put("userName", it) }
+        if (user.initials.isNotEmpty()) put("userInitials", user.initials)
     }.toString()
 
     companion object {
@@ -81,6 +85,8 @@ data class Settings(
                 ribbon = o["ribbon"] as? JsonObject,
                 view = KeptView.parse(o["view"]),
                 ribbonCollapsed = (o["ribbonCollapsed"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
+                // The engine refuses a blank name.
+                user = UserName(str("userName")?.takeIf { it.isNotBlank() }, str("userInitials").orEmpty()),
                 language = str("language")?.takeIf { it.matches(Regex("auto|[a-z]{2,3}(-[a-z0-9]{2,8})?")) } ?: "auto",
                 uiScale = (o["uiScale"] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { s -> UI_SIZES.any { it.second == s } } ?: 1f,
             )

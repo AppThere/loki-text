@@ -1,6 +1,6 @@
 # Loki Text privacy policy
 
-Effective December 24, 2026.
+Effective December 27, 2026.
 
 This policy covers Loki Text, the word processor published by AppThere for Android, iOS and desktop computers
 (Windows, macOS and Linux). It does not cover the app stores you get Loki Text from, or other apps and services you
@@ -25,8 +25,9 @@ To work, and to pick up where you left off, Loki Text keeps these on your device
   save that goes wrong can't lose your work.
 - **Settings.** Your theme, interface size and language, how documents are shown, your keyboard and ribbon changes,
   and the list of recent documents (their names, where they are, and when you opened them).
-- **What you type into Options.** The user name and initials you enter are written into the comments and tracked
-  changes you make, and so into the documents themselves.
+- **What you type into Options.** The user name and initials you enter are kept with the settings, so that every window
+  and the next start have them. They are written into the comments and tracked changes you make, and the name into the
+  documents you save as the person who last changed them. Until you enter a name, "Loki Text User" is written instead.
 
 Where these are kept:
 
@@ -44,8 +45,8 @@ leaves your device only when you, or your device, choose to send it:
 - **Files you save or share elsewhere.** If you save a document to a cloud drive, send it to someone, or print it on a
   network printer, the service you chose receives it, under its own privacy policy.
 - **Your device's backups.** If your phone or computer backs itself up (for example Android's backup to your Google
-  account, or an iCloud or computer backup on iOS), that backup can include Loki Text's settings and recent
-  documents list. Loki Text leaves its copies of your documents and its save backups out of device backups. Android
+  account, or an iCloud or computer backup on iOS), that backup can include Loki Text's settings (your
+  user name and initials among them) and recent documents list. Loki Text leaves its copies of your documents and its save backups out of device backups. Android
   backups and device transfers also leave out recovery copies; iOS backups can include them.
 - **Read aloud.** Reading a document aloud uses your device's own text-to-speech voice. Loki Text hands the text to
   the voice on your device; what that voice does with it is up to your device's maker.

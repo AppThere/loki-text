@@ -200,6 +200,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   one desktop window reaches the other open windows at once (each takes up the saved settings into
   its own engine, undoing what they no longer mention; not tried on a running desktop). A
   customization dialog already open in another window shows it after its next change.
+* **User name and initials** (File › Options › General) are kept in the settings file and given to every window's engine
+  (`UserName.kt`), at start-up and when any window changes them. A window whose document is protected takes a new name
+  up once it may. With none set the name is "Loki Text User".
 * **Direct manipulation** (item 6). The ruler drags the indent markers, the margins' edges (its middle
   band) and the tab stops; a click in the text area sets a left tab and a tab dragged off it goes
   (`Ruler.kt`; the paragraph's tabs come from `loki-ffi`'s layout state). Picture Format › Crop puts
