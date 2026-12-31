@@ -67,16 +67,15 @@ internal data class PrintOptions(
 
 /** "1-3,5" as the pages 1, 2, 3, 5 within 1..[total] (sorted, once each); null for an empty list, a bad number, a backwards or out-of-range span. */
 internal fun parsePageList(text: String, total: Int): List<Int>? {
-    val parts = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-    if (parts.isEmpty()) return null
-    val out = mutableSetOf<Int>()
-    for (p in parts) {
-        val ends = p.split('-').map { it.trim() }
-        if (ends.size > 2 || ends.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
-        val a = ends[0].toIntOrNull() ?: return null
-        val b = (if (ends.size == 2) ends[1].toIntOrNull() else a) ?: return null
-        if (a < 1 || b < a || b > total) return null
-        for (n in a..b) out.add(n)
-    }
-    return out.sorted()
+    val spans = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { pageSpan(it, total) }
+    return if (spans.isEmpty() || null in spans) null else spans.filterNotNull().flatten().toSortedSet().toList()
+}
+
+/** "3" or "1-3" as its pages within 1..[total]; null for a bad number, or a backwards or out-of-range span. */
+private fun pageSpan(part: String, total: Int): IntRange? {
+    val ends = part.split('-').map { it.trim() }
+    if (ends.size > 2 || ends.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
+    val a = ends[0].toIntOrNull()
+    val b = if (ends.size == 2) ends[1].toIntOrNull() else a
+    return if (a == null || b == null) null else (a..b).takeIf { a >= 1 && b in a..total }
 }

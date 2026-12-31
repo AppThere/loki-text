@@ -32,33 +32,38 @@ private val MAC_KEEPS_OUT = Regex("${SAVE_REFUSED}macOS may be blocking WordCraf
  * needs a password, are the app's own translated sentences; any other message is an [engineReason], and starts as a
  * sentence does.
  */
-fun engineMessage(said: String, app: String = APP_NAME): String {
-    UNREADABLE.matchEntire(said)?.groupValues?.let { (_, path, why) ->
-        return trf("{app} can't open {name}: it isn't a document it can read ({why})", "app" to app, "name" to fileName(path), "why" to why)
+fun engineMessage(said: String, app: String = APP_NAME): String =
+    openFailure(said, app)
+        ?: saveFailure(said, app)
+        ?: REFUSED_BY_SYSTEM.matchEntire(said)?.groupValues?.let { (_, path, number) -> refusedBySystem(path, number.toInt(), app) }
+        ?: engineReason(said.replaceFirst(OFF, ""), app).replaceFirstChar { it.uppercase() }
+
+/** The app's own sentence for a document that can't be opened, or that needs a password; null for any other message. */
+private fun openFailure(said: String, app: String): String? {
+    val unreadable = UNREADABLE.matchEntire(said)?.groupValues
+    val unreadableOrText = UNREADABLE_OR_TEXT.matchEntire(said)?.groupValues
+    val tooLarge = TOO_LARGE.matchEntire(said)?.groupValues
+    return when {
+        unreadable != null -> trf("{app} can't open {name}: it isn't a document it can read ({why})", "app" to app, "name" to fileName(unreadable[1]), "why" to unreadable[2])
+        unreadableOrText != null -> trf("{app} can't open {name}: it isn't a document or a text file it can read", "app" to app, "name" to fileName(unreadableOrText[1]))
+        tooLarge != null -> trf("{app} can't open {name}: it is larger than 2 GB", "app" to app, "name" to fileName(tooLarge[1]))
+        NEEDS_PASSWORD.matches(said) -> tr("A password is required to open this document.")
+        WRONG_PASSWORD.matches(said) -> wrongPasswordMessage()
+        MAC_KEEPS_OUT.matches(said) -> trf("macOS may be keeping {app} out of this folder. Allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else.", "app" to app)
+        else -> null
     }
-    UNREADABLE_OR_TEXT.matchEntire(said)?.groupValues?.let { (_, path) ->
-        return trf("{app} can't open {name}: it isn't a document or a text file it can read", "app" to app, "name" to fileName(path))
-    }
-    TOO_LARGE.matchEntire(said)?.groupValues?.let { (_, path) ->
-        return trf("{app} can't open {name}: it is larger than 2 GB", "app" to app, "name" to fileName(path))
-    }
-    if (NEEDS_PASSWORD.matches(said)) return tr("A password is required to open this document.")
-    if (WRONG_PASSWORD.matches(said)) return wrongPasswordMessage()
-    if (MAC_KEEPS_OUT.matches(said)) {
-        return trf("macOS may be keeping {app} out of this folder. Allow it in System Settings › Privacy & Security › Files and Folders, or save somewhere else.", "app" to app)
-    }
+}
+
+/** The app's own sentences for a folder that refused a save, with what to do instead; null for any other message. */
+private fun saveFailure(said: String, app: String): String? {
     val refused = when {
         NO_TEMPORARY_FILE.matches(said) -> tr("This folder doesn't allow the temporary file a safe save needs, so the file already there was left unchanged.")
         NO_NEW_FILE.matches(said) -> trf("{app} can't create files in this folder.", "app" to app)
         else -> null
-    }
-    if (refused != null) {
-        val instead = if ("System Settings" in said) trf("Use Save As to save the document in another folder, or allow {app} to use this folder in System Settings › Privacy & Security › Files and Folders, then save again.", "app" to app)
+    } ?: return null
+    val instead = if ("System Settings" in said) trf("Use Save As to save the document in another folder, or allow {app} to use this folder in System Settings › Privacy & Security › Files and Folders, then save again.", "app" to app)
         else tr("Use Save As to save the document in another folder, or get write access to this folder, then save again.")
-        return "$refused $instead"
-    }
-    REFUSED_BY_SYSTEM.matchEntire(said)?.groupValues?.let { (_, path, number) -> refusedBySystem(path, number.toInt(), app)?.let { return it } }
-    return engineReason(said.replaceFirst(OFF, ""), app).replaceFirstChar { it.uppercase() }
+    return "$refused $instead"
 }
 
 private fun fileName(path: String) = path.substringAfterLast('/').substringAfterLast('\\')

@@ -26,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import com.appthere.loki.kit.SaveOutcome
+import com.appthere.loki.kit.SaveSteps
 import com.appthere.loki.kit.fileMayBeDamaged
 import com.appthere.loki.kit.parseRecoveryState
 import com.appthere.loki.kit.restoreAndWait
@@ -42,7 +43,7 @@ class SaveFlowTest {
         runBlocking {
             Engine().use { engine ->
                 engine.insertText("Words worth keeping.")
-                val outcome = saveToUsersFile(engine, Mutex(), command, params, prepare = { {} }) { path, _ -> publish(engine, path) }
+                val outcome = saveToUsersFile(engine, Mutex(), command, params, SaveSteps(prepare = { {} }) { path, _ -> publish(engine, path) })
                 check(engine, outcome)
             }
         }
@@ -90,7 +91,7 @@ class SaveFlowTest {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         fun save(n: Int, destination: String, publish: () -> Unit = {}) = async {
-            saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }, destination = { destination }) { _, _ -> publish(); null }
+            saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), SaveSteps(prepare = { {} }, destination = { destination }) { _, _ -> publish(); null })
         }
         try {
             val hung = save(0, "one") { started.countDown(); release.await(30, TimeUnit.SECONDS) }
@@ -119,7 +120,7 @@ class SaveFlowTest {
         val release = CountDownLatch(1)
         try {
             val saves = List(many) { n ->
-                async { saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), prepare = { {} }) { _, _ -> started.countDown(); release.await(40, TimeUnit.SECONDS); null } }
+                async { saveToUsersFile(engines[n], Mutex(), "file.saveAs", savingTo(files[n]), SaveSteps(prepare = { {} }) { _, _ -> started.countDown(); release.await(40, TimeUnit.SECONDS); null }) }
             }
             delay(5_000)
             val editing = async(Dispatchers.Default) { true }
@@ -177,12 +178,12 @@ class SaveFlowTest {
     @Test fun theCopyIsMarkedBeforeTheEngineWritesIt() = runBlocking {
         Engine().use { engine ->
             val marks = Marks()
-            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), marks.prepare) { _, _ -> null }
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), SaveSteps(marks.prepare) { _, _ -> null })
             assertEquals(listOf("marked, file not written: ${staged.path}"), marks.log)
             // A plain Save names no path: the document's own is marked.
             marks.log.clear()
             engine.insertText("More.")
-            saveToUsersFile(engine, Mutex(), "file.save", JsonObject(emptyMap()), marks.prepare) { _, _ -> null }
+            saveToUsersFile(engine, Mutex(), "file.save", JsonObject(emptyMap()), SaveSteps(marks.prepare) { _, _ -> null })
             assertEquals(listOf("marked, file there: ${staged.path}"), marks.log)
         }
     }
@@ -190,7 +191,7 @@ class SaveFlowTest {
     @Test fun whenTheCopyCantBeMarkedNothingIsWritten() = runBlocking {
         Engine().use { engine ->
             engine.insertText("Words.")
-            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), prepare = { null }) { _, _ -> error("nothing to copy") }
+            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(staged), SaveSteps(prepare = { null }) { _, _ -> error("nothing to copy") })
             assertIs<SaveOutcome.CopyFailed>(outcome)
             assertFalse(staged.exists())
             assertEquals(true, engine.unsaved())
@@ -202,7 +203,7 @@ class SaveFlowTest {
             val marks = Marks()
             val nowhere = File(staged.path, "no/such/folder.docx")
             staged.writeText("a file, so nothing can be made under it")
-            assertFailsWith<EngineException> { saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(nowhere), marks.prepare) { _, _ -> null } }
+            assertFailsWith<EngineException> { saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(nowhere), SaveSteps(marks.prepare) { _, _ -> null }) }
             assertEquals("abandoned", marks.log.last())
         }
     }
@@ -221,13 +222,13 @@ class SaveFlowTest {
         Engine().use { engine ->
             engine.insertText("Words worth keeping.")
             val own = File.createTempFile("loki-own-", ".docx").apply { delete(); deleteOnExit() }
-            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(own), prepare = { {} }) { _, _ -> null }
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(own), SaveSteps(prepare = { {} }) { _, _ -> null })
             engine.insertText(" More, not saved yet.")
             val copy = File.createTempFile("loki-copy-", ".odt").apply { delete(); deleteOnExit() }
             var prepared = false
             var asDocument: Boolean? = null
             val params = buildJsonObject { put("path", copy.path); put("copy", true) }
-            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", params, prepare = { prepared = true; {} }) { _, document -> asDocument = document; null }
+            val outcome = saveToUsersFile(engine, Mutex(), "file.saveAs", params, SaveSteps(prepare = { prepared = true; {} }) { _, document -> asDocument = document; null })
             assertIs<SaveOutcome.Saved>(outcome)
             assertTrue(copy.length() > 0, "the copy is written")
             assertEquals(false, asDocument, "the copy is sent as a file of its own, not as the document")
@@ -245,13 +246,13 @@ class SaveFlowTest {
         Engine().use { engine ->
             engine.insertText("Words worth keeping.")
             val own = File.createTempFile("loki-own-", ".docx").apply { delete(); deleteOnExit() }
-            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(own), prepare = { {} }) { _, _ -> null }
+            saveToUsersFile(engine, Mutex(), "file.saveAs", savingTo(own), SaveSteps(prepare = { {} }) { _, _ -> null })
             engine.insertText(" More, not saved yet.")
             val before = own.readBytes()
             for (over in listOf(own.path, own.parentFile.resolve(".").resolve(own.name.uppercase()).path)) {
                 var sent = false
                 val params = buildJsonObject { put("path", over); put("copy", true) }
-                val refused = saveToUsersFile(engine, Mutex(), "file.saveAs", params, prepare = { {} }) { _, _ -> sent = true; null }
+                val refused = saveToUsersFile(engine, Mutex(), "file.saveAs", params, SaveSteps(prepare = { {} }) { _, _ -> sent = true; null })
                 assertTrue(assertIs<SaveOutcome.Refused>(refused).why.isNotBlank(), "the refusal says why: $over")
                 assertFalse(sent, over)
             }

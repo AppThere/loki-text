@@ -139,22 +139,24 @@ private val turnsLock = Mutex()
 private suspend fun turnFor(destination: String): Mutex = turnsLock.withLock { turns.getOrPut(destination) { Mutex() } }
 
 /**
- * Runs [command], which writes a file, and gets that file to the person's own with [publish] (which answers null, or
- * why it couldn't). A saved document stays unsaved until that has worked, so that closing still asks and recovery
- * still keeps a copy, whether the copy fails or the app is ended part way. Before the engine writes a document,
- * [prepare] marks the app's copy of it as not yet in the person's file; it answers how to take that back, or null when
- * the mark can't be made, and then nothing is written. An engine refusal is thrown as it is.
+ * What the platform does around a save ([saveToUsersFile]). Before the engine writes a document, [prepare] marks the
+ * app's copy of it as not yet in the person's file; it answers how to take that back, or null when the mark can't be
+ * made, and then nothing is written. [destination] is where a path is sent, [onHeld] is told when the document has to
+ * count as unsaved, and [publish] gets the file written to the person's own (answering null, or why it couldn't).
  */
-suspend fun saveToUsersFile(
-    engine: EngineClient,
-    engineLock: Mutex,
-    command: String,
-    params: JsonObject,
-    prepare: (String) -> (() -> Unit)?,
-    destination: (String) -> String = { it },
-    onHeld: () -> Unit = {},
-    publish: (String, Boolean) -> String?,
-): SaveOutcome {
+class SaveSteps(
+    val prepare: (String) -> (() -> Unit)?,
+    val destination: (String) -> String = { it },
+    val onHeld: () -> Unit = {},
+    val publish: (String, Boolean) -> String?,
+)
+
+/**
+ * Runs [command], which writes a file, and gets that file to the person's own with [steps]. A saved document stays
+ * unsaved until that has worked, so that closing still asks and recovery still keeps a copy, whether the copy fails or
+ * the app is ended part way. An engine refusal is thrown as it is.
+ */
+suspend fun saveToUsersFile(engine: EngineClient, engineLock: Mutex, command: String, params: JsonObject, steps: SaveSteps): SaveOutcome {
     fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     // Where the command will write, as far as can be told beforehand. A plain Save names no path: it writes the
     // document's own, if it has one. Asked with the engine held.
@@ -167,70 +169,81 @@ suspend fun saveToUsersFile(
     val copyTo = path(params)
     if (isCopy(params) && copyTo != null) {
         val own = engineLock.withLock { withContext(Dispatchers.Default) { ownPath() } }
-        if (own != null && withContext(Dispatchers.Default) { sameFile(own, copyTo, destination) }) return SaveOutcome.Refused(copyOverOwnFile())
+        if (own != null && withContext(Dispatchers.Default) { sameFile(own, copyTo, steps.destination) }) return SaveOutcome.Refused(copyOverOwnFile())
     }
+    val save = Save(engine, engineLock, command, params, steps)
     while (true) {
         val target = engineLock.withLock { withContext(Dispatchers.Default) { aim() } }
-        val turn = turnFor(withContext(Dispatchers.Default) { target?.let(destination).orEmpty() })
+        val turn = turnFor(withContext(Dispatchers.Default) { target?.let(steps.destination).orEmpty() })
         // Null: the document was given another file while this waited its turn, so it waits for that one's instead.
-        val outcome = turn.withLock { writeAndSend(engine, engineLock, command, params, target, ::aim, prepare, onHeld, publish) }
+        val outcome = turn.withLock { save.writeAndSend(target, ::aim) }
         if (outcome != null) return outcome
     }
 }
 
-private suspend fun writeAndSend(
-    engine: EngineClient,
-    engineLock: Mutex,
-    command: String,
-    params: JsonObject,
-    target: String?,
-    aim: () -> String?,
-    prepare: (String) -> (() -> Unit)?,
-    onHeld: () -> Unit,
-    publish: (String, Boolean) -> String?,
-): SaveOutcome? {
-    class Written(val result: JsonElement?, val path: String?, val held: JsonElement?, val requests: List<JsonObject>)
-    fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-    var moved = false
-    val written: Written? = engineLock.withLock {
-        withContext(Dispatchers.Default) {
-            if (aim() != target) {
-                moved = true
-                return@withContext null
+/** What the engine wrote, and what it asked of the window meanwhile. */
+private class Written(val result: JsonElement?, val path: String?, val held: JsonElement?, val requests: List<JsonObject>)
+
+/** One save of [saveToUsersFile]'s, from its turn on. */
+private class Save(val engine: EngineClient, val engineLock: Mutex, val command: String, val params: JsonObject, val steps: SaveSteps) {
+    private fun path(of: JsonObject?) = (of?.get("path") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+    /** Writes to [target] and sends it on; null when the document was given another file ([aim]) meanwhile. */
+    suspend fun writeAndSend(target: String?, aim: () -> String?): SaveOutcome? {
+        var moved = false
+        val written: Written? = engineLock.withLock {
+            withContext(Dispatchers.Default) {
+                if (aim() != target) {
+                    moved = true
+                    null
+                } else {
+                    write(target)
+                }
             }
-            var abandon: () -> Unit = {}
-            if (savesDocument(command, params) && target != null) abandon = prepare(target) ?: return@withContext null
-            // On any failure, cancellation included, the prepared copy is abandoned and the failure goes on.
-            var ran = false
-            val result = try {
-                engine.execute(command, params).also { ran = true }
-            } finally {
-                if (!ran) abandon()
-            }
-            val answer = result as? JsonObject
-            val wrote = listOf("saved", "exported").none { (answer?.get(it) as? JsonPrimitive)?.booleanOrNull == false }
-            val to = if (wrote) path(answer) ?: path(params) else null
-            if (to == null) abandon()
-            // Held in the same turn with the engine as the save, so nothing sees it as saved in between.
-            val held = if (to != null && savesDocument(command, params)) engine.call("loki.holdUnsaved") else null
-            Written(result, to, held, runCatching { engine.uiRequests() }.getOrDefault(emptyList()))
+        }
+        return when {
+            moved -> null
+            written == null -> SaveOutcome.CopyFailed(fileNotPrepared(), emptyList())
+            else -> send(written)
         }
     }
-    if (moved) return null
-    if (written == null) return SaveOutcome.CopyFailed(fileNotPrepared(), emptyList())
-    val path = written.path ?: return SaveOutcome.NotSaved(written.result, written.requests)
-    // The document counts as unsaved from here: the window must know before the copy, which may take long.
-    if (written.held != null) onHeld()
-    val why = withContext(Dispatchers.IO) {
-        // What became of the file after a crash in the copy isn't known.
-        // Only the kind of failure is logged: the path and the exception's message name the person's document.
-        runCatching { publish(path, savesDocument(command, params)) }.getOrElse { println("copying a file failed: ${it::class.simpleName}"); fileMayBeDamaged() }
+
+    /** Runs the command, which writes to [target], with the engine held; null when the app's copy couldn't be prepared. */
+    private fun write(target: String?): Written? {
+        var abandon: () -> Unit = {}
+        if (savesDocument(command, params) && target != null) abandon = steps.prepare(target) ?: return null
+        // On any failure, cancellation included, the prepared copy is abandoned and the failure goes on.
+        var ran = false
+        val result = try {
+            engine.execute(command, params).also { ran = true }
+        } finally {
+            if (!ran) abandon()
+        }
+        val answer = result as? JsonObject
+        val wrote = listOf("saved", "exported").none { (answer?.get(it) as? JsonPrimitive)?.booleanOrNull == false }
+        val to = if (wrote) path(answer) ?: path(params) else null
+        if (to == null) abandon()
+        // Held in the same turn with the engine as the save, so nothing sees it as saved in between.
+        val held = if (to != null && savesDocument(command, params)) engine.call("loki.holdUnsaved") else null
+        return Written(result, to, held, runCatching { engine.uiRequests() }.getOrDefault(emptyList()))
     }
-    if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
-    val held = written.held as? JsonObject
-    val upToDate = held == null || engineLock.withLock {
-        withContext(Dispatchers.Default) { ((engine.call("loki.confirmSaved", held) as? JsonObject)?.get("saved") as? JsonPrimitive)?.booleanOrNull == true }
+
+    /** Gets what the engine wrote ([written]) to the person's file. */
+    private suspend fun send(written: Written): SaveOutcome {
+        val path = written.path ?: return SaveOutcome.NotSaved(written.result, written.requests)
+        // The document counts as unsaved from here: the window must know before the copy, which may take long.
+        if (written.held != null) steps.onHeld()
+        val why = withContext(Dispatchers.IO) {
+            // What became of the file after a crash in the copy isn't known.
+            // Only the kind of failure is logged: the path and the exception's message name the person's document.
+            runCatching { steps.publish(path, savesDocument(command, params)) }.getOrElse { println("copying a file failed: ${it::class.simpleName}"); fileMayBeDamaged() }
+        }
+        if (why != null) return SaveOutcome.CopyFailed(why, written.requests)
+        val held = written.held as? JsonObject
+        val upToDate = held == null || engineLock.withLock {
+            withContext(Dispatchers.Default) { ((engine.call("loki.confirmSaved", held) as? JsonObject)?.get("saved") as? JsonPrimitive)?.booleanOrNull == true }
+        }
+        val keepsAll = (held?.get("keepsAll") as? JsonPrimitive)?.booleanOrNull != false
+        return SaveOutcome.Saved(written.result, written.requests, upToDate, keepsAll)
     }
-    val keepsAll = (held?.get("keepsAll") as? JsonPrimitive)?.booleanOrNull != false
-    return SaveOutcome.Saved(written.result, written.requests, upToDate, keepsAll)
 }

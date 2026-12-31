@@ -126,11 +126,8 @@ private val RANGE = Regex("^-?\\d+(\\.\\d+)?\\s*(-|–|\\.\\.)\\s*-?\\d+.*")
 /** Does an unquoted type mean a number (`pt`, `slide pt`, `0-8`, `4..127`, `f64`, `non-negative JSON integer`)? */
 private fun isNumberWord(word: String): Boolean {
     val w = word.trim()
-    if (w.isEmpty()) return false
     val lower = w.lowercase()
-    if (lower.split(' ', '|').any { it in NUMBER_WORDS }) return true
-    if (RANGE.matches(w)) return true
-    return "integer" in lower
+    return w.isNotEmpty() && (lower.split(' ', '|').any { it in NUMBER_WORDS } || RANGE.matches(w) || "integer" in lower)
 }
 
 /** Unquoted words that name a kind of value rather than a value: `id|name` is "an id or a name", not a choice of two. */
@@ -297,12 +294,7 @@ private val lenientJson = Json { isLenient = true }
 fun fieldValue(field: ParamField, raw: String): JsonElement? {
     val text = raw.trim()
     if (text.isEmpty()) return null
-    field.options.firstOrNull { it.text == text }?.let { o ->
-        if (o.quoted) return JsonPrimitive(o.text)
-        if (o.text == "null") return JsonNull
-        if (o.text == "true" || o.text == "false") return JsonPrimitive(o.text == "true")
-        return numberValue(o.text) ?: JsonPrimitive(o.text)
-    }
+    field.options.firstOrNull { it.text == text }?.let { return optionValue(it) }
     val label = fieldLabel(field.name)
     return when (field.kind) {
         FieldKind.Bool -> when (text.lowercase()) {
@@ -334,6 +326,14 @@ fun fieldValue(field: ParamField, raw: String): JsonElement? {
         }
         FieldKind.Text, FieldKind.Choice, FieldKind.Path -> JsonPrimitive(text)
     }
+}
+
+/** What a choice the doc lists sends: quoted text as text, and `null`, `true`, `false` and numbers as themselves. */
+private fun optionValue(o: ParamOption): JsonElement = when {
+    o.quoted -> JsonPrimitive(o.text)
+    o.text == "null" -> JsonNull
+    o.text == "true" || o.text == "false" -> JsonPrimitive(o.text == "true")
+    else -> numberValue(o.text) ?: JsonPrimitive(o.text)
 }
 
 /** [text] as a JSON number (whole when it is), or null when it isn't a finite number. */

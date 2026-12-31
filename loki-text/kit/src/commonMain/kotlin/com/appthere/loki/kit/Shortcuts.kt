@@ -67,16 +67,18 @@ private val F_KEYS = (1..12).mapNotNull { KEY_NAMES["F$it"] }.toSet()
 /** One chord of an engine shortcut, or null when it names a key this app doesn't know. */
 fun parseChord(text: String, apart: Boolean = controlApart): Chord? {
     val parts = text.trim().split('+').map { it.trim() }
-    // An empty part (`Mod++`) names no key this app maps.
-    if (parts.isEmpty() || parts.any { it.isEmpty() }) return null
     val mods = parts.dropLast(1)
-    // The art engines write the same modifier as `Cmd`.
-    if (mods.any { it !in setOf("Mod", "Cmd", "Ctrl", "Alt", "Shift") }) return null
     val command = "Mod" in mods || "Cmd" in mods
-    // Where the two are one, `Mod+Ctrl+F` (a Mac's full screen) would read as `Mod+F`: leave it to the platform.
-    if (!apart && command && "Ctrl" in mods) return null
-    val key = KEY_NAMES[parts.last()] ?: KEY_NAMES[parts.last().uppercase()] ?: return null
-    return Chord(key, mod = command || !apart && "Ctrl" in mods, alt = "Alt" in mods, shift = "Shift" in mods, ctrl = apart && "Ctrl" in mods)
+    val key = parts.lastOrNull()?.let { keyNamed(it) }
+    val usable = key != null &&
+        // An empty part (`Mod++`) names no key this app maps.
+        parts.none { it.isEmpty() } &&
+        // The art engines write the same modifier as `Cmd`.
+        mods.all { it in setOf("Mod", "Cmd", "Ctrl", "Alt", "Shift") } &&
+        // Where the two are one, `Mod+Ctrl+F` (a Mac's full screen) would read as `Mod+F`: leave it to the platform.
+        (apart || !command || "Ctrl" !in mods)
+    return if (key == null || !usable) null
+    else Chord(key, mod = command || !apart && "Ctrl" in mods, alt = "Alt" in mods, shift = "Shift" in mods, ctrl = apart && "Ctrl" in mods)
 }
 
 /**
