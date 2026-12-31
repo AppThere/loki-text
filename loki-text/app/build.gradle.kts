@@ -11,8 +11,9 @@ plugins {
 kotlin {
     // The default source-set hierarchy (iosMain shared by the two iOS targets).
     applyDefaultHierarchyTemplate()
-    jvm()
-    androidTarget()
+    // A warning fails the build, so the build stays without any (#229). Not on iOS yet: nothing compiles it in CI (#228).
+    jvm { compilerOptions { allWarningsAsErrors.set(true) } }
+    androidTarget { compilerOptions { allWarningsAsErrors.set(true) } }
 
     // The Rust engine is linked as a static library into the iOS framework, which the kit's binding calls.
     // `cargo xtask`-style build scripts in ../scripts produce target/<triple>/release/libloki_ffi.a first.

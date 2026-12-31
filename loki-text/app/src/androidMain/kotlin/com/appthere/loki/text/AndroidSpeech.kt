@@ -17,15 +17,19 @@ private class AndroidSpeech(context: android.content.Context) : Speech {
     }
 
     init {
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) {
-                val w = waiting ?: return
-                if (w.first == utteranceId) { waiting = null; w.second() }
-            }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { if (waiting?.first == utteranceId) waiting = null }
-        })
+        tts.setOnUtteranceProgressListener(Progress())
+    }
+
+    // A named class: in an object expression, Kotlin 2.2 still warns that onError overrides a deprecated method though
+    // it is marked deprecated (#229).
+    private inner class Progress : UtteranceProgressListener() {
+        override fun onStart(utteranceId: String?) {}
+        override fun onDone(utteranceId: String?) {
+            val w = waiting ?: return
+            if (w.first == utteranceId) { waiting = null; w.second() }
+        }
+        @Deprecated("Deprecated in Java")
+        override fun onError(utteranceId: String?) { if (waiting?.first == utteranceId) waiting = null }
     }
 
     override fun speak(text: String, rate: Float, onDone: () -> Unit) {

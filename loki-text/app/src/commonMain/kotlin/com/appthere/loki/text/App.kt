@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.key.onKeyEvent
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -882,8 +883,8 @@ private fun AppContent(
             stylesRevision++
         } else if (initialPath != null) {
             val path = if (restoredWindow) {
-                // On its own, so that it can be left behind: a provider may never answer.
-                val fetch = kotlinx.coroutines.GlobalScope.async(Dispatchers.IO) { usersFiles.currentCopy(initialPath) }
+                // In a scope of its own, so that it can be left behind: a provider may never answer.
+                val fetch = CoroutineScope(Dispatchers.IO).async { usersFiles.currentCopy(initialPath) }
                 select<String?> {
                     fetch.onAwait { it }
                     stopWaiting.onAwait { null }

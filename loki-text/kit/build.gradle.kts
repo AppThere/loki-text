@@ -16,8 +16,12 @@ kotlin {
     // Declared before the targets and the javaMain edges below, which would otherwise switch the default hierarchy off
     // and leave iosMain out of the iOS compilations.
     applyDefaultHierarchyTemplate()
-    jvm()
-    androidTarget()
+    // A warning fails the build, so the build stays without any (#229). Not on iOS yet: nothing compiles it in CI (#228).
+    jvm { compilerOptions { allWarningsAsErrors.set(true) } }
+    androidTarget { compilerOptions { allWarningsAsErrors.set(true) } }
+    // LocalFile, ByteInput and ByteOutput are Java's own classes on the JVM and the kit's on iOS (LocalFiles.kt), which
+    // takes expect and actual classes. Kotlin still calls them Beta and asks for this option to use them.
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     // The engine's C ABI, bound once for every app (src/nativeInterop/cinterop/lokiAbi.def, CinteropSession.kt). The
     // app's framework links the engine library.
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
