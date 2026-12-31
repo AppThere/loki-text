@@ -159,39 +159,7 @@ internal fun NavPane(
             }
             HorizontalDivider()
             when (tab) {
-                NavTab.Headings -> {
-                    val items = headings.items
-                    if (items.isEmpty()) {
-                        Text(tr("Apply Heading styles to see an outline of your document here."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                    } else {
-                        val children = hasChildren(items)
-                        val keys = items.map { "${it.level}:${it.text}" }
-                        val flags = items.indices.map { children[it] && keys[it] in collapsed }
-                        val shown = visibleHeadings(items.map { it.level }, flags)
-                        LazyColumn {
-                            itemsIndexed(items) { i, h ->
-                                if (!shown[i]) return@itemsIndexed
-                                val on = headings.current == i
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-                                        .clickable { scope.launch { run("caret.set", buildJsonObject { put("pos", h.pos) }) } }
-                                        .padding(start = ((h.level - 1) * 14).dp, top = 4.dp, bottom = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (children[i]) {
-                                        IconButton(onClick = { collapsed = if (keys[i] in collapsed) collapsed - keys[i] else collapsed + keys[i] }, modifier = Modifier.size(24.dp)) {
-                                            Icon(if (flags[i]) Lucide.ChevronRight else Lucide.ChevronDown, contentDescription = if (flags[i]) tr("Expand") else tr("Collapse"), modifier = Modifier.size(16.dp))
-                                        }
-                                    } else {
-                                        Box(Modifier.size(24.dp))
-                                    }
-                                    Text(h.text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                    }
-                }
+                NavTab.Headings -> NavHeadingsList(headings, collapsed, { collapsed = it }) { pos -> scope.launch { run("caret.set", buildJsonObject { put("pos", pos) }) } }
                 NavTab.Pages -> LazyColumn {
                     itemsIndexed(List(pages.coerceIn(0, 5000)) { it + 1 }) { _, n ->
                         Text(
@@ -203,30 +171,70 @@ internal fun NavPane(
                         )
                     }
                 }
-                NavTab.Results -> {
-                    Text(
-                        if (query.isEmpty()) tr("Type to search") else trn(results.count, "{n} result", "{n} results"),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
-                    )
-                    LazyColumn {
-                        itemsIndexed(results.items) { _, r ->
-                            Text(
-                                buildAnnotatedString {
-                                    append(r.before)
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, background = androidx.compose.ui.graphics.Color(0x66FFD54F))) { append(r.hit) }
-                                    append(r.after)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 3,
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { scope.launch { run("select.range", buildJsonObject { put("anchor", r.start); put("focus", r.end) }) } }
-                                    .padding(vertical = 6.dp, horizontal = 4.dp),
-                            )
-                            HorizontalDivider()
+                NavTab.Results -> NavResultsList(query, results) { a, b -> scope.launch { run("select.range", buildJsonObject { put("anchor", a); put("focus", b) }) } }
+            }
+        }
+    }
+}
+
+/** The outline: each heading at its level, the current one emphasised, with buttons folding those that have others under them. */
+@Composable
+private fun NavHeadingsList(headings: NavHeadings, collapsed: Set<String>, onCollapsed: (Set<String>) -> Unit, onGo: (JsonObject) -> Unit) {
+    val items = headings.items
+    if (items.isEmpty()) {
+        Text(tr("Apply Heading styles to see an outline of your document here."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+    } else {
+        val children = hasChildren(items)
+        val keys = items.map { "${it.level}:${it.text}" }
+        val flags = items.indices.map { children[it] && keys[it] in collapsed }
+        val shown = visibleHeadings(items.map { it.level }, flags)
+        LazyColumn {
+            itemsIndexed(items) { i, h ->
+                if (!shown[i]) return@itemsIndexed
+                val on = headings.current == i
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onGo(h.pos) }
+                        .padding(start = ((h.level - 1) * 14).dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (children[i]) {
+                        IconButton(onClick = { onCollapsed(if (keys[i] in collapsed) collapsed - keys[i] else collapsed + keys[i]) }, modifier = Modifier.size(24.dp)) {
+                            Icon(if (flags[i]) Lucide.ChevronRight else Lucide.ChevronDown, contentDescription = if (flags[i]) tr("Expand") else tr("Collapse"), modifier = Modifier.size(16.dp))
                         }
+                    } else {
+                        Box(Modifier.size(24.dp))
                     }
+                    Text(h.text, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+/** What a search found: how many, then each match in its sentence; choosing one selects it. */
+@Composable
+private fun NavResultsList(query: String, results: NavResults, onSelect: (start: JsonObject, end: JsonObject) -> Unit) {
+    Text(
+        if (query.isEmpty()) tr("Type to search") else trn(results.count, "{n} result", "{n} results"),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
+    )
+    LazyColumn {
+        itemsIndexed(results.items) { _, r ->
+            Text(
+                buildAnnotatedString {
+                    append(r.before)
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, background = androidx.compose.ui.graphics.Color(0x66FFD54F))) { append(r.hit) }
+                    append(r.after)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth()
+                    .clickable { onSelect(r.start, r.end) }
+                    .padding(vertical = 6.dp, horizontal = 4.dp),
+            )
+            HorizontalDivider()
         }
     }
 }

@@ -256,77 +256,14 @@ fun BoxScope.ObjectFrameOverlay(
     var preview by remember(frame) { mutableStateOf<FrameRect?>(null) }
     // The guides the moving object lies on, drawn across the page while it moves.
     var snapped by remember(frame) { mutableStateOf<GuideLines?>(null) }
-    val latestGuides by rememberUpdatedState(guides)
     val shown = preview ?: frame.rect()
     val real = frame.rect()
     val gap = ROTATE_GAP_DP * density.density / pxPerPt
 
-    // The outline, drawn over the page without taking touches.
-    Canvas(OVER_PAGE) {
-        val k = pxPerPt
-        rotate(shown.rotation, pivot = Offset(shown.cx * k, shown.cy * k)) {
-            drawRect(FRAME_COLOR, Offset(shown.x * k, shown.y * k), Size(shown.w * k, shown.h * k), style = Stroke(2f))
-            drawLine(FRAME_COLOR, Offset(shown.cx * k, shown.y * k), Offset(shown.cx * k, (shown.y - gap) * k), 2f)
-        }
-        for (h in FrameHandle.values()) drawCircle(FRAME_COLOR, knob, handlePoint(shown, h) * k)
-        drawCircle(FRAME_COLOR, knob * 1.3f, rotateHandlePoint(shown, gap) * k)
-        snapped?.let { s ->
-            // The guides run the page's length and width: their last lines are its far edges.
-            val right = latestGuides?.xs?.lastOrNull() ?: (shown.x + shown.w)
-            val bottom = latestGuides?.ys?.lastOrNull() ?: (shown.y + shown.h)
-            s.x?.let { x -> drawLine(GUIDE_COLOR, Offset(x * k, 0f), Offset(x * k, bottom * k), 1.5f) }
-            s.y?.let { y -> drawLine(GUIDE_COLOR, Offset(0f, y * k), Offset(right * k, y * k), 1.5f) }
-        }
-    }
+    FrameOutline(shown, pxPerPt, gap, knob, snapped, guides)
 
-    // Dragging the body moves a floating object, or with Ctrl copies it; an object in the text is dropped at a text position. The
-    // area turns with the frame, so its drags are in the frame's axes.
-    run {
-        val inline = !frame.floating
-        Box(
-            Modifier
-                .offset { IntOffset((real.x * pxPerPt).roundToInt(), (real.y * pxPerPt).roundToInt()) }
-                .size(with(density) { (real.w * pxPerPt).toDp() }, with(density) { (real.h * pxPerPt).toDp() })
-                .graphicsLayer { rotationZ = real.rotation }
-                .pointerInput(inline) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        var total = Offset.Zero
-                        var copy = false
-                        var moved = false
-                        val first = awaitTouchSlopOrCancellation(down.id) { change, over -> change.consume(); total += rotateVec(over, latestFrame.rotation); moved = true }
-                        if (first == null) return@awaitEachGesture
-                        fun show() {
-                            if (inline) return
-                            val moved = moveFrame(latestFrame.rect(), total.x / latestScale, total.y / latestScale)
-                            // Six pixels on screen, whatever the zoom; Alt moves freely, as in other editors.
-                            val g = latestGuides?.takeIf { !currentEvent.keyboardModifiers.isAltPressed }
-                            if (g == null) { preview = moved; snapped = null } else {
-                                val (at, lines) = snapToGuides(moved, g, 6.dp.toPx() / latestScale)
-                                preview = at
-                                snapped = lines.takeIf { it.x != null || it.y != null }
-                            }
-                        }
-                        show()
-                        drag(first.id) { change ->
-                            change.consume()
-                            copy = currentEvent.keyboardModifiers.let { it.isCtrlPressed || it.isMetaPressed }
-                            total += rotateVec(change.positionChange(), latestFrame.rotation)
-                            show()
-                        }
-                        val f = latestFrame
-                        if (inline) {
-                            // Dropped where the pointer ended, in page points.
-                            onDropAt(f.x + f.w / 2f + total.x / latestScale, f.y + f.h / 2f + total.y / latestScale, copy)
-                        } else {
-                            preview?.let { p -> if (copy) onCommit("arrange.copyTo", buildJsonObject { put("page", f.page); put("x", p.x); put("y", p.y) }) else onCommit("arrange.bounds", boundsParams(f, p)) }
-                        }
-                        preview = null
-                        snapped = null
-                    }
-                },
-        )
-    }
+    // Dragging the body moves a floating object, or with Ctrl copies it; an object in the text is dropped at a text position.
+    FrameBody(frame, pxPerPt, guides, { preview = it }, { snapped = it }, onDropAt, onCommit)
 
     // A handle is a touch target centred on its place; its own place stays put during the drag (the outline moves).
     for (h in FrameHandle.values()) {
@@ -344,29 +281,126 @@ fun BoxScope.ObjectFrameOverlay(
         )
     }
 
-    // The rotation handle: the pointer's place about the centre sets the turn.
-    run {
-        val at = rotateHandlePoint(real, gap) * pxPerPt
-        Box(
-            Modifier
-                .offset { IntOffset(at.x.roundToInt() - target / 2, at.y.roundToInt() - target / 2) }
-                .size(TOUCH_TARGET)
-                .pointerInput(Unit) {
-                    var finger = Offset.Zero
-                    detectDragGestures(
-                        onDragStart = { finger = rotateHandlePoint(latestFrame.rect(), gap) },
-                        onDrag = { change, amount ->
-                            change.consume()
-                            finger += amount / latestScale
-                            val f = latestFrame.rect()
-                            preview = FrameRect(f.x, f.y, f.w, f.h, rotationFor(f, finger.x, finger.y))
-                        },
-                        onDragEnd = { preview?.let { onCommit("arrange.rotation", buildJsonObject { put("degrees", it.rotation) }) }; preview = null },
-                        onDragCancel = { preview = null },
-                    )
-                },
-        )
+    RotateHandle(frame, pxPerPt, gap, { preview = it }, onCommit)
+}
+
+/** The frame's outline, handles and rotation stalk, and the [guides] lines it [snapped] to, drawn over the page without taking touches. */
+@Composable
+private fun FrameOutline(shown: FrameRect, pxPerPt: Float, gap: Float, knob: Float, snapped: GuideLines?, guides: PageGuides?) {
+    Canvas(OVER_PAGE) {
+        val k = pxPerPt
+        rotate(shown.rotation, pivot = Offset(shown.cx * k, shown.cy * k)) {
+            drawRect(FRAME_COLOR, Offset(shown.x * k, shown.y * k), Size(shown.w * k, shown.h * k), style = Stroke(2f))
+            drawLine(FRAME_COLOR, Offset(shown.cx * k, shown.y * k), Offset(shown.cx * k, (shown.y - gap) * k), 2f)
+        }
+        for (h in FrameHandle.values()) drawCircle(FRAME_COLOR, knob, handlePoint(shown, h) * k)
+        drawCircle(FRAME_COLOR, knob * 1.3f, rotateHandlePoint(shown, gap) * k)
+        snapped?.let { s ->
+            // The guides run the page's length and width: their last lines are its far edges.
+            val right = guides?.xs?.lastOrNull() ?: (shown.x + shown.w)
+            val bottom = guides?.ys?.lastOrNull() ?: (shown.y + shown.h)
+            s.x?.let { x -> drawLine(GUIDE_COLOR, Offset(x * k, 0f), Offset(x * k, bottom * k), 1.5f) }
+            s.y?.let { y -> drawLine(GUIDE_COLOR, Offset(0f, y * k), Offset(right * k, y * k), 1.5f) }
+        }
     }
+}
+
+/**
+ * The object's body: dragging it moves a floating object, or with Ctrl copies it, snapping to [guides]; an object in the
+ * text is dropped at a text position. The area turns with the frame, so its drags are in the frame's axes.
+ */
+@Composable
+private fun FrameBody(
+    frame: ObjectFrame,
+    pxPerPt: Float,
+    guides: PageGuides?,
+    onPreview: (FrameRect?) -> Unit,
+    onSnapped: (GuideLines?) -> Unit,
+    onDropAt: (x: Float, y: Float, copy: Boolean) -> Unit,
+    onCommit: (String, JsonObject) -> Unit,
+) {
+    val density = LocalDensity.current
+    val latestFrame by rememberUpdatedState(frame)
+    val latestScale by rememberUpdatedState(pxPerPt)
+    val latestGuides by rememberUpdatedState(guides)
+    val real = frame.rect()
+    val inline = !frame.floating
+    Box(
+        Modifier
+            .offset { IntOffset((real.x * pxPerPt).roundToInt(), (real.y * pxPerPt).roundToInt()) }
+            .size(with(density) { (real.w * pxPerPt).toDp() }, with(density) { (real.h * pxPerPt).toDp() })
+            .graphicsLayer { rotationZ = real.rotation }
+            .pointerInput(inline) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var total = Offset.Zero
+                    var copy = false
+                    var moved = false
+                    var at: FrameRect? = null
+                    val first = awaitTouchSlopOrCancellation(down.id) { change, over -> change.consume(); total += rotateVec(over, latestFrame.rotation); moved = true }
+                    if (first == null) return@awaitEachGesture
+                    fun show() {
+                        if (inline) return
+                        val moved = moveFrame(latestFrame.rect(), total.x / latestScale, total.y / latestScale)
+                        // Six pixels on screen, whatever the zoom; Alt moves freely, as in other editors.
+                        val g = latestGuides?.takeIf { !currentEvent.keyboardModifiers.isAltPressed }
+                        if (g == null) { at = moved; onPreview(moved); onSnapped(null) } else {
+                            val (snappedAt, lines) = snapToGuides(moved, g, 6.dp.toPx() / latestScale)
+                            at = snappedAt
+                            onPreview(snappedAt)
+                            onSnapped(lines.takeIf { it.x != null || it.y != null })
+                        }
+                    }
+                    show()
+                    drag(first.id) { change ->
+                        change.consume()
+                        copy = currentEvent.keyboardModifiers.let { it.isCtrlPressed || it.isMetaPressed }
+                        total += rotateVec(change.positionChange(), latestFrame.rotation)
+                        show()
+                    }
+                    val f = latestFrame
+                    if (inline) {
+                        // Dropped where the pointer ended, in page points.
+                        onDropAt(f.x + f.w / 2f + total.x / latestScale, f.y + f.h / 2f + total.y / latestScale, copy)
+                    } else {
+                        at?.let { p -> if (copy) onCommit("arrange.copyTo", buildJsonObject { put("page", f.page); put("x", p.x); put("y", p.y) }) else onCommit("arrange.bounds", boundsParams(f, p)) }
+                    }
+                    onPreview(null)
+                    onSnapped(null)
+                }
+            },
+    )
+}
+
+/** The rotation handle above the frame: the pointer's place about the centre sets the turn. */
+@Composable
+private fun RotateHandle(frame: ObjectFrame, pxPerPt: Float, gap: Float, onPreview: (FrameRect?) -> Unit, onCommit: (String, JsonObject) -> Unit) {
+    val target = with(LocalDensity.current) { TOUCH_TARGET.roundToPx() }
+    val latestFrame by rememberUpdatedState(frame)
+    val latestScale by rememberUpdatedState(pxPerPt)
+    val real = frame.rect()
+    val at = rotateHandlePoint(real, gap) * pxPerPt
+    Box(
+        Modifier
+            .offset { IntOffset(at.x.roundToInt() - target / 2, at.y.roundToInt() - target / 2) }
+            .size(TOUCH_TARGET)
+            .pointerInput(Unit) {
+                var finger = Offset.Zero
+                var turned: FrameRect? = null
+                detectDragGestures(
+                    onDragStart = { finger = rotateHandlePoint(latestFrame.rect(), gap) },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        finger += amount / latestScale
+                        val f = latestFrame.rect()
+                        turned = FrameRect(f.x, f.y, f.w, f.h, rotationFor(f, finger.x, finger.y))
+                        onPreview(turned)
+                    },
+                    onDragEnd = { turned?.let { onCommit("arrange.rotation", buildJsonObject { put("degrees", it.rotation) }) }; turned = null; onPreview(null) },
+                    onDragCancel = { turned = null; onPreview(null) },
+                )
+            },
+    )
 }
 
 /**
