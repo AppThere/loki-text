@@ -165,8 +165,18 @@ private fun <T> warnOnce(what: String, e: Throwable, fallback: T): T {
 internal const val MIN_ZOOM = 0.25f
 private const val MAX_ZOOM = 2f
 
+/** Zoom as a percentage: 1 is 100%. */
+internal const val PERCENT = 100f
+
+/** The screen densities the page area allows for, so a misreported one can't make the pages tiny or huge. */
+private const val MIN_DENSITY = 0.5f
+private const val MAX_DENSITY = 4f
+
+/** A pinch zooms in steps of 5%: twenty to each 100%. */
+private const val PINCH_STEPS = 20f
+
 /** The zoom percentages the page area draws on a screen of [density]: what the Zoom dialog takes. */
-private fun zoomRange(density: Float): IntRange = (MIN_ZOOM * 100).roundToInt()..(maxZoomFor(density) * 100).toInt()
+private fun zoomRange(density: Float): IntRange = (MIN_ZOOM * PERCENT).roundToInt()..(maxZoomFor(density) * PERCENT).toInt()
 
 /** Said in the status bar when the pages, or part of one, are blank because they couldn't be drawn. */
 private const val PAGES_NOT_SHOWN = "The pages could not be shown"
@@ -192,14 +202,14 @@ internal fun pageFits(pageWidthPt: Float, zoom: Float, fit: String, areaDp: Floa
  * Pixels per point to render at. A point is [PAGE_SCALE] *density-independent* pixels at 100%
  * zoom, so text is the same physical size on a phone (density 2.6) as on a desktop (density 1).
  */
-internal fun pagePxPerPt(zoom: Float, density: Float): Float = (PAGE_SCALE * zoom * density.coerceIn(0.5f, 4f)).coerceAtMost(MAX_PAGE_PX_PER_PT)
+internal fun pagePxPerPt(zoom: Float, density: Float): Float = (PAGE_SCALE * zoom * density.coerceIn(MIN_DENSITY, MAX_DENSITY)).coerceAtMost(MAX_PAGE_PX_PER_PT)
 
 /**
  * The highest zoom that still renders within the engine's pixel limit at this screen [density]
  * (a dense phone screen reaches it sooner than a desktop), between 1 and [MAX_ZOOM].
  */
 internal fun maxZoomFor(density: Float): Float =
-    (MAX_PAGE_PX_PER_PT / (PAGE_SCALE * density.coerceIn(0.5f, 4f))).coerceIn(1f, MAX_ZOOM)
+    (MAX_PAGE_PX_PER_PT / (PAGE_SCALE * density.coerceIn(MIN_DENSITY, MAX_DENSITY))).coerceIn(1f, MAX_ZOOM)
 
 /**
  * The zoom after a pinch that scaled the view by [pinch]: in steps of 5%, within the limits. A pinch
@@ -208,7 +218,7 @@ internal fun maxZoomFor(density: Float): Float =
 internal fun settleZoom(zoom: Float, pinch: Float, maxZoom: Float): Float {
     val z = zoom * pinch
     if (!z.isFinite() || z <= 0f) return zoom
-    return ((z * 20f).roundToInt() / 20f).coerceIn(MIN_ZOOM, maxZoom.coerceAtLeast(MIN_ZOOM))
+    return ((z * PINCH_STEPS).roundToInt() / PINCH_STEPS).coerceIn(MIN_ZOOM, maxZoom.coerceAtLeast(MIN_ZOOM))
 }
 
 /** The most pixels per point the engine renders (`loki_render_page` clamps to the same). */

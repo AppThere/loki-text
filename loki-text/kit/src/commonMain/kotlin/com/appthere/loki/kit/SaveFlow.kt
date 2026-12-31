@@ -75,6 +75,9 @@ fun engineFailed(e: Throwable): String = e.message ?: tr("That didn't work, and 
 fun fileKeptAsItWas(): String = tr("The file couldn't be written. It still holds what it held before. Try again, or save to somewhere else.")
 fun neverReachedTheFile(): String =
     tr("This is your version that never reached your file, so it is not saved. Save to write it there.")
+/** How often a restore looks whether recovery is free again. */
+private const val RECOVERY_POLL_MS = 20L
+
 fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a record of the save. Free some storage and try again.")
 
 /**
@@ -86,7 +89,7 @@ fun fileNotPrepared(): String = tr("Nothing was saved: the app couldn't keep a r
 suspend fun EngineClient.restoreAndWait(id: String) {
     suspend fun waitUntilIdle() {
         while (parseRecoveryState(execute("file.recover")).busy) {
-            delay(20)
+            delay(RECOVERY_POLL_MS)
             call("loki.recoveryTick")
         }
     }

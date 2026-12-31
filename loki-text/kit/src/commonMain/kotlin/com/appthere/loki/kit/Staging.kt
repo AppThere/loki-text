@@ -42,6 +42,14 @@ private val made = AtomicLong(0)
 /** How a copy to the user's file ended. [Done] also for a path that is the file itself. */
 enum class PublishResult { Done, LinkLost, EarlierVersionKept, FileMayBeDamaged }
 
+/** Bytes of a source's hash kept in its folder's name. */
+private const val KEY_BYTES = 16
+
+/** A folder name's parts: the time in milliseconds, a count within it, and random characters. */
+private const val MILLIS_DIGITS = 13
+private const val COUNT_DIGITS = 9
+private const val RANDOM_CHARS = 8
+
 /**
  * The app's copies of the user's files, for a system that hands out documents and not paths. It is the one place that
  * applies the rules of `docs/saving.md`; the rule numbers here are that file's.
@@ -58,7 +66,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
 
     private fun key(source: String): String {
         val bytes = source.encodeToByteArray()
-        return Sha256().apply { update(bytes, 0, bytes.size) }.digest().copyOf(16).hex()
+        return Sha256().apply { update(bytes, 0, bytes.size) }.digest().copyOf(KEY_BYTES).hex()
     }
 
     private fun folder(source: String) = LocalFile(root, key(source))
@@ -67,7 +75,8 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     // Names sort in the order they were made, also within one millisecond.
     @OptIn(ExperimentalAtomicApi::class, ExperimentalUuidApi::class)
     private fun fresh() =
-        "${nowMillis().toString().padStart(13, '0')}-${made.incrementAndFetch().toString().padStart(9, '0')}-${Uuid.random().toString().take(8)}"
+        "${nowMillis().toString().padStart(MILLIS_DIGITS, '0')}-${made.incrementAndFetch().toString().padStart(COUNT_DIGITS, '0')}-" +
+            Uuid.random().toString().take(RANDOM_CHARS)
 
     private fun named(name: String): String = if (name == WRITING) "_$name" else name
 
@@ -120,7 +129,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
         if (!file.isFile()) return "none"
         val digest = Sha256()
         file.inputStream().useInput { i ->
-            val buffer = ByteArray(1 shl 16)
+            val buffer = ByteArray(COPY_BUFFER)
             while (true) {
                 val n = i.read(buffer, 0, buffer.size)
                 if (n < 0) break

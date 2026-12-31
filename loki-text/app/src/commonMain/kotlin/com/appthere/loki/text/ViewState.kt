@@ -82,6 +82,14 @@ class InkTool(val name: String, val red: Int = 0, val green: Int = 0, val blue: 
     val draws: Boolean get() = name != "eraser" && name != "lasso"
 }
 
+/** An ink colour's red, green and blue, each 0 to 255. */
+private const val RGB_CHANNELS = 3
+private const val CHANNEL_MAX = 255
+
+/** A pen's width when the settings give none, and the widest it may be, in points. */
+private const val DEFAULT_INK_WIDTH = 1.5f
+private const val MAX_INK_WIDTH = 72f
+
 /** The tool `view.state`'s `draw` object says is in hand, or null for Select. */
 internal fun parseInkTool(draw: JsonElement?): InkTool? {
     val o = draw as? JsonObject ?: return null
@@ -92,10 +100,13 @@ internal fun parseInkTool(draw: JsonElement?): InkTool? {
         else -> null
     } ?: return null
     val settings = o[name] as? JsonObject ?: return InkTool(name)
-    val rgb = (settings["color"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.floatOrNull?.toInt()?.coerceIn(0, 255) }
-    val width = (settings["width"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(72f) ?: 1.5f
-    return if (rgb.size == 3) InkTool(name, rgb[0], rgb[1], rgb[2], width) else InkTool(name, width = width)
+    val rgb = (settings["color"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.floatOrNull?.toInt()?.coerceIn(0, CHANNEL_MAX) }
+    val width = (settings["width"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it > 0f }?.coerceAtMost(MAX_INK_WIDTH) ?: DEFAULT_INK_WIDTH
+    return if (rgb.size == RGB_CHANNELS) InkTool(name, rgb[0], rgb[1], rgb[2], width) else InkTool(name, width = width)
 }
+
+/** A lasso needs three points to enclose anything. */
+private const val MIN_LASSO_POINTS = 3
 
 /** The command and parameters for an ink gesture of [tool] over [points] (page points) on [page]; null when there is nothing to send. */
 internal fun inkCommand(tool: InkTool, page: Int, points: List<Pair<Float, Float>>): Pair<String, JsonObject>? {
@@ -104,7 +115,7 @@ internal fun inkCommand(tool: InkTool, page: Int, points: List<Pair<Float, Float
     fun path() = kotlinx.serialization.json.JsonArray(usable.map { (x, y) -> kotlinx.serialization.json.JsonArray(listOf(JsonPrimitive(x), JsonPrimitive(y))) })
     return when (tool.name) {
         "eraser" -> "draw.erase" to kotlinx.serialization.json.buildJsonObject { put("page", JsonPrimitive(page)); put("x", JsonPrimitive(first.first)); put("y", JsonPrimitive(first.second)) }
-        "lasso" -> if (usable.size < 3) null else "draw.lasso" to kotlinx.serialization.json.buildJsonObject { put("page", JsonPrimitive(page)); put("points", path()) }
+        "lasso" -> if (usable.size < MIN_LASSO_POINTS) null else "draw.lasso" to kotlinx.serialization.json.buildJsonObject { put("page", JsonPrimitive(page)); put("points", path()) }
         else -> if (usable.size < 2) null else "draw.stroke" to kotlinx.serialization.json.buildJsonObject { put("page", JsonPrimitive(page)); put("points", path()) }
     }
 }

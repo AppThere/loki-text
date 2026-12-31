@@ -41,6 +41,9 @@ internal class ShortcutTyping {
     }
 }
 
+/** AWT's code point for a key that types no character. */
+private const val AWT_UNDEFINED = 0xFFFF
+
 /**
  * Is [e] a character typed with AltGr, where that arrives as Ctrl+Alt? It is when the press made a character that is not
  * the key's own: AltGr+S makes "ś" with a Polish layout, while Ctrl+Alt+S elsewhere makes none, or "s". True only of
@@ -51,7 +54,7 @@ internal fun typesWithAltGr(e: KeyEvent, ctrlAltTypes: Boolean = com.appthere.lo
     if (!e.isCtrlPressed || !e.isAltPressed || e.isMetaPressed) return false
     val code = e.utf16CodePoint
     // No character (0xFFFF is AWT's "undefined"), or a control code.
-    if (code <= 0 || code == 0xFFFF || code.toChar().isISOControl()) return false
+    if (code <= 0 || code == AWT_UNDEFINED || code.toChar().isISOControl()) return false
     val typed = code.toChar()
     if (e.key == Key.Spacebar) return typed != ' '
     val own = chordText(Chord(e.key))?.singleOrNull()

@@ -47,7 +47,11 @@ fun parseFontFamilies(list: JsonElement): List<String> =
         .distinct()
         .sortedBy { it.lowercase() }
 
-private fun rgb(name: String, hex: String) = Swatch(name, hex, Color(0xFF000000.toInt() or hex.toInt(16)))
+/** `RRGGBB` is hexadecimal, and a swatch is opaque. */
+private const val HEX = 16
+private const val OPAQUE = 0xFF000000.toInt()
+
+private fun rgb(name: String, hex: String) = Swatch(name, hex, Color(OPAQUE or hex.toInt(HEX)))
 
 /** Font Color choices; each is a plain `RRGGBB` for `format.color`. Our own palette. */
 val FONT_COLORS = listOf(

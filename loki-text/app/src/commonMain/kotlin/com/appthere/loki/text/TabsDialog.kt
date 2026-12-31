@@ -59,6 +59,9 @@ internal fun withStop(f: TabsForm, stop: TabMark): TabsForm = f.copy(stops = (f.
 
 internal fun withoutStop(f: TabsForm, pos: Float): TabsForm = f.copy(stops = f.stops.filterNot { same(it.pos, pos) })
 
+/** The smallest change in the default tab stop that counts, in points. */
+private const val TAB_CHANGE = 0.001f
+
 /**
  * The `para.tabs` params for what changed between [start] and [now]; null when nothing did. Only the changes are
  * sent, so other selected paragraphs keep stops of their own; taking every stop away clears the inherited ones too.
@@ -73,7 +76,7 @@ internal fun tabsParams(start: TabsForm, now: TabsForm): JsonObject? {
                 set.forEach { t -> add(buildJsonObject { put("pos", t.pos); put("align", t.align); put("leader", t.leader) }) }
             }
         }
-        if (abs(now.defaultTab - start.defaultTab) >= 0.001f) put("default", now.defaultTab)
+        if (abs(now.defaultTab - start.defaultTab) >= TAB_CHANGE) put("default", now.defaultTab)
     }
     return out.takeIf { it.isNotEmpty() }
 }

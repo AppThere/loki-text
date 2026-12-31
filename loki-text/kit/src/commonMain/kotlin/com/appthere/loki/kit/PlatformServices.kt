@@ -2,6 +2,9 @@ package com.appthere.loki.kit
 
 import androidx.compose.ui.graphics.ImageBitmap
 
+/** Bytes a pixel takes in an RGBA picture. */
+internal const val RGBA_BYTES = 4
+
 /** Turns straight-alpha RGBA into a Compose image; per platform (Skia). */
 expect fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap
 

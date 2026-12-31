@@ -137,7 +137,7 @@ private class FileInput(private val path: String) : ByteInput() {
 
     override fun read(): Int {
         val one = ByteArray(1)
-        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and BYTE_MASK
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
@@ -200,7 +200,7 @@ internal actual fun LocalFile.readText(): String {
     val bytes = mutableListOf<ByteArray>()
     inputStream().useInput { from ->
         while (true) {
-            val buffer = ByteArray(1 shl 16)
+            val buffer = ByteArray(COPY_BUFFER)
             val n = from.read(buffer, 0, buffer.size)
             if (n < 0) break
             bytes += buffer.copyOf(n)

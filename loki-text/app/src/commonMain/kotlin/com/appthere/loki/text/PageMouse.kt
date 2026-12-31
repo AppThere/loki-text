@@ -98,9 +98,12 @@ internal fun columnParams(page: Int, from: Offset, to: Offset, pxPerPt: Float) =
 
 private fun JsonElement?.field(k: String): JsonElement? = (this as? JsonObject)?.get(k)
 
+/** A triple click: the most presses counted in a row. */
+internal const val TRIPLE_CLICK = 3
+
 /** The unit a press in the selection bar (the margin left of the text) selects, by clicks: a line, a paragraph, the document. */
 internal fun barUnit(clicks: Int, ctrl: Boolean): String = when {
-    ctrl || clicks >= 3 -> "document"
+    ctrl || clicks >= TRIPLE_CLICK -> "document"
     clicks == 2 -> "paragraph"
     else -> "line"
 }
@@ -108,7 +111,7 @@ internal fun barUnit(clicks: Int, ctrl: Boolean): String = when {
 /** The unit a press in the text selects, by clicks (a double-click a word, a triple-click a paragraph, Ctrl+click a sentence); null for a plain click. */
 internal fun textUnit(clicks: Int, ctrl: Boolean, shift: Boolean): String? = when {
     shift -> null
-    clicks >= 3 -> "paragraph"
+    clicks >= TRIPLE_CLICK -> "paragraph"
     clicks == 2 -> "word"
     ctrl -> "sentence"
     else -> null
@@ -138,7 +141,8 @@ internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel
         "insertRow", "insertColumn" -> { exec("table.insertAt", clickAtParams(p)); moves.awaitRelease() }
         "column", "row", "cell" -> {
             // Beside a row, a triple-click or Ctrl+click is the selection bar's: the whole document.
-            if (spot.kind == "row" && !p.shift && (p.clicks >= 3 || p.ctrl)) { exec("select.all", buildJsonObject { put("whole", true) }); moves.awaitRelease(); return }
+            val wholeDocument = p.clicks >= TRIPLE_CLICK || p.ctrl
+            if (spot.kind == "row" && !p.shift && wholeDocument) { exec("select.all", buildJsonObject { put("whole", true) }); moves.awaitRelease(); return }
             exec("table.selectAt", selectAtParams(p))
             selecting(true)
             var sent = p.down
@@ -261,7 +265,7 @@ internal class ClickCounter {
 
     fun press(pos: Offset, slopPx: Float): Int {
         val close = mark?.let { isDoubleTap(it.elapsedNow().inWholeMilliseconds, at, pos, slopPx) } == true
-        count = if (close && count < 3) count + 1 else 1
+        count = if (close && count < TRIPLE_CLICK) count + 1 else 1
         mark = kotlin.time.TimeSource.Monotonic.markNow()
         at = pos
         return count

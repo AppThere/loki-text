@@ -61,10 +61,13 @@ internal val TEXT_ALIGNMENTS = listOf("Top" to "t", "Middle" to "ctr", "Bottom" 
 /** Shape Fill: a colour, or null for no fill. */
 internal fun fillParams(color: String?): JsonObject = obj { if (color == null) put("color", JsonNull) else put("color", color) }
 
+/** The heaviest outline a shape takes, in points. */
+private const val MAX_OUTLINE_WEIGHT = 72f
+
 /** Shape Outline: the engine replaces the colour whenever it is sent, so the weight always travels with one. */
 internal fun outlineParams(color: String?, weightPt: Float): JsonObject = obj {
     if (color == null) put("color", JsonNull) else put("color", color)
-    put("width", weightPt.coerceIn(0f, 72f))
+    put("width", weightPt.coerceIn(0f, MAX_OUTLINE_WEIGHT))
 }
 
 /** The label for a weight, without a trailing `.0`. */

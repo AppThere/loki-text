@@ -342,6 +342,9 @@ class KeptCustomization(
         const val MAX_COMMANDS = 200
         const val MAX_NAME = 64
 
+        /** The highest number [unique] adds to a name before giving up. */
+        const val MAX_COPY_NUMBER = 1000
+
         fun fail(why: String): Nothing = throw IllegalArgumentException(why)
 
         fun str(o: JsonObject, k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -357,7 +360,7 @@ class KeptCustomization(
 
         /** [base], or `base 2`, `base 3`… whichever [taken] doesn't have yet. */
         fun unique(base: String, taken: (String) -> Boolean): String =
-            if (!taken(base)) base else (2 until 1000).map { "$base $it" }.firstOrNull { !taken(it) } ?: base
+            if (!taken(base)) base else (2 until MAX_COPY_NUMBER).map { "$base $it" }.firstOrNull { !taken(it) } ?: base
 
         /** Moves the item at [i] by [by] places, clamped to the list. */
         fun <T> shift(list: MutableList<T>, i: Int, by: Long) {

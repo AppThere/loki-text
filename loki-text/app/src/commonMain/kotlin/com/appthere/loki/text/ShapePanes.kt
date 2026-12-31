@@ -205,9 +205,12 @@ internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject
     }
 }
 
+/** Inches show to two places. */
+private const val HUNDREDTHS = 100f
+
 /** [pt] points as inches, to two places, without trailing zeros. */
 internal fun formatInches(pt: Float): String {
-    val v = kotlin.math.round(pt / 72f * 100f) / 100f
+    val v = kotlin.math.round(pt / POINTS_PER_INCH * HUNDREDTHS) / HUNDREDTHS
     return if (v == v.toLong().toFloat()) v.toLong().toString() else v.toString()
 }
 

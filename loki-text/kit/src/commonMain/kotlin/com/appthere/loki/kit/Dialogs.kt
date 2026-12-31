@@ -91,9 +91,11 @@ fun SheetDialog(
     }
 }
 
+private const val OPAQUE_ALPHA = 0xFF000000.toInt()
+
 /** `RRGGBB` as a colour, or null. */
 fun formColor(hex: String): Color? =
-    hex.trim().removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16)?.let { Color(0xFF000000.toInt() or it) }
+    hex.trim().removePrefix("#").takeIf { it.length == HEX_DIGITS }?.toIntOrNull(HEX)?.let { Color(OPAQUE_ALPHA or it) }
 
 /**
  * The form for a command that needs values: one control per parameter of its params doc, a box

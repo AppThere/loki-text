@@ -39,8 +39,11 @@ internal fun penCommand(tool: String, stroke: PenStroke): Pair<String, JsonObjec
     else -> null
 }
 
+/** How far a stroke may stray across and still count as a line, in points. */
+private const val LINE_SLACK = 6f
+
 /**
  * How the preview draws [stroke]: a line when it runs nearly along one axis (under 6 pt across),
  * which the engine reads as a cell border, else a rectangle.
  */
-internal fun penPreviewIsLine(stroke: PenStroke): Boolean = abs(stroke.x1 - stroke.x0) < 6f || abs(stroke.y1 - stroke.y0) < 6f
+internal fun penPreviewIsLine(stroke: PenStroke): Boolean = abs(stroke.x1 - stroke.x0) < LINE_SLACK || abs(stroke.y1 - stroke.y0) < LINE_SLACK

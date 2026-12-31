@@ -76,12 +76,16 @@ internal fun parseMargin(text: String): Float? {
     return parseInches(t)
 }
 
+/** Cell Margins has a box for each side: top, left, bottom, right. */
+private const val CELL_MARGIN_SIDES = 4
+
 /** Cell Margins: four boxes in inches (top, left, bottom, right), or null when one isn't a margin. */
 internal fun marginParams(values: List<String>): JsonObject? {
     val pts = values.map { parseMargin(it) ?: return null }
-    if (pts.size != 4) return null
+    if (pts.size != CELL_MARGIN_SIDES) return null
+    val (top, left, bottom, right) = pts
     return buildJsonObject {
-        put("top", pts[0]); put("left", pts[1]); put("bottom", pts[2]); put("right", pts[3])
+        put("top", top); put("left", left); put("bottom", bottom); put("right", right)
     }
 }
 

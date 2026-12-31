@@ -105,15 +105,19 @@ private val BORDER_WIDTHS = listOf(0.5f, 1f, 1.5f, 2.25f, 3f)
 /** The largest row height or column width the Cell Size boxes take, in inches (Word's limit is 22). */
 private const val MAX_INCHES = 22f
 
+/** Hundredths and tenths of an inch, as the boxes show them. */
+private const val HUNDREDTHS = 100
+private const val TENTHS = 10
+
 /** [pt] in inches as the Cell Size boxes show it: up to two decimals, no trailing zeros; blank when unknown. */
 internal fun inchText(pt: Float?): String {
     if (pt == null || !pt.isFinite()) return ""
-    val hundredths = (pt / 72f * 100f).roundToInt()
-    val whole = hundredths / 100
-    val frac = hundredths % 100
+    val hundredths = (pt / POINTS_PER_INCH * HUNDREDTHS).roundToInt()
+    val whole = hundredths / HUNDREDTHS
+    val frac = hundredths % HUNDREDTHS
     return when {
         frac == 0 -> "$whole\""
-        frac % 10 == 0 -> "$whole.${frac / 10}\""
+        frac % TENTHS == 0 -> "$whole.${frac / TENTHS}\""
         else -> "$whole.${frac.toString().padStart(2, '0')}\""
     }
 }
@@ -122,7 +126,7 @@ internal fun inchText(pt: Float?): String {
 internal fun parseInches(text: String): Float? {
     val t = text.trim().removeSuffix("\"").removeSuffix("in").trim()
     val inches = t.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f && it <= MAX_INCHES } ?: return null
-    return inches * 72f
+    return inches * POINTS_PER_INCH
 }
 
 /** The Table Design group called [name], drawn by the app. */

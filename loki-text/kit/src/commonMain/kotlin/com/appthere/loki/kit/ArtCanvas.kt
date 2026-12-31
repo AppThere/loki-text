@@ -99,6 +99,10 @@ class CanvasMods(val shift: Boolean = false, val alt: Boolean = false, val comma
  */
 class CanvasInput(val phase: CanvasPhase, val points: List<CanvasPoint>, val device: InputDevice, val mods: CanvasMods, val barrel: Boolean = false)
 
+/** The canvas zooms from 1 % to 6400 % of a document unit per pixel. */
+private const val MIN_ZOOM = 0.01f
+private const val MAX_ZOOM = 64f
+
 /** How the document sits in the canvas: [zoom] screen pixels per document unit, [pan] the screen position of the document's origin. */
 @Stable
 class CanvasView {
@@ -117,7 +121,7 @@ class CanvasView {
     /** Zoom by [factor] about [focus] (screen pixels), within 1 %…6400 % of a document unit per pixel. */
     fun zoomBy(factor: Float, focus: Offset) {
         if (zoom <= 0f || !factor.isFinite() || factor <= 0f) return
-        val z = (zoom * factor).coerceIn(0.01f, 64f)
+        val z = (zoom * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
         val k = z / zoom
         pan = focus + (pan - focus) * k
         zoom = z
@@ -138,7 +142,7 @@ class CanvasView {
     /** Fit [page] (document units) in the viewport with a margin, centred. */
     fun fit(page: Rect, margin: Float = 24f) {
         if (viewport.width <= 0f || viewport.height <= 0f || page.width <= 0f || page.height <= 0f) return
-        val z = min((viewport.width - 2 * margin) / page.width, (viewport.height - 2 * margin) / page.height).coerceIn(0.01f, 64f)
+        val z = min((viewport.width - 2 * margin) / page.width, (viewport.height - 2 * margin) / page.height).coerceIn(MIN_ZOOM, MAX_ZOOM)
         zoom = z
         pan = Offset((viewport.width - page.width * z) / 2f - page.left * z, (viewport.height - page.height * z) / 2f - page.top * z)
         fittedTo = page
@@ -332,11 +336,14 @@ private fun ZoomPill(view: CanvasView, page: Rect?, modifier: Modifier) {
     }
 }
 
+/** The smallest render scale asked for, however far out the view zooms. */
+private const val MIN_RENDER_SCALE = 0.05
+
 /** The render scale to ask for at [zoom] (screen pixels per document unit): rounded to half-steps of two, so a pinch doesn't re-render at every frame. */
 fun renderScaleFor(zoom: Float, maxScale: Float = 16f): Float {
     if (zoom <= 0f || !zoom.isFinite()) return 1f
     val step = kotlin.math.round(kotlin.math.ln(zoom.toDouble()) / kotlin.math.ln(2.0) * 2.0) / 2.0
-    return kotlin.math.min(maxScale.toDouble(), kotlin.math.max(0.05, 2.0.pow(step))).toFloat()
+    return kotlin.math.min(maxScale.toDouble(), kotlin.math.max(MIN_RENDER_SCALE, 2.0.pow(step))).toFloat()
 }
 
 /**

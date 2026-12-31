@@ -40,9 +40,11 @@ fun fieldText(v: JsonElement?): String? = when (v) {
     is JsonObject, is JsonArray -> v.toString()
 }
 
+private const val HUNDREDTHS = 100.0
+
 /** [d] to two places, without a point when that makes it whole. */
 private fun twoPlaces(d: Double): String {
-    val r = (d * 100).roundToLong() / 100.0
+    val r = (d * HUNDREDTHS).roundToLong() / HUNDREDTHS
     return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
 }
 

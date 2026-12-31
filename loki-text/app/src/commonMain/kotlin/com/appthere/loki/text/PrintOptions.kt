@@ -9,6 +9,9 @@ internal enum class PrintRange(val label: String, val wire: String) {
     All("All pages", "all"), Current("Current page", "current"), Selection("Selection", "selection"), Pages("Pages", "custom"),
 }
 
+/** The most copies a print can ask for. */
+private const val MAX_COPIES = 999
+
 /** What the Print dialog collects: the arguments of `file.printPdf` besides the path. */
 internal data class PrintOptions(
     val range: PrintRange = PrintRange.All,
@@ -32,7 +35,7 @@ internal data class PrintOptions(
             if (n != null) put("pagesPerSheet", n) else put("pagesPerSheet", perSheet)
         }
         if (parity != "all") put("parity", parity)
-        if (copies != 1) put("copies", copies.coerceIn(1, 999))
+        if (copies != 1) put("copies", copies.coerceIn(1, MAX_COPIES))
         if (paper != "none") put("paper", paper)
     }
 
@@ -61,7 +64,7 @@ internal data class PrintOptions(
         }
         // A booklet has two pages to a side and two sides to a sheet.
         val perSheetPages = if (perSheet.startsWith("booklet")) perSide * 2 else perSide
-        return (pageCount + perSheetPages - 1) / perSheetPages * copies.coerceIn(1, 999)
+        return (pageCount + perSheetPages - 1) / perSheetPages * copies.coerceIn(1, MAX_COPIES)
     }
 }
 

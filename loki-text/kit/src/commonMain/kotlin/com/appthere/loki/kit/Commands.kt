@@ -163,6 +163,10 @@ class ResultLine(val depth: Int, val name: String, val value: String)
 /** The most lines a result shows; a document dump can be huge. */
 private const val MAX_RESULT_LINES = 400
 private const val MAX_RESULT_TEXT = 2000
+private const val MAX_RESULT_DEPTH = 12
+
+/** A list of plain values this long or shorter is shown on one line. */
+private const val MAX_INLINE_VALUES = 12
 
 private fun scalarText(p: JsonPrimitive): String = when {
     p is JsonNull -> "—"
@@ -179,13 +183,13 @@ private fun scalarText(p: JsonPrimitive): String = when {
 fun describeResult(result: JsonElement?): List<ResultLine> {
     val out = ArrayList<ResultLine>()
     fun walk(name: String, e: JsonElement, depth: Int) {
-        if (out.size > MAX_RESULT_LINES || depth > 12) return
+        if (out.size > MAX_RESULT_LINES || depth > MAX_RESULT_DEPTH) return
         when (e) {
             is JsonPrimitive -> out += ResultLine(depth, name, scalarText(e))
             is JsonArray -> {
                 if (e.isEmpty()) { out += ResultLine(depth, name, "None"); return }
                 // A list of plain values reads best on one line.
-                if (e.all { it is JsonPrimitive } && e.size <= 12) { out += ResultLine(depth, name, e.joinToString(", ") { scalarText(it.jsonPrimitive) }); return }
+                if (e.all { it is JsonPrimitive } && e.size <= MAX_INLINE_VALUES) { out += ResultLine(depth, name, e.joinToString(", ") { scalarText(it.jsonPrimitive) }); return }
                 if (name.isNotEmpty()) out += ResultLine(depth, name, "")
                 e.forEachIndexed { i, item ->
                     if (item is JsonPrimitive) walk("", item, depth + 1)

@@ -47,6 +47,10 @@ internal data class DropCapForm(
     val distance: Float = 0f,
 )
 
+/** How many lines a drop cap may drop, and how many it drops when the document doesn't say. */
+private const val MAX_DROP_LINES = 10
+private const val DEFAULT_DROP_LINES = 3
+
 /** From `loki.dropCap`. */
 internal fun dropCapFormFrom(state: JsonObject): DropCapForm {
     fun s(k: String) = (state[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
@@ -55,13 +59,13 @@ internal fun dropCapFormFrom(state: JsonObject): DropCapForm {
         position = s("position")?.takeIf { p -> DROP_CAP_POSITIONS.any { it.first == p } } ?: "none",
         font = s("font") ?: text,
         textFont = text,
-        lines = ((state["lines"] as? JsonPrimitive)?.intOrNull ?: 3).coerceIn(1, 10).toString(),
-        distance = (state["distance"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() }?.coerceIn(0f, 1584f) ?: 0f,
+        lines = ((state["lines"] as? JsonPrimitive)?.intOrNull ?: DEFAULT_DROP_LINES).coerceIn(1, MAX_DROP_LINES).toString(),
+        distance = (state["distance"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() }?.coerceIn(0f, MAX_INDENT) ?: 0f,
     )
 }
 
 /** Lines to drop as typed, or null when it isn't a whole number from 1 to 10. */
-internal fun dropLines(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in 1..10 }
+internal fun dropLines(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in 1..MAX_DROP_LINES }
 
 /**
  * The `insert.dropCap` params for [f]; null while the lines are not a number from 1 to 10. A font
@@ -73,7 +77,7 @@ internal fun dropCapParams(f: DropCapForm): JsonObject? {
     return buildJsonObject {
         put("position", f.position)
         put("lines", lines)
-        put("distance", f.distance.coerceIn(0f, 1584f))
+        put("distance", f.distance.coerceIn(0f, MAX_INDENT))
         f.font.trim().takeIf { it.isNotEmpty() && it != f.textFont }?.let { put("font", it) }
     }
 }

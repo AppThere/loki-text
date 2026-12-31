@@ -89,19 +89,25 @@ internal fun pictureSizeParams(key: String, pt: Float): JsonObject = buildJsonOb
 /** The most of one axis a crop may take: the two sides keep at least 5% of the picture between them. */
 private const val MAX_CROP = 0.95f
 
+/** The most of one side a crop box takes, in whole percent. */
+private const val MAX_CROP_PERCENT = 95
+
 /**
  * Crop: four boxes in percent (left, top, right, bottom) as fractions, or null when one isn't a
  * number from 0 to 95 or an axis's two sides together leave less than 5% of the picture.
  */
 internal fun cropParams(values: List<String>): JsonObject? {
-    if (values.size != 4) return null
-    val f = values.map { v -> v.trim().removeSuffix("%").trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..95f }?.div(100f) ?: return null }
-    if (f[0] + f[2] > MAX_CROP || f[1] + f[3] > MAX_CROP) return null
-    return buildJsonObject { put("left", f[0]); put("top", f[1]); put("right", f[2]); put("bottom", f[3]) }
+    if (values.size != CROP_SIDES) return null
+    val f = values.map { v ->
+        v.trim().removeSuffix("%").trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 0f..MAX_CROP_PERCENT.toFloat() }?.div(PERCENT) ?: return null
+    }
+    val (left, top, right, bottom) = f
+    if (left + right > MAX_CROP || top + bottom > MAX_CROP) return null
+    return buildJsonObject { put("left", left); put("top", top); put("right", right); put("bottom", bottom) }
 }
 
 /** A crop fraction as the dialog shows it, in whole percent. */
-internal fun cropText(f: Float): String = (f * 100f).roundToInt().coerceIn(0, 95).toString()
+internal fun cropText(f: Float): String = (f * PERCENT).roundToInt().coerceIn(0, MAX_CROP_PERCENT).toString()
 
 /** Alt text for a picture: the description is always sent (the engine needs it), blank or not. */
 internal fun pictureAltParams(text: String, title: String, decorative: Boolean): JsonObject =

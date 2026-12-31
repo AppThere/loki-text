@@ -94,7 +94,7 @@ private fun NSData.toByteArray(): ByteArray {
 private class BytesInput(private val all: ByteArray) : ByteInput() {
     private var at = 0
 
-    override fun read(): Int = if (at >= all.size) -1 else all[at++].toInt() and 0xff
+    override fun read(): Int = if (at >= all.size) -1 else all[at++].toInt() and BYTE_MASK
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         if (len == 0) return 0

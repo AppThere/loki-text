@@ -16,6 +16,10 @@ import kotlinx.serialization.json.put
 private val MODE_COMMANDS = mapOf("print" to "view.printLayout", "web" to "view.webLayout", "draft" to "view.draft", "outline" to "view.outline")
 private val FITS = setOf("", "pageWidth", "onePage", "multiplePages", "textWidth")
 
+/** The zooms the engine takes: 10% to 500%. */
+private const val ENGINE_MIN_ZOOM = 0.1f
+private const val ENGINE_MAX_ZOOM = 5f
+
 /**
  * How the person has the document shown, as it is kept between launches: the view mode, the zoom (a percentage, or a
  * fit), the ruler, gridlines, dark pages and the open panes. The defaults are a fresh engine's. Not kept: Focus, the
@@ -61,7 +65,7 @@ data class KeptView(
         val modeCommand = if (readMode) "view.readMode" else MODE_COMMANDS[mode].takeIf { mode != "print" }
         modeCommand?.let { add(it to JsonObject(emptyMap())) }
         if (fit.isNotEmpty()) add("view.zoom" to value(JsonPrimitive(fit)))
-        else if (zoom != 1f) add("view.zoom" to value(JsonPrimitive(zoom * 100f)))
+        else if (zoom != 1f) add("view.zoom" to value(JsonPrimitive(zoom * PERCENT)))
         flag("view.ruler", ruler, fresh = true)
         flag("view.gridlines", gridlines)
         flag("view.darkMode", darkPages)
@@ -95,7 +99,7 @@ data class KeptView(
                 mode = text("mode")?.takeIf { it in MODE_COMMANDS } ?: fresh.mode,
                 readMode = flag("readMode", false),
                 // The engine takes 10% to 500%.
-                zoom = (o["zoom"] as? JsonPrimitive)?.floatOrNull?.takeIf { it in 0.1f..5f } ?: fresh.zoom,
+                zoom = (o["zoom"] as? JsonPrimitive)?.floatOrNull?.takeIf { it in ENGINE_MIN_ZOOM..ENGINE_MAX_ZOOM } ?: fresh.zoom,
                 fit = text("fit")?.takeIf { it in FITS } ?: fresh.fit,
                 ruler = flag("ruler", fresh.ruler),
                 gridlines = flag("gridlines", false),

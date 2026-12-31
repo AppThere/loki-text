@@ -89,8 +89,8 @@ private fun holds(target: CopyTarget, file: LocalFile): Boolean = runCatching {
 }.getOrDefault(false)
 
 private fun sameBytes(a: ByteInput, b: ByteInput): Boolean {
-    val one = ByteArray(1 shl 16)
-    val two = ByteArray(1 shl 16)
+    val one = ByteArray(COPY_BUFFER)
+    val two = ByteArray(COPY_BUFFER)
     // A stream may give less than asked for: each side is filled before the two are compared.
     fun fill(from: ByteInput, into: ByteArray): Int {
         var n = 0

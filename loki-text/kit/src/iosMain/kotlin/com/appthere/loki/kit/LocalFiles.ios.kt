@@ -25,8 +25,10 @@ import platform.Foundation.timeIntervalSince1970
 /** When the file or folder at [path] last changed; 0 when that can't be told, as `java.io.File` answers. */
 internal fun modifiedMillis(path: String): Long {
     val date = NSFileManager.defaultManager.attributesOfItemAtPath(path, error = null)?.get(NSFileModificationDate) as? NSDate
-    return date?.let { (it.timeIntervalSince1970 * 1000).toLong() } ?: 0L
+    return date?.let { (it.timeIntervalSince1970 * MILLIS_PER_SECOND).toLong() } ?: 0L
 }
+
+private const val SHA256_BYTES = 32
 
 /** Used once: [digest] ends it. */
 internal actual class Sha256 actual constructor() {
@@ -38,7 +40,7 @@ internal actual class Sha256 actual constructor() {
     }
 
     actual fun digest(): ByteArray {
-        val out = ByteArray(32)
+        val out = ByteArray(SHA256_BYTES)
         out.usePinned { CC_SHA256_Final(it.addressOf(0).reinterpret(), context.ptr) }
         nativeHeap.free(context.rawPtr)
         return out

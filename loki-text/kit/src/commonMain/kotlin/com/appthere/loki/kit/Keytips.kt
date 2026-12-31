@@ -53,6 +53,9 @@ fun tabKeytips(tabs: List<String>, letters: Map<String, String>): Map<String, St
     return tabs.associateWith { letters[it] ?: "J${n++}" }
 }
 
+/** The pairs a prefix letter gives: itself and 1 to 9. */
+private const val PAIRS_PER_PREFIX = 9
+
 /**
  * Keytips for controls named [labels], in the order they are drawn: each gets its [preferred] letter if it has one,
  * else the first letter of its name (then the next letters of it, then any) that no other control has taken; once
@@ -62,10 +65,12 @@ fun tabKeytips(tabs: List<String>, letters: Map<String, String>): Map<String, St
  */
 fun assignKeytips(labels: List<String>, preferred: List<String?> = emptyList()): List<String> {
     val used = HashSet<String>()
-    val all = ('A'..'Z') + ('0'..'9')
+    val letters = ('A'..'Z').toList()
+    val all = letters + ('0'..'9')
     // Each prefix takes one single letter and gives nine pairs.
-    val prefixCount = ((labels.size - all.size + 7) / 8).coerceIn(2, 26)
-    val prefixes = ('A'..'Z').toList().takeLast(prefixCount)
+    val gain = PAIRS_PER_PREFIX - 1
+    val prefixCount = ((labels.size - all.size + gain - 1) / gain).coerceIn(2, letters.size)
+    val prefixes = letters.takeLast(prefixCount)
     val singles = all.filter { it !in prefixes }
     val twos = prefixes.flatMap { p -> ('1'..'9').map { "$p$it" } }.iterator()
     // Preferred letters first, so a control drawn earlier can't take one.

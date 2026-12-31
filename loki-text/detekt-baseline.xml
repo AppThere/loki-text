@@ -31,7 +31,6 @@
     <ID>ComplexCondition:MiniToolbar.kt$nums.any { !it.isFinite() } || viewportW &lt;= 0f || viewportH &lt;= 0f || barW &lt;= 0f || barH &lt;= 0f</ID>
     <ID>ComplexCondition:ObjectFrameOverlay.kt$!dx.isFinite() || !dy.isFinite() || f.w &lt;= 0f || f.h &lt;= 0f</ID>
     <ID>ComplexCondition:ObjectFrameOverlay.kt$nl == l &amp;&amp; nr == r &amp;&amp; nt == t &amp;&amp; nb == b</ID>
-    <ID>ComplexCondition:PageMouse.kt$spot.kind == "row" &amp;&amp; !p.shift &amp;&amp; (p.clicks &gt;= 3 || p.ctrl)</ID>
     <ID>ComplexCondition:Ribbon.kt$gallery != null &amp;&amp; tab.name == gallery.tab &amp;&amp; g.name == gallery.group &amp;&amp; gallery.items.isNotEmpty()</ID>
     <ID>ComplexCondition:Staging.kt$Staging$now != null &amp;&amp; now.file == send.version &amp;&amp; (document || runCatching { setAside(folder, now) }.isSuccess)</ID>
     <ID>ComplexCondition:StructuredParams.kt$parts.size &lt; 2 || parts.any { it.isEmpty() || it == "…" || it == "..." }</ID>
@@ -138,108 +137,6 @@
     <ID>LoopWithTooManyJumpStatements:Staging.kt$Staging$for</ID>
     <ID>LoopWithTooManyJumpStatements:SvgPath.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:TransformBox.kt$TransformBox$for</ID>
-    <ID>MagicNumber:Accessibility.kt$0.05f</ID>
-    <ID>MagicNumber:AndroidSpeech.kt$AndroidSpeech$0.5f</ID>
-    <ID>MagicNumber:AndroidSpeech.kt$AndroidSpeech$3f</ID>
-    <ID>MagicNumber:App.kt$0.5f</ID>
-    <ID>MagicNumber:App.kt$100</ID>
-    <ID>MagicNumber:App.kt$20f</ID>
-    <ID>MagicNumber:App.kt$4f</ID>
-    <ID>MagicNumber:ArtCanvas.kt$0.05</ID>
-    <ID>MagicNumber:ArtCanvas.kt$CanvasView$0.01f</ID>
-    <ID>MagicNumber:ArtCanvas.kt$CanvasView$64f</ID>
-    <ID>MagicNumber:BordersDialog.kt$0.5f</ID>
-    <ID>MagicNumber:BordersDialog.kt$6</ID>
-    <ID>MagicNumber:ChartData.kt$ChartTable.Companion$3</ID>
-    <ID>MagicNumber:CinteropSession.kt$CinteropSession$4</ID>
-    <ID>MagicNumber:CommandParams.kt$3</ID>
-    <ID>MagicNumber:CommandParams.kt$4</ID>
-    <ID>MagicNumber:CommandParams.kt$6</ID>
-    <ID>MagicNumber:Commands.kt$12</ID>
-    <ID>MagicNumber:CommentsPane.kt$1000</ID>
-    <ID>MagicNumber:DesktopWindows.kt$DesktopWindows.&lt;no name provided&gt;$3</ID>
-    <ID>MagicNumber:Dialogs.kt$16</ID>
-    <ID>MagicNumber:Dialogs.kt$6</ID>
-    <ID>MagicNumber:DropCapDialog.kt$10</ID>
-    <ID>MagicNumber:DropCapDialog.kt$1584f</ID>
-    <ID>MagicNumber:FindBar.kt$1_000_000</ID>
-    <ID>MagicNumber:FontDialog.kt$100f</ID>
-    <ID>MagicNumber:FormDefaults.kt$100</ID>
-    <ID>MagicNumber:FormDefaults.kt$100.0</ID>
-    <ID>MagicNumber:FormatState.kt$16</ID>
-    <ID>MagicNumber:I18n.kt$3</ID>
-    <ID>MagicNumber:JnaSession.kt$JnaSession$4</ID>
-    <ID>MagicNumber:KeptCustomization.kt$KeptCustomization.Companion$1000</ID>
-    <ID>MagicNumber:KeptView.kt$KeptView$100f</ID>
-    <ID>MagicNumber:KeptView.kt$KeptView.Companion$0.1f</ID>
-    <ID>MagicNumber:KeptView.kt$KeptView.Companion$5f</ID>
-    <ID>MagicNumber:Keytips.kt$26</ID>
-    <ID>MagicNumber:Keytips.kt$7</ID>
-    <ID>MagicNumber:Keytips.kt$8</ID>
-    <ID>MagicNumber:LaneTimeline.kt$10</ID>
-    <ID>MagicNumber:LaneTimeline.kt$60</ID>
-    <ID>MagicNumber:LocalFiles.ios.kt$1000</ID>
-    <ID>MagicNumber:LocalFiles.ios.kt$Sha256$32</ID>
-    <ID>MagicNumber:LocalFiles.kt$0xff</ID>
-    <ID>MagicNumber:LocalFiles.kt$16</ID>
-    <ID>MagicNumber:Main.kt$150</ID>
-    <ID>MagicNumber:MenuBar.kt$MenuBridge$300</ID>
-    <ID>MagicNumber:NavPane.kt$9</ID>
-    <ID>MagicNumber:Numbers.kt$10</ID>
-    <ID>MagicNumber:Numbers.kt$9</ID>
-    <ID>MagicNumber:PageMouse.kt$3</ID>
-    <ID>MagicNumber:PageMouse.kt$ClickCounter$3</ID>
-    <ID>MagicNumber:PagePlan.kt$PageStrips$4</ID>
-    <ID>MagicNumber:ParagraphDialog.kt$0.5f</ID>
-    <ID>MagicNumber:ParagraphDialog.kt$1584f</ID>
-    <ID>MagicNumber:ParagraphDialog.kt$5f</ID>
-    <ID>MagicNumber:PenPose.android.kt$1.5</ID>
-    <ID>MagicNumber:PenPose.android.kt$180.0</ID>
-    <ID>MagicNumber:PenPose.android.kt$90f</ID>
-    <ID>MagicNumber:PictureRibbon.kt$100f</ID>
-    <ID>MagicNumber:PictureRibbon.kt$3</ID>
-    <ID>MagicNumber:PictureRibbon.kt$4</ID>
-    <ID>MagicNumber:PictureRibbon.kt$95</ID>
-    <ID>MagicNumber:PictureRibbon.kt$95f</ID>
-    <ID>MagicNumber:Platform.ios.kt$1000</ID>
-    <ID>MagicNumber:PlatformServices.ios.kt$4</ID>
-    <ID>MagicNumber:PlatformServices.jvm.kt$4</ID>
-    <ID>MagicNumber:PlatformServices.jvm.kt$FittedPages$180</ID>
-    <ID>MagicNumber:Plurals.kt$PluralRule$100</ID>
-    <ID>MagicNumber:PosixFiles.kt$16</ID>
-    <ID>MagicNumber:PosixFiles.kt$FileInput$0xff</ID>
-    <ID>MagicNumber:PrintOptions.kt$PrintOptions$999</ID>
-    <ID>MagicNumber:Recents.kt$30</ID>
-    <ID>MagicNumber:Recents.kt$365</ID>
-    <ID>MagicNumber:Recents.kt$86_400_000L</ID>
-    <ID>MagicNumber:SafeCopy.kt$16</ID>
-    <ID>MagicNumber:SaveFlow.kt$20</ID>
-    <ID>MagicNumber:ShapePanes.kt$100f</ID>
-    <ID>MagicNumber:ShapePanes.kt$72f</ID>
-    <ID>MagicNumber:ShapeRibbon.kt$72f</ID>
-    <ID>MagicNumber:Shortcuts.kt$0xFFFF</ID>
-    <ID>MagicNumber:SidePanes.kt$10</ID>
-    <ID>MagicNumber:Staging.kt$Staging$13</ID>
-    <ID>MagicNumber:Staging.kt$Staging$16</ID>
-    <ID>MagicNumber:Staging.kt$Staging$8</ID>
-    <ID>MagicNumber:Staging.kt$Staging$9</ID>
-    <ID>MagicNumber:StylesDialog.kt$10</ID>
-    <ID>MagicNumber:StylesDialog.kt$10f</ID>
-    <ID>MagicNumber:StylesDialog.kt$1584f</ID>
-    <ID>MagicNumber:TableDialogs.kt$3</ID>
-    <ID>MagicNumber:TableDialogs.kt$4</ID>
-    <ID>MagicNumber:TablePen.kt$6f</ID>
-    <ID>MagicNumber:TableRibbon.kt$10</ID>
-    <ID>MagicNumber:TableRibbon.kt$100</ID>
-    <ID>MagicNumber:TableRibbon.kt$100f</ID>
-    <ID>MagicNumber:TableRibbon.kt$72f</ID>
-    <ID>MagicNumber:TabsDialog.kt$0.001f</ID>
-    <ID>MagicNumber:UsersFiles.ios.kt$BytesInput$0xff</ID>
-    <ID>MagicNumber:ViewState.kt$1.5f</ID>
-    <ID>MagicNumber:ViewState.kt$255</ID>
-    <ID>MagicNumber:ViewState.kt$3</ID>
-    <ID>MagicNumber:ViewState.kt$72f</ID>
-    <ID>MagicNumber:ZoomDialog.kt$100</ID>
     <ID>NestedBlockDepth:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
     <ID>NestedBlockDepth:CommandParams.kt$internal fun matchingClose(s: String, open: Int): Int</ID>
     <ID>NestedBlockDepth:CommandParams.kt$internal fun splitTopLevel(s: String, sep: Char): List&lt;String&gt;</ID>

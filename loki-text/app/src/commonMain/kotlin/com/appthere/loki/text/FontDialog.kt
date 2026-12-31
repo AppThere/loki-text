@@ -85,6 +85,9 @@ internal fun fontFormFrom(state: JsonObject): FontForm = FontForm(
     spacing = sizeText((state["spacing"] as? JsonPrimitive)?.floatOrNull ?: 0f),
 )
 
+/** The most the space between characters may grow or shrink, in points. */
+private const val MAX_CHAR_SPACING = 100f
+
 /**
  * The `format.set` props for what the user changed between [start] and [now]. Only changed fields
  * are sent, so formatting the dialog can't show (a mixed selection) is left as it is. A size,
@@ -103,7 +106,7 @@ internal fun fontChanges(start: FontForm, now: FontForm): JsonObject = buildJson
     if (now.smallCaps != start.smallCaps) put("smallCaps", now.smallCaps)
     if (now.caps != start.caps) put("caps", now.caps)
     if (now.hidden != start.hidden) put("hidden", now.hidden)
-    if (now.spacing.trim() != start.spacing.trim()) now.spacing.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put("spacing", it.coerceIn(-100f, 100f)) }
+    if (now.spacing.trim() != start.spacing.trim()) now.spacing.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put("spacing", it.coerceIn(-MAX_CHAR_SPACING, MAX_CHAR_SPACING)) }
     if (now.color.trim().lowercase() != start.color.trim().lowercase()) {
         val c = now.color.trim()
         if (c.equals("auto", ignoreCase = true)) put("color", "Auto")

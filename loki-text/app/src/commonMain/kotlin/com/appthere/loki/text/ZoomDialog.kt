@@ -39,7 +39,7 @@ internal data class ZoomForm(val fit: String = "", val percent: String = "100")
 internal fun zoomFormFrom(view: JsonObject): ZoomForm {
     val zoom = (view["zoom"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it > 0f } ?: 1f
     val fit = (view["fit"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-    return ZoomForm(fit.takeIf { f -> ZOOM_FITS.any { it.first == f } }.orEmpty(), (zoom * 100).roundToInt().toString())
+    return ZoomForm(fit.takeIf { f -> ZOOM_FITS.any { it.first == f } }.orEmpty(), (zoom * PERCENT).roundToInt().toString())
 }
 
 /** The `view.zoom` params for [f]; null while the percentage isn't a whole number in [range], what this app draws. */

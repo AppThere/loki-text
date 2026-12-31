@@ -52,6 +52,9 @@ private class DocWindow(val id: Int, val path: String?)
 /** Height of the title bar the app draws, in dp. */
 private const val TITLE_BAR_DP = 40f
 
+/** How long the custom title bar is given to lay out before its insets are read, in milliseconds. */
+private const val TITLE_BAR_SETTLE_MS = 150L
+
 fun main() {
     nameMacApplication("Loki Text")
     lokiApplication()
@@ -106,7 +109,7 @@ private fun lokiApplication() = application {
             val installed = remember(window) { if (ownFrame) null else installCustomTitleBar(window, TITLE_BAR_DP) }
             var insets by remember { mutableStateOf(0f to 0f) }
             LaunchedEffect(installed, windowState.placement) {
-                if (installed != null) { delay(150); insets = installed.leftInset to installed.rightInset }
+                if (installed != null) { delay(TITLE_BAR_SETTLE_MS); insets = installed.leftInset to installed.rightInset }
             }
             // Linux has no system caption buttons in a custom bar, so the app draws them.
             val ownButtons = System.getProperty("os.name").orEmpty().startsWith("Linux")
