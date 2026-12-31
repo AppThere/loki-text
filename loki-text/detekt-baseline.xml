@@ -2,7 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>LongMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
     <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
   </CurrentIssues>
 </SmellBaseline>
