@@ -78,53 +78,14 @@ internal fun weightText(pt: Float): String = if (pt == pt.toInt().toFloat()) "${
 fun ShapeGroup(name: String, env: RibbonEnv) {
     var dialog by remember { mutableStateOf<InsertDialog?>(null) }
     dialog?.let { d -> InsertDialogView(d, { p -> dialog = null; env.onRunWith(d.command, p) }, { dialog = null }) }
-    // The outline's colour and weight are sent together, so the last choice of each is kept.
-    var outlineColor by remember { mutableStateOf<String?>("000000") }
-    var outlineWeight by remember { mutableStateOf(1f) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when (name) {
             "Insert Shapes" -> IconMenuButton("shape.change", env.label("shape.change", "Change Shape"), SHAPES.map { it.first }, null, env.reason("shape.change"), ButtonSize.Big) { i ->
                 val kind = SHAPES.getOrNull(i)?.second ?: return@IconMenuButton
                 env.onRunWith("shape.change", obj { put("kind", kind) })
             }
-            "Shape Styles" -> {
-                Column {
-                    ColorSplitButton("shape.fill", env.label("shape.fill", "Shape Fill"), FONT_COLORS, FONT_COLORS[4], "No Fill", env.reason("shape.fill"), custom = true) { c ->
-                        env.onRunWith("shape.fill", fillParams(c))
-                    }
-                    ColorSplitButton("shape.outline", env.label("shape.outline", "Shape Outline"), FONT_COLORS, FONT_COLORS[9], "No Outline", env.reason("shape.outline"), custom = true) { c ->
-                        outlineColor = c
-                        env.onRunWith("shape.outline", outlineParams(c, outlineWeight))
-                    }
-                    IconMenuButton("app.shapeWeight", "Weight", OUTLINE_WEIGHTS.map(::weightText), weightText(outlineWeight), env.reason("shape.outline"), ButtonSize.Labeled) { i ->
-                        val w = OUTLINE_WEIGHTS.getOrNull(i) ?: return@IconMenuButton
-                        outlineWeight = w
-                        env.onRunWith("shape.outline", outlineParams(outlineColor, w))
-                    }
-                }
-                IconMenuButton("shape.effects", env.label("shape.effects", "Shape Effects"), SHAPE_EFFECTS.map { it.first }, null, env.reason("shape.effects"), ButtonSize.Big) { i ->
-                    val p = SHAPE_EFFECTS.getOrNull(i)?.second ?: return@IconMenuButton
-                    env.onRunWith("shape.effects", p)
-                }
-            }
-            "Decorative Text Styles" -> {
-                IconMenuButton("wordArt.style", env.label("wordArt.style", "Decorative Text Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
-                    val s = WORDART_STYLES.getOrNull(i)?.second ?: return@IconMenuButton
-                    env.onRunWith("wordArt.style", obj { put("style", s) })
-                }
-                Column {
-                    ColorSplitButton("wordArt.textFill", env.label("wordArt.textFill", "Text Fill"), FONT_COLORS, FONT_COLORS[9], "No Fill", env.reason("wordArt.textFill"), custom = true) { c ->
-                        env.onRunWith("wordArt.textFill", obj { if (c == null) put("fill", "none") else put("fill", c) })
-                    }
-                    ColorSplitButton("wordArt.textOutline", env.label("wordArt.textOutline", "Text Outline"), FONT_COLORS, FONT_COLORS[9], "No Outline", env.reason("wordArt.textOutline"), custom = true) { c ->
-                        env.onRunWith("wordArt.textOutline", if (c == null) obj { put("outline", "none") } else obj { put("color", c) })
-                    }
-                    IconMenuButton("wordArt.transform", env.label("wordArt.transform", "Transform"), WORDART_TRANSFORMS.map { it.first }, null, env.reason("wordArt.transform"), ButtonSize.Labeled) { i ->
-                        val t = WORDART_TRANSFORMS.getOrNull(i)?.second ?: return@IconMenuButton
-                        env.onRunWith("wordArt.transform", obj { put("preset", t) })
-                    }
-                }
-            }
+            "Shape Styles" -> ShapeStylesGroup(env)
+            "Decorative Text Styles" -> TextStylesGroup(env)
             "Text" -> Column {
                 IconMenuButton("shape.textDirection", env.label("shape.textDirection", "Text Direction"), TEXT_DIRECTIONS.map { it.first }, null, env.reason("shape.textDirection"), ButtonSize.Labeled) { i ->
                     val d = TEXT_DIRECTIONS.getOrNull(i)?.second ?: return@IconMenuButton
@@ -139,6 +100,53 @@ fun ShapeGroup(name: String, env: RibbonEnv) {
                 dialog = InsertDialog.AltText
             }
             "Arrange" -> ArrangeGroup(env, emptyList())
+        }
+    }
+}
+
+/** The Shape Styles group: fill, outline and effects. */
+@Composable
+private fun ShapeStylesGroup(env: RibbonEnv) {
+    // The outline's colour and weight are sent together, so the last choice of each is kept.
+    var outlineColor by remember { mutableStateOf<String?>("000000") }
+    var outlineWeight by remember { mutableStateOf(1f) }
+    Column {
+        ColorSplitButton("shape.fill", env.label("shape.fill", "Shape Fill"), FONT_COLORS, FONT_COLORS[4], "No Fill", env.reason("shape.fill"), custom = true) { c ->
+            env.onRunWith("shape.fill", fillParams(c))
+        }
+        ColorSplitButton("shape.outline", env.label("shape.outline", "Shape Outline"), FONT_COLORS, FONT_COLORS[9], "No Outline", env.reason("shape.outline"), custom = true) { c ->
+            outlineColor = c
+            env.onRunWith("shape.outline", outlineParams(c, outlineWeight))
+        }
+        IconMenuButton("app.shapeWeight", "Weight", OUTLINE_WEIGHTS.map(::weightText), weightText(outlineWeight), env.reason("shape.outline"), ButtonSize.Labeled) { i ->
+            val w = OUTLINE_WEIGHTS.getOrNull(i) ?: return@IconMenuButton
+            outlineWeight = w
+            env.onRunWith("shape.outline", outlineParams(outlineColor, w))
+        }
+    }
+    IconMenuButton("shape.effects", env.label("shape.effects", "Shape Effects"), SHAPE_EFFECTS.map { it.first }, null, env.reason("shape.effects"), ButtonSize.Big) { i ->
+        val p = SHAPE_EFFECTS.getOrNull(i)?.second ?: return@IconMenuButton
+        env.onRunWith("shape.effects", p)
+    }
+}
+
+/** The Decorative Text Styles group: a style, and the text's fill, outline and shape. */
+@Composable
+private fun TextStylesGroup(env: RibbonEnv) {
+    IconMenuButton("wordArt.style", env.label("wordArt.style", "Decorative Text Styles"), WORDART_STYLES.map { it.first }, null, env.reason("wordArt.style"), ButtonSize.Big) { i ->
+        val s = WORDART_STYLES.getOrNull(i)?.second ?: return@IconMenuButton
+        env.onRunWith("wordArt.style", obj { put("style", s) })
+    }
+    Column {
+        ColorSplitButton("wordArt.textFill", env.label("wordArt.textFill", "Text Fill"), FONT_COLORS, FONT_COLORS[9], "No Fill", env.reason("wordArt.textFill"), custom = true) { c ->
+            env.onRunWith("wordArt.textFill", obj { if (c == null) put("fill", "none") else put("fill", c) })
+        }
+        ColorSplitButton("wordArt.textOutline", env.label("wordArt.textOutline", "Text Outline"), FONT_COLORS, FONT_COLORS[9], "No Outline", env.reason("wordArt.textOutline"), custom = true) { c ->
+            env.onRunWith("wordArt.textOutline", if (c == null) obj { put("outline", "none") } else obj { put("color", c) })
+        }
+        IconMenuButton("wordArt.transform", env.label("wordArt.transform", "Transform"), WORDART_TRANSFORMS.map { it.first }, null, env.reason("wordArt.transform"), ButtonSize.Labeled) { i ->
+            val t = WORDART_TRANSFORMS.getOrNull(i)?.second ?: return@IconMenuButton
+            env.onRunWith("wordArt.transform", obj { put("preset", t) })
         }
     }
 }

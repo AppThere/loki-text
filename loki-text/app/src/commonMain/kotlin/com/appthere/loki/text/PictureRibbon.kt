@@ -119,32 +119,7 @@ fun PictureGroup(name: String, env: RibbonEnv) {
     val pic = env.state.picture
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         when (name) {
-            "Adjust" -> {
-                RibbonButton("picture.removeBackground", env.label("picture.removeBackground", "Remove Background"), ButtonSize.Big, disabledReason = env.reason("picture.removeBackground")) {
-                    env.onRunWith("picture.removeBackground", JsonObject(emptyMap()))
-                }
-                Column {
-                    PresetMenu(env, "picture.corrections", "Corrections", CORRECTIONS)
-                    PresetMenu(env, "picture.color", "Color", COLORS)
-                    PresetMenu(env, "picture.effects", "Artistic Effects", EFFECTS.map { (l, e) -> l to params("effect" to e) })
-                }
-                Column {
-                    PresetMenu(env, "picture.transparency", "Transparency", TRANSPARENCIES.map { "$it%" to params("percent" to it) })
-                    RibbonButton("picture.compress", env.label("picture.compress", "Compress Pictures"), ButtonSize.Labeled, disabledReason = env.reason("picture.compress")) {
-                        env.onRunWith("picture.compress", JsonObject(emptyMap()))
-                    }
-                    ChangePictureButton(env)
-                }
-                Column {
-                    RibbonButton("picture.reset", env.label("picture.reset", "Reset Picture"), ButtonSize.Labeled, disabledReason = env.reason("picture.reset")) {
-                        env.onRunWith("picture.reset", JsonObject(emptyMap()))
-                    }
-                    // Recolours one-colour line art (an inserted icon) without redrawing it.
-                    ColorSplitButton("picture.iconColor", env.label("picture.iconColor", "Icon Color"), FONT_COLORS, FONT_COLORS[9], "Black", env.reason("picture.iconColor"), custom = true) { c ->
-                        env.onRunWith("picture.iconColor", buildJsonObject { put("color", c ?: "000000") })
-                    }
-                }
-            }
+            "Adjust" -> AdjustGroup(env)
             "Picture Styles" -> {
                 IconMenuButton("picture.style", env.label("picture.style", "Picture Styles"), PICTURE_STYLES.map { it.first }, null, env.reason("picture.style"), ButtonSize.Big) { i ->
                     val style = PICTURE_STYLES.getOrNull(i)?.second ?: return@IconMenuButton
@@ -158,22 +133,55 @@ fun PictureGroup(name: String, env: RibbonEnv) {
                 if (open) PictureAltTextDialog(pic, { p -> open = false; env.onRunWith("picture.altText", p) }, { open = false })
                 RibbonButton("picture.altText", env.label("picture.altText", "Alt Text"), ButtonSize.Big, disabledReason = env.reason("picture.altText")) { open = true }
             }
-            "Size" -> {
-                var cropping by remember { mutableStateOf(false) }
-                if (cropping) CropDialog(pic?.crop ?: listOf(0f, 0f, 0f, 0f), { p -> cropping = false; env.onRunWith("picture.crop", p) }, { cropping = false })
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    InchField("app.pictureHeight", "Height", pic?.height, env.reason("picture.size")) { pt -> env.onRunWith("picture.size", pictureSizeParams("height", pt)) }
-                    InchField("app.pictureWidth", "Width", pic?.width, env.reason("picture.size")) { pt -> env.onRunWith("picture.size", pictureSizeParams("width", pt)) }
-                }
-                Column {
-                    // Crop puts handles on the picture; the exact amounts are in Crop Values.
-                    RibbonButton("picture.crop", env.label("picture.crop", "Crop"), ButtonSize.Labeled, disabledReason = env.reason("picture.crop")) { env.onRun(CROP_MODE) }
-                    RibbonButton("app.cropValues", "Crop Values…", ButtonSize.Labeled, disabledReason = env.reason("picture.crop")) { cropping = true }
-                    RibbonButton("app.pictureOriginal", "Original Size", ButtonSize.Labeled, disabledReason = env.reason("picture.size")) {
-                        env.onRunWith("picture.size", buildJsonObject { put("original", true) })
-                    }
-                }
-            }
+            "Size" -> PictureSizeGroup(env, pic)
+        }
+    }
+}
+
+/** The Adjust group: background removal, corrections, colour, effects and resetting. */
+@Composable
+private fun AdjustGroup(env: RibbonEnv) {
+    RibbonButton("picture.removeBackground", env.label("picture.removeBackground", "Remove Background"), ButtonSize.Big, disabledReason = env.reason("picture.removeBackground")) {
+        env.onRunWith("picture.removeBackground", JsonObject(emptyMap()))
+    }
+    Column {
+        PresetMenu(env, "picture.corrections", "Corrections", CORRECTIONS)
+        PresetMenu(env, "picture.color", "Color", COLORS)
+        PresetMenu(env, "picture.effects", "Artistic Effects", EFFECTS.map { (l, e) -> l to params("effect" to e) })
+    }
+    Column {
+        PresetMenu(env, "picture.transparency", "Transparency", TRANSPARENCIES.map { "$it%" to params("percent" to it) })
+        RibbonButton("picture.compress", env.label("picture.compress", "Compress Pictures"), ButtonSize.Labeled, disabledReason = env.reason("picture.compress")) {
+            env.onRunWith("picture.compress", JsonObject(emptyMap()))
+        }
+        ChangePictureButton(env)
+    }
+    Column {
+        RibbonButton("picture.reset", env.label("picture.reset", "Reset Picture"), ButtonSize.Labeled, disabledReason = env.reason("picture.reset")) {
+            env.onRunWith("picture.reset", JsonObject(emptyMap()))
+        }
+        // Recolours one-colour line art (an inserted icon) without redrawing it.
+        ColorSplitButton("picture.iconColor", env.label("picture.iconColor", "Icon Color"), FONT_COLORS, FONT_COLORS[9], "Black", env.reason("picture.iconColor"), custom = true) { c ->
+            env.onRunWith("picture.iconColor", buildJsonObject { put("color", c ?: "000000") })
+        }
+    }
+}
+
+/** The Size group: height, width and cropping. */
+@Composable
+private fun PictureSizeGroup(env: RibbonEnv, pic: PictureState?) {
+    var cropping by remember { mutableStateOf(false) }
+    if (cropping) CropDialog(pic?.crop ?: listOf(0f, 0f, 0f, 0f), { p -> cropping = false; env.onRunWith("picture.crop", p) }, { cropping = false })
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        InchField("app.pictureHeight", "Height", pic?.height, env.reason("picture.size")) { pt -> env.onRunWith("picture.size", pictureSizeParams("height", pt)) }
+        InchField("app.pictureWidth", "Width", pic?.width, env.reason("picture.size")) { pt -> env.onRunWith("picture.size", pictureSizeParams("width", pt)) }
+    }
+    Column {
+        // Crop puts handles on the picture; the exact amounts are in Crop Values.
+        RibbonButton("picture.crop", env.label("picture.crop", "Crop"), ButtonSize.Labeled, disabledReason = env.reason("picture.crop")) { env.onRun(CROP_MODE) }
+        RibbonButton("app.cropValues", "Crop Values…", ButtonSize.Labeled, disabledReason = env.reason("picture.crop")) { cropping = true }
+        RibbonButton("app.pictureOriginal", "Original Size", ButtonSize.Labeled, disabledReason = env.reason("picture.size")) {
+            env.onRunWith("picture.size", buildJsonObject { put("original", true) })
         }
     }
 }

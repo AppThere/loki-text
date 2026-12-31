@@ -151,97 +151,109 @@ fun HomeGroup(name: String, env: RibbonEnv) {
                 select.getOrNull(i)?.second?.let(env.onRun)
             }
         }
-        "Font" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                DropdownField(env.format.font.orEmpty(), 160.dp, env.fonts, "Font", env.previews) { f -> env.onRunWith("format.font", buildJsonObject { put("name", f) }) }
-                SizeField(env.format.size) { s -> env.onRunWith("format.size", buildJsonObject { put("size", s) }) }
-                Cmd(env, "format.growFont", "Increase Font Size", ButtonSize.Icon)
-                Cmd(env, "format.shrinkFont", "Decrease Font Size", ButtonSize.Icon)
-                Cmd(env, "format.clear", "Clear All Formatting", ButtonSize.Icon)
-                val cases = listOf("Sentence case." to "sentence", "lowercase" to "lower", "UPPERCASE" to "upper", "Capitalize Each Word" to "title", "tOGGLE cASE" to "toggle")
-                IconMenuButton("format.changeCase", env.label("format.changeCase", "Change Case"), cases.map { it.first }, null, env.reason("format.changeCase")) { i ->
-                    val mode = cases.getOrNull(i)?.second ?: return@IconMenuButton
-                    env.onRunWith("format.changeCase", buildJsonObject { put("mode", mode) })
-                }
+        "Font" -> FontGroup(env)
+        "Paragraph" -> ParagraphGroup(env)
+    }
+}
+
+/** The Font group: face, size, case, emphasis and colours. */
+@Composable
+private fun FontGroup(env: RibbonEnv) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            DropdownField(env.format.font.orEmpty(), 160.dp, env.fonts, "Font", env.previews) { f -> env.onRunWith("format.font", buildJsonObject { put("name", f) }) }
+            SizeField(env.format.size) { s -> env.onRunWith("format.size", buildJsonObject { put("size", s) }) }
+            Cmd(env, "format.growFont", "Increase Font Size", ButtonSize.Icon)
+            Cmd(env, "format.shrinkFont", "Decrease Font Size", ButtonSize.Icon)
+            Cmd(env, "format.clear", "Clear All Formatting", ButtonSize.Icon)
+            val cases = listOf("Sentence case." to "sentence", "lowercase" to "lower", "UPPERCASE" to "upper", "Capitalize Each Word" to "title", "tOGGLE cASE" to "toggle")
+            IconMenuButton("format.changeCase", env.label("format.changeCase", "Change Case"), cases.map { it.first }, null, env.reason("format.changeCase")) { i ->
+                val mode = cases.getOrNull(i)?.second ?: return@IconMenuButton
+                env.onRunWith("format.changeCase", buildJsonObject { put("mode", mode) })
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Cmd(env, "format.bold", "Bold", ButtonSize.Icon)
-                Cmd(env, "format.italic", "Italic", ButtonSize.Icon)
-                Cmd(env, "format.underline", "Underline", ButtonSize.Icon)
-                Cmd(env, "format.strikethrough", "Strikethrough", ButtonSize.Icon)
-                Cmd(env, "format.subscript", "Subscript", ButtonSize.Icon)
-                Cmd(env, "format.superscript", "Superscript", ButtonSize.Icon)
-                Row(Modifier.padding(start = 6.dp)) {
-                    ColorSplitButton(
-                        "format.highlight",
-                        env.label("format.highlight", "Text Highlight Color"),
-                        HIGHLIGHTS,
-                        HIGHLIGHTS.first(),
-                        "No Color",
-                        env.reason("format.highlight"),
-                        checked = env.highlighterColor != null,
-                        toggleable = true,
-                        onFaceClick = env.onHighlightFace,
-                    ) { c ->
-                        val pick = env.onHighlightPick
-                        if (pick != null) pick(c) else env.onRunWith("format.highlight", buildJsonObject { put("color", c ?: "None") })
-                    }
-                    ColorSplitButton("format.color", env.label("format.color", "Font Color"), FONT_COLORS, FONT_COLORS[4], "Automatic", env.reason("format.color"), custom = true) { c ->
-                        env.onRunWith("format.color", buildJsonObject { put("color", c ?: "auto") })
-                    }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cmd(env, "format.bold", "Bold", ButtonSize.Icon)
+            Cmd(env, "format.italic", "Italic", ButtonSize.Icon)
+            Cmd(env, "format.underline", "Underline", ButtonSize.Icon)
+            Cmd(env, "format.strikethrough", "Strikethrough", ButtonSize.Icon)
+            Cmd(env, "format.subscript", "Subscript", ButtonSize.Icon)
+            Cmd(env, "format.superscript", "Superscript", ButtonSize.Icon)
+            Row(Modifier.padding(start = 6.dp)) {
+                ColorSplitButton(
+                    "format.highlight",
+                    env.label("format.highlight", "Text Highlight Color"),
+                    HIGHLIGHTS,
+                    HIGHLIGHTS.first(),
+                    "No Color",
+                    env.reason("format.highlight"),
+                    checked = env.highlighterColor != null,
+                    toggleable = true,
+                    onFaceClick = env.onHighlightFace,
+                ) { c ->
+                    val pick = env.onHighlightPick
+                    if (pick != null) pick(c) else env.onRunWith("format.highlight", buildJsonObject { put("color", c ?: "None") })
+                }
+                ColorSplitButton("format.color", env.label("format.color", "Font Color"), FONT_COLORS, FONT_COLORS[4], "Automatic", env.reason("format.color"), custom = true) { c ->
+                    env.onRunWith("format.color", buildJsonObject { put("color", c ?: "auto") })
                 }
             }
         }
-        "Paragraph" -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val on = env.state.on
-                val none = buildJsonObject { put("off", true) }
-                fun kind(k: String) = buildJsonObject { put("kind", k) }
-                SplitMenuButton(
-                    "para.bullets", env.label("para.bullets", "Bullets"), "para.bullets" in on, env.reason("para.bullets"),
-                    listOf(MenuChoice("Bullet Library")) + BULLET_GLYPHS.map { MenuChoice(it, "para.bullets", kind(it)) } + MenuChoice("None", "para.bullets", none) + MenuChoice("Define New Bullet…", "para.defineBullet"),
-                    onClick = { env.onRun("para.bullets") },
-                ) { c -> env.onRunWith(c.command, c.params) }
-                SplitMenuButton(
-                    "para.numbering", env.label("para.numbering", "Numbering"), "para.numbering" in on, env.reason("para.numbering"),
-                    NUMBERINGS.map { p -> MenuChoice(p.label, "para.numbering", kind(p.kind), checked = env.format.numbering == p.kind) } +
-                        listOf(MenuChoice("Restart at 1", "para.restartNumbering"), MenuChoice("Set Numbering Value…", "para.setNumberingValue"), MenuChoice("Define New Number Format…", "para.defineNumber"), MenuChoice("None", "para.numbering", none)),
-                    onClick = { env.onRun("para.numbering") },
-                ) { c -> env.onRunWith(c.command, c.params) }
-                SplitMenuButton(
-                    "para.multilevel", env.label("para.multilevel", "Multilevel List"), "para.multilevel" in on, env.reason("para.multilevel"),
-                    listOf(MenuChoice("1.  1.1.  1.1.1.", "para.multilevel", kind("legal")), MenuChoice("I.  A.  1.  a.", "para.multilevel", kind("outline")), MenuChoice("Linked to headings")) +
-                        MULTILEVEL_PRESETS.map { (l, p) -> MenuChoice(l, "list.multilevelPreset", buildJsonObject { put("preset", p) }) } + MenuChoice("Define New Multilevel List…", "list.define"),
-                    onClick = { env.onRun("para.multilevel") },
-                ) { c -> env.onRunWith(c.command, c.params) }
-                Row(Modifier.padding(start = 6.dp)) {
-                    Cmd(env, "para.outdent", "Decrease Indent", ButtonSize.Icon)
-                    Cmd(env, "para.indent", "Increase Indent", ButtonSize.Icon)
-                }
-                Row(Modifier.padding(start = 6.dp)) {
-                    IconMenuButton("para.sort", env.label("para.sort", "Sort"), listOf("A to Z", "Z to A"), null, env.reason("para.sort")) { i ->
-                        env.onRunWith("para.sort", buildJsonObject { put("descending", i == 1) })
-                    }
-                    Cmd(env, "view.marks", "Show/Hide ¶", ButtonSize.Icon)
-                }
+    }
+}
+
+/** The Paragraph group: lists, indents, sorting, alignment, spacing, borders and shading. */
+@Composable
+private fun ParagraphGroup(env: RibbonEnv) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val on = env.state.on
+            val none = buildJsonObject { put("off", true) }
+            fun kind(k: String) = buildJsonObject { put("kind", k) }
+            SplitMenuButton(
+                "para.bullets", env.label("para.bullets", "Bullets"), "para.bullets" in on, env.reason("para.bullets"),
+                listOf(MenuChoice("Bullet Library")) + BULLET_GLYPHS.map { MenuChoice(it, "para.bullets", kind(it)) } + MenuChoice("None", "para.bullets", none) + MenuChoice("Define New Bullet…", "para.defineBullet"),
+                onClick = { env.onRun("para.bullets") },
+            ) { c -> env.onRunWith(c.command, c.params) }
+            SplitMenuButton(
+                "para.numbering", env.label("para.numbering", "Numbering"), "para.numbering" in on, env.reason("para.numbering"),
+                NUMBERINGS.map { p -> MenuChoice(p.label, "para.numbering", kind(p.kind), checked = env.format.numbering == p.kind) } +
+                    listOf(MenuChoice("Restart at 1", "para.restartNumbering"), MenuChoice("Set Numbering Value…", "para.setNumberingValue"), MenuChoice("Define New Number Format…", "para.defineNumber"), MenuChoice("None", "para.numbering", none)),
+                onClick = { env.onRun("para.numbering") },
+            ) { c -> env.onRunWith(c.command, c.params) }
+            SplitMenuButton(
+                "para.multilevel", env.label("para.multilevel", "Multilevel List"), "para.multilevel" in on, env.reason("para.multilevel"),
+                listOf(MenuChoice("1.  1.1.  1.1.1.", "para.multilevel", kind("legal")), MenuChoice("I.  A.  1.  a.", "para.multilevel", kind("outline")), MenuChoice("Linked to headings")) +
+                    MULTILEVEL_PRESETS.map { (l, p) -> MenuChoice(l, "list.multilevelPreset", buildJsonObject { put("preset", p) }) } + MenuChoice("Define New Multilevel List…", "list.define"),
+                onClick = { env.onRun("para.multilevel") },
+            ) { c -> env.onRunWith(c.command, c.params) }
+            Row(Modifier.padding(start = 6.dp)) {
+                Cmd(env, "para.outdent", "Decrease Indent", ButtonSize.Icon)
+                Cmd(env, "para.indent", "Increase Indent", ButtonSize.Icon)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Cmd(env, "para.alignLeft", "Align Left", ButtonSize.Icon)
-                Cmd(env, "para.alignCenter", "Center", ButtonSize.Icon)
-                Cmd(env, "para.alignRight", "Align Right", ButtonSize.Icon)
-                Cmd(env, "para.justify", "Justify", ButtonSize.Icon)
-                Row(Modifier.padding(start = 6.dp)) {
-                    IconMenuButton(
-                        "para.lineSpacing", env.label("para.lineSpacing", "Line and Paragraph Spacing"),
-                        LINE_SPACINGS.map { spacingText(it) }, LINE_SPACINGS.firstOrNull { sameNumber(env.state.layout.lineSpacing, it) }?.let { spacingText(it) }, env.reason("para.lineSpacing"),
-                    ) { i ->
-                        val v = LINE_SPACINGS.getOrNull(i) ?: return@IconMenuButton
-                        env.onRunWith("para.lineSpacing", buildJsonObject { put("value", v) })
-                    }
-                    BordersButton(env)
-                    ColorSplitButton("para.shading", env.label("para.shading", "Shading"), SHADINGS, SHADINGS.first(), "No Color", env.reason("para.shading"), custom = true) { c ->
-                        env.onRunWith("para.shading", buildJsonObject { if (c == null) put("color", JsonNull) else put("color", c) })
-                    }
+            Row(Modifier.padding(start = 6.dp)) {
+                IconMenuButton("para.sort", env.label("para.sort", "Sort"), listOf("A to Z", "Z to A"), null, env.reason("para.sort")) { i ->
+                    env.onRunWith("para.sort", buildJsonObject { put("descending", i == 1) })
+                }
+                Cmd(env, "view.marks", "Show/Hide ¶", ButtonSize.Icon)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Cmd(env, "para.alignLeft", "Align Left", ButtonSize.Icon)
+            Cmd(env, "para.alignCenter", "Center", ButtonSize.Icon)
+            Cmd(env, "para.alignRight", "Align Right", ButtonSize.Icon)
+            Cmd(env, "para.justify", "Justify", ButtonSize.Icon)
+            Row(Modifier.padding(start = 6.dp)) {
+                IconMenuButton(
+                    "para.lineSpacing", env.label("para.lineSpacing", "Line and Paragraph Spacing"),
+                    LINE_SPACINGS.map { spacingText(it) }, LINE_SPACINGS.firstOrNull { sameNumber(env.state.layout.lineSpacing, it) }?.let { spacingText(it) }, env.reason("para.lineSpacing"),
+                ) { i ->
+                    val v = LINE_SPACINGS.getOrNull(i) ?: return@IconMenuButton
+                    env.onRunWith("para.lineSpacing", buildJsonObject { put("value", v) })
+                }
+                BordersButton(env)
+                ColorSplitButton("para.shading", env.label("para.shading", "Shading"), SHADINGS, SHADINGS.first(), "No Color", env.reason("para.shading"), custom = true) { c ->
+                    env.onRunWith("para.shading", buildJsonObject { if (c == null) put("color", JsonNull) else put("color", c) })
                 }
             }
         }
