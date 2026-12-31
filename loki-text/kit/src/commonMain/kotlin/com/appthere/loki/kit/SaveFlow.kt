@@ -200,11 +200,12 @@ private suspend fun writeAndSend(
             }
             var abandon: () -> Unit = {}
             if (savesDocument(command, params) && target != null) abandon = prepare(target) ?: return@withContext null
+            // On any failure, cancellation included, the prepared copy is abandoned and the failure goes on.
+            var ran = false
             val result = try {
-                engine.execute(command, params)
-            } catch (e: Throwable) {
-                abandon()
-                throw e
+                engine.execute(command, params).also { ran = true }
+            } finally {
+                if (!ran) abandon()
             }
             val answer = result as? JsonObject
             val wrote = listOf("saved", "exported").none { (answer?.get(it) as? JsonPrimitive)?.booleanOrNull == false }

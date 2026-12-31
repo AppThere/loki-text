@@ -170,7 +170,7 @@ fun buildList(item: ParamShape, texts: List<String>): Result<JsonArray?> = runCa
                 is ParamShape.Grid -> buildGrid(item, gridTexts(parseJsonOrNull(t))).getOrThrow()
             }
         } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("Item ${i + 1}: ${e.message}")
+            throw IllegalArgumentException("Item ${i + 1}: ${e.message}", e)
         }
     }
     if (out.isEmpty()) null else JsonArray(out)

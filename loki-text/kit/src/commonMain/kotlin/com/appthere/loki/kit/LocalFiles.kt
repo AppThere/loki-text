@@ -81,20 +81,8 @@ inline fun <T> Lock.held(block: () -> T): T {
  * Closes [this] after [block], as Kotlin's `use` does: a failure to close is thrown when [block] worked, and set beside
  * [block]'s own failure when it didn't. Closing is part of writing: a provider may only report a failure then.
  */
-internal inline fun <T> ByteInput.useInput(block: (ByteInput) -> T): T = closing({ close() }) { block(this) }
-internal inline fun <T> ByteOutput.useOutput(block: (ByteOutput) -> T): T = closing({ close() }) { block(this) }
-
-@PublishedApi
-internal inline fun <T> closing(close: () -> Unit, block: () -> T): T {
-    val result = try {
-        block()
-    } catch (e: Throwable) {
-        try { close() } catch (c: Throwable) { e.addSuppressed(c) }
-        throw e
-    }
-    close()
-    return result
-}
+internal inline fun <T> ByteInput.useInput(block: (ByteInput) -> T): T = AutoCloseable { close() }.use { block(this) }
+internal inline fun <T> ByteOutput.useOutput(block: (ByteOutput) -> T): T = AutoCloseable { close() }.use { block(this) }
 
 /** Copies all of [this] to [out]. */
 internal fun ByteInput.copyInto(out: ByteOutput) {

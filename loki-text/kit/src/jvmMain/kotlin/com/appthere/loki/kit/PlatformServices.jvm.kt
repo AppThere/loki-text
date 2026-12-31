@@ -3,12 +3,14 @@ package com.appthere.loki.kit
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.EventQueue
+import java.awt.HeadlessException
 import java.awt.Toolkit
 import java.awt.print.PageFormat
 import java.awt.print.Pageable
 import java.awt.print.Paper
 import java.awt.print.Printable
 import java.awt.print.PrinterAbortException
+import java.awt.print.PrinterException
 import java.awt.print.PrinterJob
 import javax.print.attribute.HashPrintRequestAttributeSet
 import javax.print.attribute.PrintRequestAttributeSet
@@ -24,6 +26,7 @@ import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -56,9 +59,15 @@ internal fun printThroughDialog(file: File, jobName: String, job: PrinterJob): S
         }
     }
     null
-} catch (e: PrinterAbortException) {
+} catch (_: PrinterAbortException) {
+    // Cancelled while printing, which is not a failure.
     null
-} catch (e: Exception) {
+} catch (e: PrinterException) {
+    couldNotPrint(e)
+} catch (e: IOException) {
+    // The PDF could not be read.
+    couldNotPrint(e)
+} catch (e: HeadlessException) {
     couldNotPrint(e)
 }
 
@@ -111,7 +120,10 @@ private fun openToPrint(file: File): String? {
             else -> return tr("This system has no print handler")
         }
         null
-    } catch (e: Exception) {
+    } catch (e: IOException) {
+        // No application is set up to print or open a PDF.
+        couldNotPrint(e)
+    } catch (e: SecurityException) {
         couldNotPrint(e)
     }
 }
