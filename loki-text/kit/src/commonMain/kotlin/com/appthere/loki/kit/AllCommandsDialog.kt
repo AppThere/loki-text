@@ -79,20 +79,7 @@ fun AllCommandsDialog(
                     }
                 }
                 HorizontalDivider()
-                val rows = remember(query, section, listed) {
-                    val out = ArrayList<CommandRow>()
-                    val q = query.trim()
-                    val hits = if (q.isEmpty()) listed.filter { it.tab.ifEmpty { "Other" } == section } else listed.filter { matchesQuery(it, q) }
-                    // Grouped under the place each is found: the group on a tab, the whole path in a search.
-                    val places = hits.groupBy { if (q.isEmpty()) it.path.drop(1).joinToString(" › ").ifEmpty { displayTab(it.tab) } else displayPlace(it.location) }
-                    // Groups in the order the app's ribbon shows them (the engine lists them by first command); the sort is stable.
-                    val ordered = if (q.isEmpty()) places.entries.sortedBy { e -> groupRank(section, e.key.substringBefore(" › ")) } else places.entries
-                    for ((place, group) in ordered) {
-                        out += CommandRow(place, null)
-                        group.mapTo(out) { CommandRow(null, it) }
-                    }
-                    out
-                }
+                val rows = remember(query, section, listed) { commandRows(listed, query.trim(), section, groupRank) }
                 if (rows.isEmpty()) Text(kt("No command matches."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(16.dp))
                 LazyColumn(Modifier.weight(1f)) {
                     items(rows) { r ->
@@ -100,27 +87,47 @@ fun AllCommandsDialog(
                         if (c == null) {
                             Text(r.heading.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
                         } else {
-                            val why = disabled[c.id]
-                            Row(Modifier.fillMaxWidth().clickable(enabled = why == null) { onDismiss(); onRun(c.id) }.padding(start = 16.dp, end = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(28.dp), contentAlignment = Alignment.CenterStart) { icon(c.id) }
-                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                                    Text(
-                                        (if (c.id in on) "✓ " else "") + c.label + (if (c.needsInput) "…" else ""),
-                                        style = MaterialTheme.typography.bodyMedium, color = if (why == null) Color.Unspecified else MaterialTheme.colorScheme.outline,
-                                    )
-                                    if (why != null) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                }
-                                if (c.shortcut.isNotEmpty()) Text(displayShortcut(c.shortcut), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                                // Optional values: the command runs as it is, and this opens its form.
-                                if (!c.needsInput && c.hasParams) {
-                                    IconButton(onClick = { onDismiss(); onOptions(c.id) }, enabled = why == null, modifier = Modifier.size(36.dp)) {
-                                        Icon(Lucide.SlidersHorizontal, contentDescription = "${c.label} options", modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
+                            CommandItem(c, disabled[c.id], c.id in on, icon, { onDismiss(); onRun(c.id) }) { onDismiss(); onOptions(c.id) }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The rows to list: [section]'s commands under their groups, or, for a query [q], the matches under their places. */
+private fun commandRows(listed: List<CommandInfo>, q: String, section: String, groupRank: (section: String, group: String) -> Int): List<CommandRow> {
+    val out = ArrayList<CommandRow>()
+    val hits = if (q.isEmpty()) listed.filter { it.tab.ifEmpty { "Other" } == section } else listed.filter { matchesQuery(it, q) }
+    // Grouped under the place each is found: the group on a tab, the whole path in a search.
+    val places = hits.groupBy { if (q.isEmpty()) it.path.drop(1).joinToString(" › ").ifEmpty { displayTab(it.tab) } else displayPlace(it.location) }
+    // Groups in the order the app's ribbon shows them (the engine lists them by first command); the sort is stable.
+    val ordered = if (q.isEmpty()) places.entries.sortedBy { e -> groupRank(section, e.key.substringBefore(" › ")) } else places.entries
+    for ((place, group) in ordered) {
+        out += CommandRow(place, null)
+        group.mapTo(out) { CommandRow(null, it) }
+    }
+    return out
+}
+
+/** A command's row: its icon, name, shortcut and, for optional values, a button opening its form; [why] greys it out. */
+@Composable
+private fun CommandItem(c: CommandInfo, why: String?, checked: Boolean, icon: @Composable (id: String) -> Unit, onRun: () -> Unit, onOptions: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = why == null) { onRun() }.padding(start = 16.dp, end = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.CenterStart) { icon(c.id) }
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(
+                (if (checked) "✓ " else "") + c.label + (if (c.needsInput) "…" else ""),
+                style = MaterialTheme.typography.bodyMedium, color = if (why == null) Color.Unspecified else MaterialTheme.colorScheme.outline,
+            )
+            if (why != null) Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        }
+        if (c.shortcut.isNotEmpty()) Text(displayShortcut(c.shortcut), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        // Optional values: the command runs as it is, and this opens its form.
+        if (!c.needsInput && c.hasParams) {
+            IconButton(onClick = onOptions, enabled = why == null, modifier = Modifier.size(36.dp)) {
+                Icon(Lucide.SlidersHorizontal, contentDescription = "${c.label} options", modifier = Modifier.size(16.dp))
             }
         }
     }

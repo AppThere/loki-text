@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +25,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
@@ -101,124 +104,217 @@ fun LaneTimeline(
     /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */
     ruler: (Double, Boolean) -> String = ::rulerLabel,
 ) {
-    val seek by rememberUpdatedState(onSeek)
-    val tap by rememberUpdatedState(onTap)
-    val dragClip by rememberUpdatedState(onDragClip)
+    val seek = rememberUpdatedState(onSeek)
+    val tap = rememberUpdatedState(onTap)
+    val dragClip = rememberUpdatedState(onDragClip)
     // A clip being dragged: which, what the drag does, and by how much so far.
-    var preview by remember { mutableStateOf<Triple<Long, Long, Pair<ClipDrag, Double>>?>(null) }
-    val laneList by rememberUpdatedState(lanes)
-    var perPx by remember { mutableFloatStateOf(0f) }
-    var scroll by remember { mutableFloatStateOf(0f) }
+    var preview by remember { mutableStateOf<ClipPreview?>(null) }
+    val laneList = rememberUpdatedState(lanes)
+    val view = remember { TimelineView() }
     val measurer = rememberTextMeasurer()
     val cs = MaterialTheme.colorScheme
-    val base = Color(0xFF3E7BD4)
     val text = TextStyle(color = cs.onSurface, fontSize = TextUnit(11f, TextUnitType.Sp))
     val maxPerPx = (total.coerceAtLeast(1.0) / 40.0).toFloat().coerceAtLeast(0.01f)
+    val input = TimelineInput(view, laneHeight, laneList, snap) { preview = it }
     Box(modifier.background(cs.background)) {
-        Canvas(
+        TimelineLanes(
             Modifier.fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTransformGestures { centroid, pan, zoom, _ ->
-                        if (perPx <= 0f) return@detectTransformGestures
-                        val at = scroll + centroid.x * perPx
-                        perPx = (perPx / zoom).coerceIn(0.0005f, maxPerPx)
-                        scroll = (at - centroid.x * perPx - pan.x * perPx).coerceAtLeast(0f)
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val e = awaitPointerEvent()
-                            val c = e.changes.firstOrNull() ?: continue
-                            if (e.type == PointerEventType.Scroll && perPx > 0f) {
-                                val d = c.scrollDelta
-                                if (e.keyboardModifiers.isCtrlPressed) {
-                                    val at = scroll + c.position.x * perPx
-                                    perPx = (perPx * (if (d.y > 0) 1.15f else 1 / 1.15f)).coerceIn(0.0005f, maxPerPx)
-                                    scroll = (at - c.position.x * perPx).coerceAtLeast(0f)
-                                } else scroll = (scroll + (d.x + d.y) * 30 * perPx).coerceAtLeast(0f)
-                                c.consume()
-                            }
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectTapGestures { p ->
-                        val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
-                        val at = (scroll + p.x * perPx).toDouble().coerceAtLeast(0.0)
-                        if (p.y < rulerH) { seek(at); return@detectTapGestures }
-                        val lane = laneList.getOrNull(((p.y - rulerH) / laneH).toInt()) ?: return@detectTapGestures
-                        tap(lane, lane.clips.firstOrNull { at >= it.start && at < it.end }, at)
-                    }
-                }
+                .pointerInput(Unit) { with(input) { zoomGestures(maxPerPx) } }
+                .pointerInput(Unit) { with(input) { wheelGestures(maxPerPx) } }
+                .pointerInput(Unit) { with(input) { tapGestures(seek, tap) } }
                 // Innermost, so it sees a press first: one that lands on a clip is a drag of it, and is not the scroll below.
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val dragger = dragClip ?: return@awaitEachGesture
-                        val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
-                        if (down.position.y < rulerH || perPx <= 0f) return@awaitEachGesture
-                        val lane = laneList.getOrNull(((down.position.y - rulerH) / laneH).toInt()) ?: return@awaitEachGesture
-                        val at = (scroll + down.position.x * perPx).toDouble()
-                        val (clip, kind) = hitClip(lane, at, edge = (8.dp.toPx() * perPx).toDouble()) ?: return@awaitEachGesture
-                        var moved = false
-                        var delta = 0.0
-                        var pressed = true
-                        while (pressed) {
-                            val ev = awaitPointerEvent()
-                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                            delta = snapDelta(((ch.position.x - down.position.x) * perPx).toDouble(), snap)
-                            if (!moved && (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                            if (moved) { preview = Triple(lane.id, clip.id, kind to delta); ch.consume() }
-                            pressed = ch.pressed
-                        }
-                        preview = null
-                        if (moved && delta != 0.0) dragger(lane, clip, kind, delta, true)
-                    }
-                },
-        ) {
-            if (perPx <= 0f) perPx = (total.coerceAtLeast(1.0) / size.width.coerceAtLeast(1f)).toFloat()
-            val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
-            fun x(t: Double) = ((t - scroll) / perPx).toFloat()
-            fun label(s: String, at: Offset, style: TextStyle, width: Float = size.width - at.x) {
-                if (at.x < 0f || at.y < 0f || minOf(width, size.height - at.y) < 4f) return
-                drawText(measurer, s, at, style, maxLines = 1, overflow = TextOverflow.Clip, size = Size(width, minOf(20.dp.toPx(), size.height - at.y)))
-            }
-            lanes.forEachIndexed { i, lane ->
-                val top = rulerH + i * laneH
-                drawRect(if (i % 2 == 0) cs.surface else cs.surfaceVariant.copy(alpha = 0.5f), Offset(0f, top), Size(size.width, laneH))
-                if (lane.selected) drawRect(base.copy(alpha = 0.12f), Offset(0f, top), Size(size.width, laneH))
-                drawLine(cs.outlineVariant, Offset(0f, top + laneH), Offset(size.width, top + laneH))
-                for (c in lane.clips) {
-                    val pv = preview?.takeIf { it.first == lane.id && it.second == c.id }?.third
-                    val x0 = x(if (pv?.first == ClipDrag.Move) c.start + pv.second else c.start)
-                    val x1 = x(when (pv?.first) { ClipDrag.Move -> c.end + pv.second; ClipDrag.ResizeEnd -> maxOf(c.end + pv.second, c.start + maxOf(snap, 0.0001)); null -> c.end })
-                    if (x1 < 0 || x0 > size.width) continue
-                    val w = (x1 - x0).coerceAtLeast(2f)
-                    val colour = c.color ?: lane.color ?: base
-                    drawRoundRect(if (c.dim || lane.dim) colour.copy(alpha = 0.35f) else colour, Offset(x0, top + 3.dp.toPx()), Size(w, laneH - 6.dp.toPx()), CornerRadius(3.dp.toPx()))
-                    drawRoundRect(if (c.selected) Color.White else Color.Black.copy(alpha = 0.4f), Offset(x0, top + 3.dp.toPx()), Size(w, laneH - 6.dp.toPx()), CornerRadius(3.dp.toPx()), style = Stroke(if (c.selected) 2.5f else 1f))
-                    label(c.label, Offset(maxOf(x0, 0f) + 5.dp.toPx(), top + 6.dp.toPx()), text.copy(color = Color.White), minOf(x1 - maxOf(x0, 0f) - 8.dp.toPx(), size.width - maxOf(x0, 0f) - 5.dp.toPx()))
-                }
-                label(lane.label, Offset(4.dp.toPx(), top + laneH - 16.dp.toPx()), text.copy(color = cs.onSurfaceVariant), 120.dp.toPx())
-            }
-            drawRect(cs.surfaceVariant, Offset.Zero, Size(size.width, rulerH))
-            val step = steps.firstOrNull { it / perPx >= 70 } ?: steps.last()
-            var s = floor(scroll / step) * step
-            while ((s - scroll) / perPx < size.width) {
-                val px = ((s - scroll) / perPx).toFloat()
-                drawLine(cs.outline, Offset(px, rulerH - 8.dp.toPx()), Offset(px, rulerH))
-                label(ruler(s, step < 1.0), Offset(px + 3.dp.toPx(), 2.dp.toPx()), text.copy(color = cs.onSurfaceVariant))
-                s += step
-            }
-            for (m in marks) {
-                val px = x(m.at)
-                drawLine(Color(0xFFE5A100), Offset(px, rulerH - 10.dp.toPx()), Offset(px, size.height), strokeWidth = 1f)
-                label(m.label, Offset(px + 3.dp.toPx(), rulerH - 16.dp.toPx()), text.copy(color = Color(0xFFE5A100)))
-            }
-            val ph = x(playhead)
-            drawLine(Color(0xFFE5484D), Offset(ph, 0f), Offset(ph, size.height), strokeWidth = 2f)
+                .pointerInput(Unit) { with(input) { clipDragGestures(dragClip) } },
+            lanes, total, view, preview, laneHeight, snap, measurer, text,
+        )
+        TimelineRuler(view, playhead, marks, steps, ruler, measurer, text)
+    }
+}
+
+/** A clip being dragged: its lane's and its own id, what the drag does, and by how much so far. */
+private class ClipPreview(val lane: Long, val clip: Long, val kind: ClipDrag, val delta: Double)
+
+/** Where the timeline is scrolled and zoomed: the time at its left edge, and how much time a pixel spans (0 until it is first drawn). */
+private class TimelineView {
+    var perPx by mutableFloatStateOf(0f)
+    var scroll by mutableFloatStateOf(0f)
+
+    /** Zooms to [next] units a pixel about the point [x] pixels in, keeping that point's time where it is, then pans by [pan] pixels. */
+    fun zoomAbout(x: Float, next: Float, pan: Float = 0f) {
+        val at = scroll + x * perPx
+        perPx = next
+        scroll = (at - x * perPx - pan * perPx).coerceAtLeast(0f)
+    }
+}
+
+/** The finest zoom: this much of the timeline's unit a pixel. */
+private const val MIN_PER_PX = 0.0005f
+
+/** How much one wheel step zooms. */
+private const val WHEEL_ZOOM = 1.15f
+
+/** How many pixels one wheel step scrolls. */
+private const val WHEEL_SCROLL_PX = 30
+
+/** How near a clip's end a press must be to resize it rather than move it. */
+private val CLIP_EDGE = 8.dp
+
+/** The timeline's pointer handling: zooming, scrolling, seeking, tapping lanes and dragging clips. */
+private class TimelineInput(
+    val view: TimelineView,
+    val laneHeight: Dp,
+    val lanes: State<List<TimelineLane>>,
+    val snap: Double,
+    val onPreview: (ClipPreview?) -> Unit,
+) {
+    /** Pinching zooms about the pinch, and a two-finger pan scrolls. */
+    suspend fun PointerInputScope.zoomGestures(maxPerPx: Float) {
+        detectTransformGestures { centroid, pan, zoom, _ ->
+            if (view.perPx <= 0f) return@detectTransformGestures
+            view.zoomAbout(centroid.x, (view.perPx / zoom).coerceIn(MIN_PER_PX, maxPerPx), pan.x)
         }
+    }
+
+    /** The wheel scrolls, or with Ctrl zooms about the pointer. */
+    suspend fun PointerInputScope.wheelGestures(maxPerPx: Float) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent()
+                val c = e.changes.firstOrNull() ?: continue
+                if (e.type == PointerEventType.Scroll && view.perPx > 0f) {
+                    val d = c.scrollDelta
+                    if (e.keyboardModifiers.isCtrlPressed) {
+                        view.zoomAbout(c.position.x, (view.perPx * (if (d.y > 0) WHEEL_ZOOM else 1 / WHEEL_ZOOM)).coerceIn(MIN_PER_PX, maxPerPx))
+                    } else view.scroll = (view.scroll + (d.x + d.y) * WHEEL_SCROLL_PX * view.perPx).coerceAtLeast(0f)
+                    c.consume()
+                }
+            }
+        }
+    }
+
+    /** A tap on the ruler seeks there; one on a lane passes the lane, the clip under it if any, and the time. */
+    suspend fun PointerInputScope.tapGestures(seek: State<(Double) -> Unit>, tap: State<(TimelineLane, TimelineClip?, Double) -> Unit>) {
+        detectTapGestures { p ->
+            val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
+            val at = (view.scroll + p.x * view.perPx).toDouble().coerceAtLeast(0.0)
+            if (p.y < rulerH) { seek.value(at); return@detectTapGestures }
+            val lane = lanes.value.getOrNull(((p.y - rulerH) / laneH).toInt()) ?: return@detectTapGestures
+            tap.value(lane, lane.clips.firstOrNull { at >= it.start && at < it.end }, at)
+        }
+    }
+
+    /** A press on a clip drags it: its body moves it, its end resizes it; the change is passed on when it is let go. */
+    suspend fun PointerInputScope.clipDragGestures(dragClip: State<((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -> Unit)?>) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val dragger = dragClip.value ?: return@awaitEachGesture
+            val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
+            if (down.position.y < rulerH || view.perPx <= 0f) return@awaitEachGesture
+            val lane = lanes.value.getOrNull(((down.position.y - rulerH) / laneH).toInt()) ?: return@awaitEachGesture
+            val at = (view.scroll + down.position.x * view.perPx).toDouble()
+            val (clip, kind) = hitClip(lane, at, edge = (CLIP_EDGE.toPx() * view.perPx).toDouble()) ?: return@awaitEachGesture
+            var moved = false
+            var delta = 0.0
+            var pressed = true
+            while (pressed) {
+                val ev = awaitPointerEvent()
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                delta = snapDelta(((ch.position.x - down.position.x) * view.perPx).toDouble(), snap)
+                if (!moved && (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                if (moved) { onPreview(ClipPreview(lane.id, clip.id, kind, delta)); ch.consume() }
+                pressed = ch.pressed
+            }
+            onPreview(null)
+            if (moved && delta != 0.0) dragger(lane, clip, kind, delta, true)
+        }
+    }
+}
+
+/** Writes [s] at [at], cut off at [width] and the bottom; nothing when there's no room. */
+private fun DrawScope.timelineLabel(measurer: TextMeasurer, s: String, at: Offset, style: TextStyle, width: Float = size.width - at.x) {
+    if (at.x < 0f || at.y < 0f || minOf(width, size.height - at.y) < LABEL_MIN_PX) return
+    drawText(measurer, s, at, style, maxLines = 1, overflow = TextOverflow.Clip, size = Size(width, minOf(LABEL_HEIGHT.toPx(), size.height - at.y)))
+}
+
+/** Less room than this, in pixels, and a label isn't drawn. */
+private const val LABEL_MIN_PX = 4f
+
+/** The most height a label takes. */
+private val LABEL_HEIGHT = 20.dp
+
+/** The lanes, striped, with their clips (a dragged one where the drag puts it) and names. */
+@Composable
+private fun TimelineLanes(
+    modifier: Modifier,
+    lanes: List<TimelineLane>,
+    total: Double,
+    view: TimelineView,
+    preview: ClipPreview?,
+    laneHeight: Dp,
+    snap: Double,
+    measurer: TextMeasurer,
+    text: TextStyle,
+) {
+    val cs = MaterialTheme.colorScheme
+    val base = Color(0xFF3E7BD4)
+    Canvas(modifier) {
+        if (view.perPx <= 0f) view.perPx = (total.coerceAtLeast(1.0) / size.width.coerceAtLeast(1f)).toFloat()
+        val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
+        fun x(t: Double) = ((t - view.scroll) / view.perPx).toFloat()
+        lanes.forEachIndexed { i, lane ->
+            val top = rulerH + i * laneH
+            drawRect(if (i % 2 == 0) cs.surface else cs.surfaceVariant.copy(alpha = 0.5f), Offset(0f, top), Size(size.width, laneH))
+            if (lane.selected) drawRect(base.copy(alpha = 0.12f), Offset(0f, top), Size(size.width, laneH))
+            drawLine(cs.outlineVariant, Offset(0f, top + laneH), Offset(size.width, top + laneH))
+            for (c in lane.clips) {
+                val pv = preview?.takeIf { it.lane == lane.id && it.clip == c.id }
+                val x0 = x(if (pv?.kind == ClipDrag.Move) c.start + pv.delta else c.start)
+                val x1 = x(when (pv?.kind) { ClipDrag.Move -> c.end + pv.delta; ClipDrag.ResizeEnd -> maxOf(c.end + pv.delta, c.start + maxOf(snap, 0.0001)); null -> c.end })
+                if (x1 < 0 || x0 > size.width) continue
+                val w = (x1 - x0).coerceAtLeast(2f)
+                val colour = c.color ?: lane.color ?: base
+                drawRoundRect(if (c.dim || lane.dim) colour.copy(alpha = 0.35f) else colour, Offset(x0, top + 3.dp.toPx()), Size(w, laneH - 6.dp.toPx()), CornerRadius(3.dp.toPx()))
+                drawRoundRect(if (c.selected) Color.White else Color.Black.copy(alpha = 0.4f), Offset(x0, top + 3.dp.toPx()), Size(w, laneH - 6.dp.toPx()), CornerRadius(3.dp.toPx()), style = Stroke(if (c.selected) 2.5f else 1f))
+                timelineLabel(measurer, c.label, Offset(maxOf(x0, 0f) + 5.dp.toPx(), top + 6.dp.toPx()), text.copy(color = Color.White), minOf(x1 - maxOf(x0, 0f) - 8.dp.toPx(), size.width - maxOf(x0, 0f) - 5.dp.toPx()))
+            }
+            timelineLabel(measurer, lane.label, Offset(4.dp.toPx(), top + laneH - 16.dp.toPx()), text.copy(color = cs.onSurfaceVariant), 120.dp.toPx())
+        }
+    }
+}
+
+/** The ruler along the top with its times, the [marks] down the lanes, and the playhead. */
+@Composable
+private fun TimelineRuler(
+    view: TimelineView,
+    playhead: Double,
+    marks: List<TimelineMark>,
+    steps: DoubleArray,
+    ruler: (Double, Boolean) -> String,
+    measurer: TextMeasurer,
+    text: TextStyle,
+) {
+    val cs = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxSize()) {
+        // The lanes set the zoom on their first drawing.
+        val perPx = view.perPx.takeIf { it > 0f } ?: return@Canvas
+        val scroll = view.scroll
+        val rulerH = RULER.toPx()
+        fun x(t: Double) = ((t - scroll) / perPx).toFloat()
+        drawRect(cs.surfaceVariant, Offset.Zero, Size(size.width, rulerH))
+        val step = steps.firstOrNull { it / perPx >= 70 } ?: steps.last()
+        var s = floor(scroll / step) * step
+        while ((s - scroll) / perPx < size.width) {
+            val px = ((s - scroll) / perPx).toFloat()
+            drawLine(cs.outline, Offset(px, rulerH - 8.dp.toPx()), Offset(px, rulerH))
+            timelineLabel(measurer, ruler(s, step < 1.0), Offset(px + 3.dp.toPx(), 2.dp.toPx()), text.copy(color = cs.onSurfaceVariant))
+            s += step
+        }
+        for (m in marks) {
+            val px = x(m.at)
+            drawLine(Color(0xFFE5A100), Offset(px, rulerH - 10.dp.toPx()), Offset(px, size.height), strokeWidth = 1f)
+            timelineLabel(measurer, m.label, Offset(px + 3.dp.toPx(), rulerH - 16.dp.toPx()), text.copy(color = Color(0xFFE5A100)))
+        }
+        val ph = x(playhead)
+        drawLine(Color(0xFFE5484D), Offset(ph, 0f), Offset(ph, size.height), strokeWidth = 2f)
     }
 }
 

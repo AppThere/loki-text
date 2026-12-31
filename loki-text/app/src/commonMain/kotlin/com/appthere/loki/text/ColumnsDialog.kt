@@ -247,26 +247,7 @@ internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (Json
                     for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(tr(u.label)) })
                 }
                 Text(tr("Width and spacing") + " (${unit.label})", style = MaterialTheme.typography.labelLarge)
-                val cols = f.laidOut
-                for ((i, c) in cols.withIndex()) {
-                    // Equal columns show one row: their width, worked out, and the space they share.
-                    if (f.equal && i > 0) break
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (f.equal && f.count > 1) tr("All") else "${i + 1}", Modifier.width(32.dp))
-                        OutlinedTextField(
-                            texts["w$i"] ?: lengthText(c.first, unit),
-                            { t -> texts = mapOf("w$i" to t); parseLength(t, unit)?.let { w -> f = withWidth(f, i, w) } },
-                            label = { Text(tr("Width")) }, singleLine = true, isError = bad("w$i"),
-                            enabled = !f.equal && f.count > 1, modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            texts["s$i"] ?: lengthText(if (f.equal) f.space else c.second, unit),
-                            { t -> texts = mapOf("s$i" to t); parseLength(t, unit)?.let { s -> f = withSpace(f, i, s) } },
-                            label = { Text(tr("Spacing")) }, singleLine = true, isError = bad("s$i"),
-                            enabled = f.count > 1 && (f.equal || i < cols.size - 1), modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                ColumnWidthRows(f, unit, texts, { texts = it }) { f = it }
                 Row(Modifier.toggleable(f.equal, enabled = f.count > 1, role = Role.Checkbox) { set(withEqual(f, it)) }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(f.equal, null, enabled = f.count > 1)
                     Text(tr("Equal column width"))
@@ -283,6 +264,32 @@ internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (Json
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
+}
+
+/** One row per column (one for equal columns) with its width and the space after it; [texts] holds what is typed but not yet a number. */
+@Composable
+private fun ColumnWidthRows(f: ColumnsForm, unit: LengthUnit, texts: Map<String, String>, onTexts: (Map<String, String>) -> Unit, onForm: (ColumnsForm) -> Unit) {
+    fun bad(key: String) = texts[key]?.let { parseLength(it, unit) == null } == true
+    val cols = f.laidOut
+    for ((i, c) in cols.withIndex()) {
+        // Equal columns show one row: their width, worked out, and the space they share.
+        if (f.equal && i > 0) break
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(if (f.equal && f.count > 1) tr("All") else "${i + 1}", Modifier.width(32.dp))
+            OutlinedTextField(
+                texts["w$i"] ?: lengthText(c.first, unit),
+                { t -> onTexts(mapOf("w$i" to t)); parseLength(t, unit)?.let { w -> onForm(withWidth(f, i, w)) } },
+                label = { Text(tr("Width")) }, singleLine = true, isError = bad("w$i"),
+                enabled = !f.equal && f.count > 1, modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                texts["s$i"] ?: lengthText(if (f.equal) f.space else c.second, unit),
+                { t -> onTexts(mapOf("s$i" to t)); parseLength(t, unit)?.let { s -> onForm(withSpace(f, i, s)) } },
+                label = { Text(tr("Spacing")) }, singleLine = true, isError = bad("s$i"),
+                enabled = f.count > 1 && (f.equal || i < cols.size - 1), modifier = Modifier.weight(1f),
+            )
+        }
+    }
 }
 
 /** The page with its columns as blocks of text, and the line between them if there is one. */

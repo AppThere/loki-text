@@ -21,9 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -269,7 +271,6 @@ internal fun HorizontalRuler(
     val paper = MaterialTheme.colorScheme.surfaceContainerLowest
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     val accent = MaterialTheme.colorScheme.primary
-    val style = TextStyle(fontSize = 9.sp, color = ink)
     val g = rulerGeometry(info, layout)
     val tabs = layout.tabs
     // What is being dragged and where it is, so it follows the pointer before the engine answers; [off] is a tab pulled off the ruler.
@@ -277,32 +278,7 @@ internal fun HorizontalRuler(
     Canvas(
         modifier.fillMaxWidth().height(RULER_HEIGHT).pointerInput(g, tabs, leftPx, pxPerPt) {
             if (pxPerPt <= 0f) return@pointerInput
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val x = (down.position.x - leftPx) / pxPerPt
-                val target = rulerTargetAt(g, tabs, x, rulerBand(down.position.y, size.height.toFloat()), reach = 8.dp.toPx() / pxPerPt)
-                down.consume()
-                var moved = false
-                dragging = Triple(target, x, false)
-                drag(down.id) { change ->
-                    change.consume()
-                    val nx = (change.position.x - leftPx) / pxPerPt
-                    if (abs(nx - x) * pxPerPt > 3f || abs(change.position.y - down.position.y) > 3f) moved = true
-                    // A tab pulled well above or below the ruler comes off it.
-                    val off = change.position.y < -size.height || change.position.y > size.height * 2f
-                    dragging = Triple(target, nx, off)
-                }
-                val end = dragging
-                dragging = null
-                if (end == null) return@awaitEachGesture
-                val (_, at, off) = end
-                when (target) {
-                    is RulerTarget.Marker -> if (moved) onRun("para.indents", indentParams(g, target.marker, at))
-                    is RulerTarget.Tab -> if (moved) tabs.getOrNull(target.index)?.let { onRun("para.tabs", tabDropParams(g, it, at, off)) }
-                    is RulerTarget.Margin -> if (moved) onRun("layout.margins", marginParams(g, target.left, at))
-                    RulerTarget.Empty -> if (!moved) tabAddParams(g, x)?.let { onRun("para.tabs", it) }
-                }
-            }
+            rulerGesture(RulerPress(g, tabs, onRun), leftPx, pxPerPt) { dragging = it }
         }.semantics { contentDescription = tr("Ruler: drag the indent markers, tab stops or margin edges; click to set a tab stop") },
     ) {
         fun x(pt: Float) = leftPx + pt * pxPerPt
@@ -314,19 +290,7 @@ internal fun HorizontalRuler(
         val textLeft = x(textLeftPt)
         val textRight = x(textRightPt)
         drawRect(paper, Offset(textLeft, 2f), Size((textRight - textLeft).coerceAtLeast(0f), size.height - 4f))
-        // Marks closer than a few pixels would be a grey smear: at small zooms only the longer ones are drawn.
-        val every = if (9f * pxPerPt >= 5f) 0 else if (36f * pxPerPt >= 5f) 1 else 2
-        for (t in rulerTicks(info).filter { it.size >= every }) {
-            val px = x(t.x)
-            if (px < 0f || px > size.width) continue
-            if (t.label.isNotEmpty()) {
-                val text = measurer.measure(t.label, style)
-                drawText(text, topLeft = Offset(px - text.size.width / 2f, (size.height - text.size.height) / 2f))
-            } else {
-                val h = if (t.size == 2) size.height * 0.5f else if (t.size == 1) size.height * 0.35f else size.height * 0.18f
-                drawLine(ink.copy(alpha = 0.7f), Offset(px, (size.height - h) / 2f), Offset(px, (size.height + h) / 2f), strokeWidth = 1f)
-            }
-        }
+        drawRulerTicks(info, leftPx, pxPerPt, measurer, ink)
         // The indent marker being dragged, and where it is.
         val markerAt = (shown?.first as? RulerTarget.Marker)?.let { it.marker to snap(shown.second) }
         fun at(m: IndentMarker, pt: Float) = markerAt?.takeIf { it.first == m }?.second ?: pt
@@ -344,6 +308,85 @@ internal fun HorizontalRuler(
         }
         // While dragging, a line down the ruler shows where it lands.
         shown?.takeIf { it.first != RulerTarget.Empty && !it.third }?.let { (_, pt, _) -> drawLine(accent, Offset(x(snap(pt)), 0f), Offset(x(snap(pt)), size.height), 1.dp.toPx()) }
+    }
+}
+
+/** Ticks closer than this many pixels would be a grey smear, so at small zooms only the longer ones are drawn. */
+private const val MIN_TICK_GAP_PX = 5f
+
+/** A tick's height as a share of the ruler's, by its size: an eighth, a half inch and an inch. */
+private val TICK_HEIGHTS = floatArrayOf(0.18f, 0.35f, 0.5f)
+
+/** The size of the ruler's inch numbers. */
+private val RULER_LABEL_SIZE = 9.sp
+
+/** How strongly the ticks are drawn. */
+private const val TICK_ALPHA = 0.7f
+
+/** How near the pointer a marker or tab stop is caught. */
+private val RULER_REACH = 8.dp
+
+/** How far the pointer moves before a press is a drag. */
+private const val RULER_SLOP_PX = 3f
+
+/** The ruler's ticks and inch numbers, with the page's left edge at [left]. */
+private fun DrawScope.drawRulerTicks(info: RulerInfo, left: Float, pxPerPt: Float, measurer: TextMeasurer, ink: Color) {
+    val style = TextStyle(fontSize = RULER_LABEL_SIZE, color = ink)
+    val every = when {
+        TICK_STEP * pxPerPt >= MIN_TICK_GAP_PX -> TICK_SHORT
+        TICK_STEP * TICKS_PER_HALF_INCH * pxPerPt >= MIN_TICK_GAP_PX -> TICK_HALF
+        else -> TICK_INCH
+    }
+    for (t in rulerTicks(info).filter { it.size >= every }) {
+        val px = left + t.x * pxPerPt
+        if (px < 0f || px > size.width) continue
+        if (t.label.isNotEmpty()) {
+            val text = measurer.measure(t.label, style)
+            drawText(text, topLeft = Offset(px - text.size.width / 2f, (size.height - text.size.height) / 2f))
+        } else {
+            val h = size.height * TICK_HEIGHTS[if (t.size == TICK_HALF || t.size == TICK_INCH) t.size else TICK_SHORT]
+            drawLine(ink.copy(alpha = TICK_ALPHA), Offset(px, (size.height - h) / 2f), Offset(px, (size.height + h) / 2f), strokeWidth = 1f)
+        }
+    }
+}
+
+/** What a press on the ruler acts on: the paragraph's geometry and tab stops, and where its commands go. */
+private class RulerPress(val g: RulerGeometry, val tabs: List<TabMark>, val onRun: (String, JsonObject) -> Unit) {
+    /** Runs what a press on [target] at [x] comes to, released at [at] ([off] the ruler) after it [moved] or not. */
+    fun release(target: RulerTarget, x: Float, at: Float, off: Boolean, moved: Boolean) {
+        when (target) {
+            is RulerTarget.Marker -> if (moved) onRun("para.indents", indentParams(g, target.marker, at))
+            is RulerTarget.Tab -> if (moved) tabs.getOrNull(target.index)?.let { onRun("para.tabs", tabDropParams(g, it, at, off)) }
+            is RulerTarget.Margin -> if (moved) onRun("layout.margins", marginParams(g, target.left, at))
+            RulerTarget.Empty -> if (!moved) tabAddParams(g, x)?.let { onRun("para.tabs", it) }
+        }
+    }
+}
+
+/**
+ * Follows presses on the ruler: dragging an indent marker, tab stop or margin edge moves it, pulling a tab stop off
+ * removes it, and clicking an empty place sets a tab stop. [onDrag] gets what is dragged and where, null when it ends.
+ */
+private suspend fun PointerInputScope.rulerGesture(press: RulerPress, leftPx: Float, pxPerPt: Float, onDrag: (Triple<RulerTarget, Float, Boolean>?) -> Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val x = (down.position.x - leftPx) / pxPerPt
+        val target = rulerTargetAt(press.g, press.tabs, x, rulerBand(down.position.y, size.height.toFloat()), reach = RULER_REACH.toPx() / pxPerPt)
+        down.consume()
+        var moved = false
+        var last = Triple(target, x, false)
+        onDrag(last)
+        drag(down.id) { change ->
+            change.consume()
+            val nx = (change.position.x - leftPx) / pxPerPt
+            if (abs(nx - x) * pxPerPt > RULER_SLOP_PX || abs(change.position.y - down.position.y) > RULER_SLOP_PX) moved = true
+            // A tab pulled well above or below the ruler comes off it.
+            val off = change.position.y < -size.height || change.position.y > size.height * 2f
+            last = Triple(target, nx, off)
+            onDrag(last)
+        }
+        onDrag(null)
+        press.release(target, x, last.second, last.third, moved)
     }
 }
 

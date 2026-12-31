@@ -420,113 +420,131 @@ fun Ribbon(
             tab.groups.forEachIndexed { gi, g ->
                 // A rule between neighbouring groups, as tall as a group's buttons plus its name.
                 if (gi > 0) VerticalDivider(Modifier.height(GROUP_CONTENT_HEIGHT + GROUP_NAME_HEIGHT), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                val featured = g.items.filter { parts.hasIcon(it.id) && !it.needsInput }
-                val rest = g.items - featured.toSet()
                 val drawn = parts.drawsGroup(tab.name, g.name)
                 GroupFrame(Modifier.padding(horizontal = 6.dp), content = {
                     // Every group's content gets the same height, so the names below line up.
                     Box(Modifier.height(GROUP_CONTENT_HEIGHT), contentAlignment = if (drawn) Alignment.Center else Alignment.TopCenter) {
                       // Controls that take a value sit beside the group's ordinary buttons.
                       val extras = parts.hasExtras(tab.name, g.name)
-                      @Composable
-                      fun Body() {
-                        if (drawn) {
-                            // Font and size boxes, colour buttons, a large Paste: controls that take a value.
-                            parts.Group(tab.name, g)
-                        } else if (gallery != null && gallery.shownIn(tab.name, g.name)) {
-                            // The gallery: each item drawn as it looks. The rest of the group is a menu.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // A grid that scrolls vertically, so every item is reachable. The current item is
-                                // marked, and scrolled into view when it changes.
-                                val current = gallery.current
-                                val grid = rememberLazyGridState()
-                                LaunchedEffect(current, gallery.items) {
-                                    val at = gallery.items.indexOfFirst { it.first == current }
-                                    if (at >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == at }) grid.animateScrollToItem(at)
-                                }
-                                // By keytip the gallery opens as a menu, which has letters and scrolls by keys.
-                                var menu by remember { mutableStateOf(false) }
-                                Box {
-                                    KeytipTarget(tr(gallery.group), { menu = true }, opensMenu = true) {
-                                        LazyVerticalGrid(columns = GridCells.Fixed(4), state = grid, modifier = Modifier.width(80.dp * 4).height(GROUP_CONTENT_HEIGHT)) {
-                                            itemsIndexed(gallery.items) { i, (id, _) -> gallery.chip(i, id == current) { gallery.onPick(id) } }
-                                        }
-                                    }
-                                    GalleryMenu(menu, gallery) { menu = false }
-                                }
-                                CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
-                            }
-                        } else if (featured.isEmpty() && g.items.size == 1) {
-                            // A menu of one is pointless: the group is just that command's button.
-                            val only = g.items.single()
-                            KeytipTarget(only.menuLabel, { onRun(only.id) }, enabled = only.id !in state.disabled) {
-                                TextButton(onClick = { onRun(only.id) }, enabled = only.id !in state.disabled, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                                    Text(only.menuLabel, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        } else if (featured.isEmpty()) {
-                            // Nothing here has an icon yet: one button opens the group's commands by name.
-                            CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
-                        } else if (featured.size <= 3 && rest.isEmpty()) {
-                            // A few commands: large buttons, each with its name under the icon.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                for (item in featured) StatefulBigButton(item, state, onRun)
-                            }
-                        } else {
-                            // Many commands: columns of three, each with its name beside the icon.
-                            Row(verticalAlignment = Alignment.Top) {
-                                val cells = featured.size + (if (rest.isNotEmpty()) 1 else 0)
-                                for (c in 0 until (cells + 2) / 3) {
-                                    Column {
-                                        for (i in c * 3 until minOf(c * 3 + 3, cells)) {
-                                            if (i < featured.size) StatefulLabeledButton(featured[i], state, onRun)
-                                            else CommandMenu(rest, state, onRun) { openMenu -> MoreLabeledButton(openMenu) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                      if (extras) {
+                          Row(verticalAlignment = Alignment.CenterVertically) { GroupBody(tab, g, parts, gallery, state, onRun); parts.Extras(tab.name, g.name) }
+                      } else {
+                          GroupBody(tab, g, parts, gallery, state, onRun)
                       }
-                      if (extras) Row(verticalAlignment = Alignment.CenterVertically) { Body(); parts.Extras(tab.name, g.name) } else Body()
                     }
                 }, footer = {
-                    val launcher = parts.launcher(tab.name, g.name)
-                    Box(Modifier.height(GROUP_NAME_HEIGHT)) {
-                        // The room either side keeps the name clear of the corner control, so the group is never narrower than both.
-                        Text(
-                            tr(g.name.ifEmpty { displayTab(tab.name) }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1,
-                            modifier = Modifier.align(Alignment.Center).padding(horizontal = if (launcher != null || drawn) GROUP_NAME_HEIGHT + 2.dp else 0.dp),
-                        )
-                        // A group the app draws shows its chosen controls; this lists every command of the group by name.
-                        if (drawn && g.items.isNotEmpty()) {
-                            Box(Modifier.align(Alignment.CenterStart)) {
-                                CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu ->
-                                    Icon(
-                                        Lucide.Ellipsis, contentDescription = trf("All {group} commands", "group" to tr(g.name.ifEmpty { displayTab(tab.name) })), tint = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(onClick = openMenu),
-                                    )
-                                }
-                            }
-                        }
-                        // The corner control opens the group's own dialog or pane.
-                        if (launcher != null) {
-                            val why = state.disabled[launcher]
-                            Box(Modifier.align(Alignment.CenterEnd)) {
-                                KeytipTarget(trf("{name} options", "name" to tr(g.name)), { onRun(launcher) }, enabled = why == null) {
-                                    Icon(
-                                        Lucide.ArrowDownRight,
-                                        contentDescription = trf("{group} options", "group" to tr(g.name)),
-                                        tint = MaterialTheme.colorScheme.outline.copy(alpha = if (why == null) 1f else 0.4f),
-                                        modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(enabled = why == null) { onRun(launcher) },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    GroupFooter(tab, g, drawn, parts, state, onRun)
                 })
             }
         }
         HorizontalDivider()
+    }
+}
+
+/** The gallery in its group: each item drawn as it looks, the current one marked and kept in view; the rest of the group is a menu. */
+@Composable
+private fun InlineGallery(gallery: RibbonGallery, tab: RibbonTab, g: RibbonGroup, state: RibbonCommandState, onRun: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // A grid that scrolls vertically, so every item is reachable. The current item is
+        // marked, and scrolled into view when it changes.
+        val current = gallery.current
+        val grid = rememberLazyGridState()
+        LaunchedEffect(current, gallery.items) {
+            val at = gallery.items.indexOfFirst { it.first == current }
+            if (at >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == at }) grid.animateScrollToItem(at)
+        }
+        // By keytip the gallery opens as a menu, which has letters and scrolls by keys.
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            KeytipTarget(tr(gallery.group), { menu = true }, opensMenu = true) {
+                LazyVerticalGrid(columns = GridCells.Fixed(4), state = grid, modifier = Modifier.width(80.dp * 4).height(GROUP_CONTENT_HEIGHT)) {
+                    itemsIndexed(gallery.items) { i, (id, _) -> gallery.chip(i, id == current) { gallery.onPick(id) } }
+                }
+            }
+            GalleryMenu(menu, gallery) { menu = false }
+        }
+        CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
+    }
+}
+
+/** A group's buttons: the app's own controls, the gallery, or the commands laid out by how many there are and which have icons. */
+@Composable
+private fun GroupBody(tab: RibbonTab, g: RibbonGroup, parts: RibbonParts, gallery: RibbonGallery?, state: RibbonCommandState, onRun: (String) -> Unit) {
+    val featured = g.items.filter { parts.hasIcon(it.id) && !it.needsInput }
+    val rest = g.items - featured.toSet()
+    val drawn = parts.drawsGroup(tab.name, g.name)
+    if (drawn) {
+        // Font and size boxes, colour buttons, a large Paste: controls that take a value.
+        parts.Group(tab.name, g)
+    } else if (gallery != null && gallery.shownIn(tab.name, g.name)) {
+        InlineGallery(gallery, tab, g, state, onRun)
+    } else if (featured.isEmpty() && g.items.size == 1) {
+        // A menu of one is pointless: the group is just that command's button.
+        val only = g.items.single()
+        KeytipTarget(only.menuLabel, { onRun(only.id) }, enabled = only.id !in state.disabled) {
+            TextButton(onClick = { onRun(only.id) }, enabled = only.id !in state.disabled, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                Text(only.menuLabel, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    } else if (featured.isEmpty()) {
+        // Nothing here has an icon yet: one button opens the group's commands by name.
+        CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu -> MoreButton(openMenu) }
+    } else if (featured.size <= 3 && rest.isEmpty()) {
+        // A few commands: large buttons, each with its name under the icon.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for (item in featured) StatefulBigButton(item, state, onRun)
+        }
+    } else {
+        // Many commands: columns of three, each with its name beside the icon.
+        Row(verticalAlignment = Alignment.Top) {
+            val cells = featured.size + (if (rest.isNotEmpty()) 1 else 0)
+            for (c in 0 until (cells + 2) / 3) {
+                Column {
+                    for (i in c * 3 until minOf(c * 3 + 3, cells)) {
+                        if (i < featured.size) StatefulLabeledButton(featured[i], state, onRun)
+                        else CommandMenu(rest, state, onRun) { openMenu -> MoreLabeledButton(openMenu) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A group's name under its buttons, with a menu of all its commands where the app draws it, and its options button. */
+@Composable
+private fun GroupFooter(tab: RibbonTab, g: RibbonGroup, drawn: Boolean, parts: RibbonParts, state: RibbonCommandState, onRun: (String) -> Unit) {
+    val launcher = parts.launcher(tab.name, g.name)
+    Box(Modifier.height(GROUP_NAME_HEIGHT)) {
+        // The room either side keeps the name clear of the corner control, so the group is never narrower than both.
+        Text(
+            tr(g.name.ifEmpty { displayTab(tab.name) }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = if (launcher != null || drawn) GROUP_NAME_HEIGHT + 2.dp else 0.dp),
+        )
+        // A group the app draws shows its chosen controls; this lists every command of the group by name.
+        if (drawn && g.items.isNotEmpty()) {
+            Box(Modifier.align(Alignment.CenterStart)) {
+                CommandMenu(g.items, state, onRun, keytip = g.name.ifEmpty { tab.name }) { openMenu ->
+                    Icon(
+                        Lucide.Ellipsis, contentDescription = trf("All {group} commands", "group" to tr(g.name.ifEmpty { displayTab(tab.name) })), tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(onClick = openMenu),
+                    )
+                }
+            }
+        }
+        // The corner control opens the group's own dialog or pane.
+        if (launcher != null) {
+            val why = state.disabled[launcher]
+            Box(Modifier.align(Alignment.CenterEnd)) {
+                KeytipTarget(trf("{name} options", "name" to tr(g.name)), { onRun(launcher) }, enabled = why == null) {
+                    Icon(
+                        Lucide.ArrowDownRight,
+                        contentDescription = trf("{group} options", "group" to tr(g.name)),
+                        tint = MaterialTheme.colorScheme.outline.copy(alpha = if (why == null) 1f else 0.4f),
+                        modifier = Modifier.size(GROUP_NAME_HEIGHT).clickable(enabled = why == null) { onRun(launcher) },
+                    )
+                }
+            }
+        }
     }
 }
 

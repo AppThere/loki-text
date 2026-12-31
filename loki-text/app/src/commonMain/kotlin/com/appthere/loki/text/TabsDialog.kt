@@ -106,20 +106,7 @@ internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -> Unit, onDismi
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (u in LengthUnit.entries) FilterChip(unit == u, { unit = u; interval = null; position = at?.let { lengthText(it, u) }.orEmpty() }, label = { Text(tr(u.label)) })
                 }
-                Text(tr("Tab stops"), style = MaterialTheme.typography.labelLarge)
-                if (f.stops.isEmpty()) Text(tr("None"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-                for (stop in f.stops) {
-                    val kind = tr(TAB_ALIGNS.firstOrNull { it.first == stop.align }?.second ?: stop.align)
-                    val lead = TAB_LEADERS.firstOrNull { it.first == stop.leader && it.first != "none" }?.second
-                    Text(
-                        listOfNotNull("${lengthText(stop.pos, unit)} ${unit.label}", kind, lead?.let { tr(it) }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (stop == picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.fillMaxWidth().selectable(stop == picked, role = Role.RadioButton) {
-                            position = lengthText(stop.pos, unit); align = stop.align; leader = stop.leader
-                        },
-                    )
-                }
+                TabStopList(f.stops, unit, picked) { stop -> position = lengthText(stop.pos, unit); align = stop.align; leader = stop.leader }
                 OutlinedTextField(
                     position, { position = it },
                     label = { Text(tr("Tab stop position") + " (${unit.label})") }, singleLine = true,
@@ -154,4 +141,21 @@ internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -> Unit, onDismi
         confirmButton = { TextButton(enabled = !intervalBad, onClick = { onApply(tabsParams(start, f)) }) { Text(tr("OK")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
+}
+
+/** The tab stops set so far, each at its position in [unit]; choosing one passes it to [onPick]. */
+@Composable
+private fun TabStopList(stops: List<TabMark>, unit: LengthUnit, picked: TabMark?, onPick: (TabMark) -> Unit) {
+    Text(tr("Tab stops"), style = MaterialTheme.typography.labelLarge)
+    if (stops.isEmpty()) Text(tr("None"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+    for (stop in stops) {
+        val kind = tr(TAB_ALIGNS.firstOrNull { it.first == stop.align }?.second ?: stop.align)
+        val lead = TAB_LEADERS.firstOrNull { it.first == stop.leader && it.first != "none" }?.second
+        Text(
+            listOfNotNull("${lengthText(stop.pos, unit)} ${unit.label}", kind, lead?.let { tr(it) }).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (stop == picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().selectable(stop == picked, role = Role.RadioButton) { onPick(stop) },
+        )
+    }
 }
