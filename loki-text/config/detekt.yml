@@ -17,6 +17,9 @@ naming:
 
 complexity:
   # Limits agreed for #252: loosened only where Compose needs it, detekt's defaults everywhere else.
+  CyclomaticComplexMethod:
+    # A screen's branches mostly choose what it shows; its length is still held to LongMethod's limit (#251).
+    ignoreAnnotated: ['Composable']
   LongParameterList:
     # Composables take many optional parameters (modifier, colors, callbacks), as Compose's own do.
     ignoreAnnotated: ['Composable']
