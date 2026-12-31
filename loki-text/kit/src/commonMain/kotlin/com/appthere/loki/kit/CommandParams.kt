@@ -51,19 +51,22 @@ private val NUMBER_WORDS = setOf(
 /** Field names that hold a file or folder path. */
 private fun isPathName(name: String) = name == "path" || name == "dir" || name.endsWith("Path") || name.endsWith("Folder")
 
+/** The index of the quote that ends the string starting at [quote] (past a backslash's escape), or past the end. */
+private fun stringEnd(s: String, quote: Int): Int {
+    var i = quote + 1
+    while (i < s.length && s[i] != '"') i += if (s[i] == '\\') 2 else 1
+    return i
+}
+
 /** The index after the bracket that closes the one at [open], or -1; strings are skipped. */
 internal fun matchingClose(s: String, open: Int): Int {
     var depth = 0
-    var inString = false
     var i = open
     while (i < s.length) {
-        val c = s[i]
-        if (inString) {
-            if (c == '\\') i++ else if (c == '"') inString = false
-        } else when (c) {
-            '"' -> inString = true
+        when (s[i]) {
+            '"' -> i = stringEnd(s, i)
             '{', '[', '(' -> depth++
-            '}', ']', ')' -> { depth--; if (depth == 0) return i }
+            '}', ']', ')' -> if (--depth == 0) return i
         }
         i++
     }
@@ -74,15 +77,11 @@ internal fun matchingClose(s: String, open: Int): Int {
 internal fun splitTopLevel(s: String, sep: Char): List<String> {
     val out = ArrayList<String>()
     var depth = 0
-    var inString = false
     var start = 0
     var i = 0
     while (i < s.length) {
-        val c = s[i]
-        if (inString) {
-            if (c == '\\') i++ else if (c == '"') inString = false
-        } else when (c) {
-            '"' -> inString = true
+        when (s[i]) {
+            '"' -> i = stringEnd(s, i)
             '{', '[', '(' -> depth++
             '}', ']', ')' -> if (depth > 0) depth--
             sep -> if (depth == 0) { out += s.substring(start, i); start = i + 1 }
@@ -120,6 +119,16 @@ private fun withoutParentheticals(s: String): Pair<String, String> {
 
 private fun isNumberLiteral(s: String) = s.toDoubleOrNull() != null
 
+/** The words a doc writes for JSON's own literals. */
+private val LITERAL_WORDS = setOf("null", "true", "false")
+
+/** `null`, `true`, `false` or a number, written as itself. */
+private fun isLiteral(s: String) = s in LITERAL_WORDS || isNumberLiteral(s)
+
+private fun isQuoted(s: String) = s.length >= 2 && s.startsWith("\"") && s.endsWith("\"")
+
+private fun endsOpen(s: String) = s.endsWith("…") || s.endsWith("...")
+
 /** A range of numbers as the docs write one: `0-8`, `4..127`, `-360..360`, `0.1–1000`. */
 private val RANGE = Regex("^-?\\d+(\\.\\d+)?\\s*(-|–|\\.\\.)\\s*-?\\d+.*")
 
@@ -141,6 +150,77 @@ private val BARE_VALUE = Regex("^[A-Za-z0-9_][A-Za-z0-9_:+#./-]{0,39}$")
 
 private fun isEllipsis(s: String) = s == "…" || s == "..." || s == ".."
 
+/** A value written bare that is a value (`left`, `RGB`), not a kind of value or a range. */
+private fun isBareValue(w: String): Boolean {
+    if (!BARE_VALUE.matches(w) || RANGE.matches(w)) return false
+    return w.firstOrNull()?.isUpperCase() != true || w.length <= MAX_ABBREVIATION && w.all { c -> c.isUpperCase() || c.isDigit() }
+}
+
+/**
+ * Do bare [words] beside [optionCount] other values make a choice (`left|center|right`), each sent as a string? Kinds of
+ * value (`id|name`) don't, though a word that can be either (`list`) is a value when the words beside it are.
+ */
+private fun wordsAreChoices(words: List<String>, optionCount: Int): Boolean {
+    if (words.isEmpty() || !words.all(::isBareValue) || words.size + optionCount < 2) return false
+    val values = words.count { it.lowercase() !in TYPE_WORDS }
+    return values == words.size || values >= 2
+}
+
+/** A type's alternatives, sorted: the values it names, the words that name kinds of value, and whether it ends open (`…`). */
+private class TypeAlternatives(val options: List<ParamOption>, val words: List<String>, val open: Boolean)
+
+private fun readAlternatives(core: String): TypeAlternatives {
+    val alts = splitTopLevel(core, '|').map { it.trim().removeSuffix("?").trim() }.filter { it.isNotEmpty() }
+    val options = ArrayList<ParamOption>()
+    val words = ArrayList<String>()
+    var open = false
+    for (a in alts) when {
+        // One string can list its values: "left|center|right".
+        isQuoted(a) -> a.substring(1, a.length - 1).split('|').map { it.trim() }.filter { it.isNotEmpty() }.forEach { options += ParamOption(it, true) }
+        isLiteral(a) -> options += ParamOption(a, false)
+        isEllipsis(a) -> open = true
+        else -> words += a
+    }
+    if (wordsAreChoices(words, options.size)) {
+        words.forEach { options += ParamOption(it, true) }
+        words.clear()
+    }
+    return TypeAlternatives(options, words, open || options.any { endsOpen(it.text) })
+}
+
+/** One literal alone is an example or the default (`size?: 48`, `"format": "M/d/yyyy"`), not a choice of one. */
+private fun exampleOf(named: List<ParamOption>, alts: TypeAlternatives, isColor: Boolean): ParamOption? {
+    if (isColor || alts.words.isNotEmpty() || alts.open) return null
+    return named.singleOrNull()?.takeIf { it.text !in LITERAL_WORDS }
+}
+
+private fun isBoolType(first: String, alts: TypeAlternatives): Boolean {
+    if (first == "bool" || first == "boolean") return true
+    return alts.words.isEmpty() && alts.options.isNotEmpty() && alts.options.all { !it.quoted && (it.text == "true" || it.text == "false") }
+}
+
+/** A field named like a path (`path`, `outFolder`) that takes plain text. */
+private fun isPathField(name: String, first: String, alts: TypeAlternatives) =
+    isPathName(name) && (first.isEmpty() || first.startsWith("str")) && alts.options.isEmpty()
+
+/** A list, an object, a named type (`TabStop`) or a position: a structured value. */
+private fun isJsonType(first: String) =
+    first.startsWith("[") || first.startsWith("{") || (first.firstOrNull()?.isUpperCase() == true && first.length > 1) || first == "pos"
+
+private fun fieldKind(name: String, alts: TypeAlternatives, named: List<ParamOption>, isColor: Boolean, example: ParamOption?): FieldKind {
+    val first = alts.words.firstOrNull().orEmpty()
+    return when {
+        isColor -> FieldKind.Color
+        isBoolType(first, alts) -> FieldKind.Bool
+        isPathField(name, first, alts) -> FieldKind.Path
+        example != null -> if (example.quoted) FieldKind.Text else FieldKind.Number
+        alts.words.isEmpty() && named.isNotEmpty() && !alts.open -> FieldKind.Choice
+        isJsonType(first) -> FieldKind.Json
+        isNumberWord(first) -> FieldKind.Number
+        else -> FieldKind.Text
+    }
+}
+
 /**
  * The field for [name] with the doc's [typeText] (everything after the colon). The Craft engines
  * write these three ways, all read here: `"key"?: "a|b"` (WordCraft), `key?: a|b` (most of the
@@ -148,55 +228,22 @@ private fun isEllipsis(s: String) = s == "…" || s == "..." || s == ".."
  */
 private fun classify(name: String, optionalKey: Boolean, typeText: String): ParamField {
     val (withDefault, said) = withoutParentheticals(typeText)
-    var optional = optionalKey
     // `type=default`: what the engine uses when the key is left out, so the key can be.
     val byDefault = splitTopLevel(withDefault, '=')
-    var core = byDefault.first().trim()
+    val typed = byDefault.first().trim()
     val default = byDefault.drop(1).joinToString("=").trim()
     // `type?`: optional, marked after the type.
-    if (core.endsWith("?") && core.length > 1) { optional = true; core = core.dropLast(1).trim() }
-    if (default.isNotEmpty()) optional = true
-    val alts = splitTopLevel(core, '|').map { it.trim().removeSuffix("?").trim() }.filter { it.isNotEmpty() }
-    val options = ArrayList<ParamOption>()
-    val words = ArrayList<String>()
-    var open = false
-    for (a in alts) {
-        if (a.length >= 2 && a.startsWith("\"") && a.endsWith("\"")) {
-            // One string can list its values: "left|center|right".
-            a.substring(1, a.length - 1).split('|').map { it.trim() }.filter { it.isNotEmpty() }.forEach { options += ParamOption(it, true) }
-        } else if (a == "null" || a == "true" || a == "false" || isNumberLiteral(a)) {
-            options += ParamOption(a, false)
-        } else if (isEllipsis(a)) {
-            open = true
-        } else words += a
-    }
-    // Values written bare (`left|center|right`): a choice, each sent as a string. Kinds of value (`id|name`) are not,
-    // though a word that can be either (`list`) is a value when the words beside it are.
-    fun bare(w: String) = BARE_VALUE.matches(w) && !RANGE.matches(w) && (w.firstOrNull()?.isUpperCase() != true || w.length <= MAX_ABBREVIATION && w.all { c -> c.isUpperCase() || c.isDigit() })
-    val values = words.count { bare(it) && it.lowercase() !in TYPE_WORDS }
-    if (words.isNotEmpty() && words.all(::bare) && words.size + options.size >= 2 && (values == words.size || values >= 2)) {
-        words.forEach { options += ParamOption(it, true) }
-        words.clear()
-    }
-    open = open || options.any { it.text.endsWith("…") || it.text.endsWith("...") }
-    val named = options.filter { !(it.quoted && (it.text == "RRGGBB" || it.text.endsWith("…") || it.text.endsWith("..."))) }
-    val first = words.firstOrNull().orEmpty()
-    // One literal alone is an example or the default (`size?: 48`, `"format": "M/d/yyyy"`), not a choice of one.
-    val isColor = options.any { it.quoted && it.text == "RRGGBB" }
-    val example = if (!isColor && words.isEmpty() && named.size == 1 && !open && named[0].text !in setOf("null", "true", "false")) named[0] else null
-    val kind = when {
-        isColor -> FieldKind.Color
-        first == "bool" || first == "boolean" || (words.isEmpty() && options.isNotEmpty() && options.all { !it.quoted && (it.text == "true" || it.text == "false") }) -> FieldKind.Bool
-        isPathName(name) && (first.isEmpty() || first.startsWith("str")) && options.isEmpty() -> FieldKind.Path
-        example != null -> if (example.quoted) FieldKind.Text else FieldKind.Number
-        words.isEmpty() && named.isNotEmpty() && !open -> FieldKind.Choice
-        first.startsWith("[") || first.startsWith("{") || (first.firstOrNull()?.isUpperCase() == true && first.length > 1) || first == "pos" -> FieldKind.Json
-        isNumberWord(first) -> FieldKind.Number
-        else -> FieldKind.Text
-    }
+    val markedAfter = typed.endsWith("?") && typed.length > 1
+    val core = if (markedAfter) typed.dropLast(1).trim() else typed
+    val optional = optionalKey || markedAfter || default.isNotEmpty()
+    val alts = readAlternatives(core)
+    val isColor = alts.options.any { it.quoted && it.text == "RRGGBB" }
+    val named = alts.options.filterNot { it.quoted && (it.text == "RRGGBB" || endsOpen(it.text)) }
+    val example = exampleOf(named, alts, isColor)
+    val kind = fieldKind(name, alts, named, isColor, example)
     val hint = listOf(
         said.trim(),
-        if (example != null) "for example ${example.text}" else "",
+        example?.let { "for example ${it.text}" }.orEmpty(),
         if (default.isNotEmpty()) "default $default" else "",
     ).filter { it.isNotEmpty() }.joinToString("; ").take(MAX_HINT)
     return ParamField(name, optional, kind, if (kind == FieldKind.Bool || example != null) emptyList() else named, hint, core)
@@ -220,58 +267,67 @@ private val NEXT_KEY = Regex("^\\s*\"(\\w+)\"\\s*(\\?)?\\s*:(.*)$", RegexOption.
  */
 fun parseParamForm(doc: String): ParamForm {
     val p = doc.trim()
-    if (!p.startsWith("{")) return ParamForm(emptyList(), false, p.take(MAX_NOTES))
-    val close = matchingClose(p, 0)
+    val close = if (p.startsWith("{")) matchingClose(p, 0) else -1
     if (close < 0) return ParamForm(emptyList(), false, p.take(MAX_NOTES))
-    val body = p.substring(1, close)
     val rest = p.substring(close + 1).trim()
-    var alternatives = Regex("^\\|\\s*\\{").containsMatchIn(rest)
     val fields = ArrayList<ParamField>()
-    for (segment in splitTopLevel(body, ',')) {
-        if (segment.isBlank()) continue
-        val group = KEY_GROUP.find(segment)
-        if (group != null) {
+    for (segment in splitTopLevel(p.substring(1, close), ',')) if (segment.isNotBlank()) addSegment(segment, fields)
+    // "(exactly one)" after keys that are each optional: none is required alone. Prose after `{}` is not about keys.
+    val oneOf = rest.contains("exactly one") || rest.startsWith("(one of")
+    val alternatives = Regex("^\\|\\s*\\{").containsMatchIn(rest) || oneOf && fields.isNotEmpty() && fields.all { it.optional }
+    return ParamForm(fields, alternatives, rest.take(MAX_NOTES), typeDefs(rest))
+}
+
+/** Adds [field] unless a field of its name is there already. */
+private fun MutableList<ParamField>.addNew(field: ParamField) {
+    if (none { it.name == field.name }) add(field)
+}
+
+/** Adds the fields one `key: type` [segment] of a params doc names. */
+private fun addSegment(segment: String, fields: MutableList<ParamField>) {
+    val group = KEY_GROUP.find(segment)
+    val bareGroup = if (group == null) BARE_KEY_GROUP.find(segment) else null
+    when {
+        group != null -> {
             // "a"|"b"|"c"?: bool — several keys of one type.
             val (keys, _, groupType) = group.destructured
-            val names = Regex("\"(\\w+)\"").findAll(keys).map { it.groupValues[1] }.toList()
-            for (n in names) fields += classify(n, true, groupType)
-            continue
+            for (n in Regex("\"(\\w+)\"").findAll(keys)) fields += classify(n.groupValues[1], true, groupType)
         }
-        val bareGroup = BARE_KEY_GROUP.find(segment)
-        if (bareGroup != null) {
+        bareGroup != null -> {
             // ids?|id? — one of several keys; none is required on its own.
-            for (n in bareGroup.groupValues[1].split('|').map { it.trim().removeSuffix("?") }) if (fields.none { it.name == n }) fields += classify(n, true, bareGroup.groupValues[2])
-            continue
+            val (keys, type) = bareGroup.destructured
+            for (n in keys.split('|')) fields.addNew(classify(n.trim().removeSuffix("?"), true, type))
         }
-        val m = KEY.find(segment) ?: continue
-        val (quoted, bare, mark, valueType) = m.destructured
-        val name = quoted.ifEmpty { bare }
-        var type = valueType
-        var optional = mark == "?"
-        // `"delta": pt | "percent": number` — one of several keys; none is required on its own.
-        val more = ArrayList<Pair<String, String>>()
-        // Only at the top level: `{"top"|"right": {…}}` inside a value is that value's own shape.
-        val parts = splitTopLevel(type, '|')
-        val firstKey = parts.indexOfFirst { NEXT_KEY.matches(it) }
-        if (firstKey > 0) {
-            optional = true
-            type = parts.take(firstKey).joinToString("|")
-            var at = firstKey
-            while (at < parts.size) {
-                val m2 = NEXT_KEY.find(parts[at]) ?: break
-                var end = at + 1
-                while (end < parts.size && !NEXT_KEY.matches(parts[end])) end++
-                val (nextName, _, nextType) = m2.destructured
-                more += nextName to (listOf(nextType) + parts.subList(at + 1, end)).joinToString("|")
-                at = end
-            }
-        }
-        if (fields.none { it.name == name }) fields += classify(name, optional, type)
-        for ((n, t) in more) if (fields.none { it.name == n }) fields += classify(n, true, t)
+        else -> KEY.find(segment)?.let { addKey(it, fields) }
     }
-    // "(exactly one)" after keys that are each optional: none is required alone. Prose after `{}` is not about keys.
-    if (fields.isNotEmpty() && (rest.contains("exactly one") || rest.startsWith("(one of"))) alternatives = alternatives || fields.all { it.optional }
-    return ParamForm(fields, alternatives, rest.take(MAX_NOTES), typeDefs(rest))
+}
+
+/** Adds the field one `KEY` match names, and the keys that follow it in its type (`"delta": pt | "percent": number`). */
+private fun addKey(m: MatchResult, fields: MutableList<ParamField>) {
+    val (quoted, bare, mark, valueType) = m.destructured
+    // Only at the top level: `{"top"|"right": {…}}` inside a value is that value's own shape.
+    val parts = splitTopLevel(valueType, '|')
+    val firstKey = parts.indexOfFirst { NEXT_KEY.matches(it) }
+    // One of several keys; none is required on its own.
+    val several = firstKey > 0
+    val type = if (several) parts.take(firstKey).joinToString("|") else valueType
+    fields.addNew(classify(quoted.ifEmpty { bare }, mark == "?" || several, type))
+    if (several) for ((n, t) in followingKeys(parts, firstKey)) fields.addNew(classify(n, true, t))
+}
+
+/** The keys and types from [parts]' [from]th on: each key's part, then the parts up to the next key. */
+private fun followingKeys(parts: List<String>, from: Int): List<Pair<String, String>> {
+    val out = ArrayList<Pair<String, String>>()
+    var at = from
+    while (at < parts.size) {
+        val m = NEXT_KEY.find(parts[at]) ?: break
+        var end = at + 1
+        while (end < parts.size && !NEXT_KEY.matches(parts[end])) end++
+        val (name, _, type) = m.destructured
+        out += name to (listOf(type) + parts.subList(at + 1, end)).joinToString("|")
+        at = end
+    }
+    return out
 }
 
 /** `Name = {…}` definitions in the prose after a params doc (`where TabStop = {"pos": pt, …}`). */
@@ -303,34 +359,43 @@ fun fieldValue(field: ParamField, raw: String): JsonElement? {
     field.options.firstOrNull { it.text == text }?.let { return optionValue(it) }
     val label = fieldLabel(field.name)
     return when (field.kind) {
-        FieldKind.Bool -> when (text.lowercase()) {
-            "true", "yes", "on" -> JsonPrimitive(true)
-            "false", "no", "off" -> JsonPrimitive(false)
-            else -> throw IllegalArgumentException("$label: choose yes or no")
-        }
+        FieldKind.Bool -> boolValue(text, label)
         FieldKind.Number -> requireNotNull(numberValue(text)) { "$label: needs a number" }
-        FieldKind.Color -> {
-            val hex = text.removePrefix("#").uppercase()
-            require(hex.length == HEX_DIGITS && hex.all { it in "0123456789ABCDEF" }) { "$label: needs a colour like 1F4E79" }
-            JsonPrimitive(hex)
-        }
-        // A field that also takes a list or an object (a colour as "#C00000" or {theme, tint}, a paper as A4) gets a bare
-        // word too: as text, since read leniently it would go out unquoted, which isn't JSON. Something that starts as
-        // JSON has to be JSON.
-        FieldKind.Json -> if (text.first() in "[{\"") {
-            try {
-                lenientJson.parseToJsonElement(text)
-            } catch (_: Exception) {
-                throw IllegalArgumentException("$label: needs JSON, such as [1, 2] or {\"key\": 1}")
-            }
-        } else {
-            numberValue(text) ?: when (text) {
-                "true", "false" -> JsonPrimitive(text == "true")
-                "null" -> JsonNull
-                else -> JsonPrimitive(text)
-            }
-        }
+        FieldKind.Color -> colorValue(text, label)
+        FieldKind.Json -> jsonValue(text, label)
         FieldKind.Text, FieldKind.Choice, FieldKind.Path -> JsonPrimitive(text)
+    }
+}
+
+private fun boolValue(text: String, label: String): JsonPrimitive = when (text.lowercase()) {
+    "true", "yes", "on" -> JsonPrimitive(true)
+    "false", "no", "off" -> JsonPrimitive(false)
+    else -> throw IllegalArgumentException("$label: choose yes or no")
+}
+
+private fun colorValue(text: String, label: String): JsonPrimitive {
+    val hex = text.removePrefix("#").uppercase()
+    require(hex.length == HEX_DIGITS && hex.all { it in "0123456789ABCDEF" }) { "$label: needs a colour like 1F4E79" }
+    return JsonPrimitive(hex)
+}
+
+/**
+ * A field that also takes a list or an object (a colour as "#C00000" or {theme, tint}, a paper as A4) gets a bare word
+ * too: as text, since read leniently it would go out unquoted, which isn't JSON. Something that starts as JSON has to be
+ * JSON.
+ */
+private fun jsonValue(text: String, label: String): JsonElement {
+    if (text.first() !in "[{\"") {
+        return numberValue(text) ?: when (text) {
+            "true", "false" -> JsonPrimitive(text == "true")
+            "null" -> JsonNull
+            else -> JsonPrimitive(text)
+        }
+    }
+    return try {
+        lenientJson.parseToJsonElement(text)
+    } catch (_: Exception) {
+        throw IllegalArgumentException("$label: needs JSON, such as [1, 2] or {\"key\": 1}")
     }
 }
 

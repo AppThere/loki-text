@@ -33,16 +33,19 @@ internal const val MINI_BAR_INSET_DP = 4f
  * part. Null when none is: boxes that only touch the edge, or are not finite numbers, don't count.
  */
 internal fun visibleAnchorRect(rects: List<Rect>, viewport: Rect): Rect? {
-    if (!viewport.left.isFinite() || !viewport.top.isFinite() || viewport.width <= 0f || viewport.height <= 0f) return null
+    if (!(viewport.left.isFinite() && viewport.top.isFinite()) || hasNoRoom(viewport.width, viewport.height)) return null
     var best: Rect? = null
     for (r in rects) {
-        if (!(r.left.isFinite() && r.top.isFinite() && r.right.isFinite() && r.bottom.isFinite())) continue
-        val v = r.intersect(viewport)
-        if (v.width <= 0f || v.height < 1f) continue
+        val v = r.takeIf { it.hasFiniteEdges() }?.intersect(viewport)?.takeIf { it.width > 0f && it.height >= 1f } ?: continue
         if (best == null || v.top < best.top) best = v
     }
     return best
 }
+
+private fun Rect.hasFiniteEdges() = left.isFinite() && top.isFinite() && right.isFinite() && bottom.isFinite()
+
+/** Whether a [w] by [h] area has no room: either side isn't more than zero. */
+private fun hasNoRoom(w: Float, h: Float) = w <= 0f || h <= 0f
 
 /**
  * Where the top-left corner of a [bar] goes for a selection line [anchor] (its top, bottom and left count), inside a
@@ -55,7 +58,7 @@ internal fun miniToolbarOffset(anchor: Rect, viewport: Size, bar: Size, gap: Flo
     val (viewportW, viewportH) = viewport
     val (barW, barH) = bar
     val nums = listOf(anchorTop, anchorBottom, anchorLeft, viewportW, viewportH, barW, barH, gap, inset)
-    if (nums.any { !it.isFinite() } || viewportW <= 0f || viewportH <= 0f || barW <= 0f || barH <= 0f) return null
+    if (nums.any { !it.isFinite() } || hasNoRoom(viewportW, viewportH) || hasNoRoom(barW, barH)) return null
     // Centred on the start of the selection, kept inside the viewport.
     val cx = (anchorLeft + inset).coerceIn(0f, viewportW)
     val x = (cx - barW / 2f).coerceIn(0f, (viewportW - barW).coerceAtLeast(0f))

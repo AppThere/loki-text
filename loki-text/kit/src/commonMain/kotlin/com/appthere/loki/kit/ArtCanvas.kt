@@ -135,13 +135,17 @@ class CanvasView {
      * is drawn in. It lets [TransformBox] and the other helpers work without an [ArtCanvas].
      */
     fun place(zoom: Float, pan: Offset, viewport: Size) {
-        if (!zoom.isFinite() || zoom <= 0f || !pan.x.isFinite() || !pan.y.isFinite()) return
+        if (!zoom.isFinite() || zoom <= 0f || !pan.hasFiniteParts()) return
         this.zoom = zoom; this.pan = pan; this.viewport = viewport
     }
 
+    private fun Size.hasNoArea() = width <= 0f || height <= 0f
+
+    private fun Offset.hasFiniteParts() = x.isFinite() && y.isFinite()
+
     /** Fit [page] (document units) in the viewport with a margin, centred. */
     fun fit(page: Rect, margin: Float = 24f) {
-        if (viewport.width <= 0f || viewport.height <= 0f || page.width <= 0f || page.height <= 0f) return
+        if (viewport.hasNoArea() || page.size.hasNoArea()) return
         val z = min((viewport.width - 2 * margin) / page.width, (viewport.height - 2 * margin) / page.height).coerceIn(MIN_ZOOM, MAX_ZOOM)
         zoom = z
         pan = Offset((viewport.width - page.width * z) / 2f - page.left * z, (viewport.height - page.height * z) / 2f - page.top * z)

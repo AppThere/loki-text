@@ -93,6 +93,8 @@ internal fun rotateHandlePoint(f: FrameRect, gap: Float): Offset =
 /** [f] moved by ([dx], [dy]) page points. */
 internal fun moveFrame(f: FrameRect, dx: Float, dy: Float): FrameRect = FrameRect(f.x + dx, f.y + dy, f.w, f.h, f.rotation)
 
+private fun FrameRect.hasNoSize() = w <= 0f || h <= 0f
+
 /**
  * [f] with handle [h] dragged by ([dx], [dy]) page points. The far side stays where it is, also when the frame is
  * turned: the drag is measured along the frame's own axes, and the centre moves to keep the far side fixed. A
@@ -100,7 +102,7 @@ internal fun moveFrame(f: FrameRect, dx: Float, dy: Float): FrameRect = FrameRec
  * leaves the frame as it was.
  */
 internal fun resizeFrame(f: FrameRect, h: FrameHandle, dx: Float, dy: Float, keepAspect: Boolean, min: Float = 4f): FrameRect {
-    if (!dx.isFinite() || !dy.isFinite() || f.w <= 0f || f.h <= 0f) return f
+    if (!(dx.isFinite() && dy.isFinite()) || f.hasNoSize()) return f
     val d = rotateVec(Offset(dx, dy), -f.rotation)
     var w = if (h.sx == 0) f.w else max(min, f.w + h.sx * d.x)
     var hh = if (h.sy == 0) f.h else max(min, f.h + h.sy * d.y)
@@ -145,7 +147,7 @@ internal const val CROP_SIDES = 4
  * gives back what was cropped, never more. The new display size keeps the picture's scale. Null when nothing changed.
  */
 internal fun cropDragParams(from: FrameRect, to: FrameRect, h: FrameHandle, crop: List<Float>): JsonObject? {
-    if (crop.size != CROP_SIDES || from.w <= 0f || from.h <= 0f) return null
+    if (crop.size != CROP_SIDES || from.hasNoSize()) return null
     val (l, t, r, b) = crop
     val shownX = (1f - l - r).coerceAtLeast(MIN_SHOWN)
     val shownY = (1f - t - b).coerceAtLeast(MIN_SHOWN)
@@ -157,7 +159,9 @@ internal fun cropDragParams(from: FrameRect, to: FrameRect, h: FrameHandle, crop
     val nr = if (h.sx == 1) side(r, trimX, shownX / from.w, l) else r
     val nt = if (h.sy == -1) side(t, trimY, shownY / from.h, b) else t
     val nb = if (h.sy == 1) side(b, trimY, shownY / from.h, t) else b
-    if (nl == l && nr == r && nt == t && nb == b) return null
+    val sidesKept = nl == l && nr == r
+    val endsKept = nt == t && nb == b
+    if (sidesKept && endsKept) return null
     return buildJsonObject {
         put("left", nl); put("top", nt); put("right", nr); put("bottom", nb)
         put("width", from.w * (1f - nl - nr) / shownX)

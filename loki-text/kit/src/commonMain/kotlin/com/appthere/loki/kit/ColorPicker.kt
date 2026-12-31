@@ -214,8 +214,7 @@ private fun Modifier.pick(onPick: (x: Float, y: Float) -> Unit): Modifier = poin
         at(down.position); down.consume()
         while (true) {
             val e = awaitPointerEvent()
-            val c = e.changes.firstOrNull { it.id == down.id } ?: break
-            if (!c.pressed) break
+            val c = e.changes.firstOrNull { it.id == down.id }?.takeIf { it.pressed } ?: break
             at(c.position); c.consume()
         }
     }

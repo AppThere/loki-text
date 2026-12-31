@@ -116,13 +116,12 @@ internal fun tablePropsForm(t: TableState?, headerRow: Boolean): TablePropsForm 
     valign = t?.valign ?: "top",
 )
 
-/**
- * Table Properties: only what changed from [before], so an untouched size is never rewritten. A size
- * box cleared to blank sets it back to automatic (null), except the column width, which always has
- * one. Null when a box holds something that isn't a size.
- */
-internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): JsonObject? {
+/** Reads the sizes a table form changed; [bad] once one doesn't read as a size. */
+private class SizeChanges {
     var bad = false
+        private set
+
+    /** [k] and its new size, null for automatic; null when [a] is [b] or can't be read. */
     fun size(k: String, b: String, a: String, blankIsAuto: Boolean, zeroOk: Boolean = false): Pair<String, Float?>? {
         if (a.trim() == b.trim()) return null
         if (a.isBlank()) {
@@ -132,14 +131,23 @@ internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): Js
         val pt = (if (zeroOk) parseMargin(a) else parseInches(a)) ?: run { bad = true; return null }
         return k to pt
     }
+}
+
+/**
+ * Table Properties: only what changed from [before], so an untouched size is never rewritten. A size
+ * box cleared to blank sets it back to automatic (null), except the column width, which always has
+ * one. Null when a box holds something that isn't a size.
+ */
+internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): JsonObject? {
+    val reader = SizeChanges()
     val sizes = listOfNotNull(
-        size("width", before.width, after.width, blankIsAuto = true),
-        size("indent", before.indent, after.indent, blankIsAuto = false, zeroOk = true),
-        size("rowHeight", before.rowHeight, after.rowHeight, blankIsAuto = true),
-        size("columnWidth", before.columnWidth, after.columnWidth, blankIsAuto = false),
-        size("cellWidth", before.cellWidth, after.cellWidth, blankIsAuto = true),
+        reader.size("width", before.width, after.width, blankIsAuto = true),
+        reader.size("indent", before.indent, after.indent, blankIsAuto = false, zeroOk = true),
+        reader.size("rowHeight", before.rowHeight, after.rowHeight, blankIsAuto = true),
+        reader.size("columnWidth", before.columnWidth, after.columnWidth, blankIsAuto = false),
+        reader.size("cellWidth", before.cellWidth, after.cellWidth, blankIsAuto = true),
     )
-    if (bad) return null
+    if (reader.bad) return null
     return buildJsonObject {
         if (after.align != before.align) put("align", after.align)
         for ((k, v) in sizes) if (v == null) put(k, JsonNull) else put(k, v)

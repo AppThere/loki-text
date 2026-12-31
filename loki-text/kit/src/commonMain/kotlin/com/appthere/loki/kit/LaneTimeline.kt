@@ -180,7 +180,7 @@ fun LaneTimeline(
             val rulerH = RULER.toPx(); val laneH = laneHeight.toPx()
             fun x(t: Double) = ((t - scroll) / perPx).toFloat()
             fun label(s: String, at: Offset, style: TextStyle, width: Float = size.width - at.x) {
-                if (at.x < 0f || at.y < 0f || width < 4f || size.height - at.y < 4f) return
+                if (at.x < 0f || at.y < 0f || minOf(width, size.height - at.y) < 4f) return
                 drawText(measurer, s, at, style, maxLines = 1, overflow = TextOverflow.Clip, size = Size(width, minOf(20.dp.toPx(), size.height - at.y)))
             }
             lanes.forEachIndexed { i, lane ->

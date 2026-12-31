@@ -105,22 +105,28 @@ class CommandProfile(
  * (`"Home › Font"`) and `mutates`; the others give `menu` (`["Edit", "Transform"]`, or `"Edit/Transform"`; empty for a
  * command on no menu) and `undoable` or `journal`.
  */
-fun parseCommands(commands: JsonElement?, profile: CommandProfile): List<CommandInfo> = (commands as? JsonArray).orEmpty().mapNotNull { c ->
-    val o = c as? JsonObject ?: return@mapNotNull null
+fun parseCommands(commands: JsonElement?, profile: CommandProfile): List<CommandInfo> =
+    (commands as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> parseCommand(o, profile) } }
+
+/** A command another engine's prefix names, which this app's own prefixes don't claim. */
+private fun CommandProfile.isForeign(id: String) =
+    foreignPrefix.isNotEmpty() && id.startsWith(foreignPrefix) && ownPrefixes.none { id.startsWith(it) }
+
+/** `menu` is a list of names, or (FigCraft, SoundCraft) one path with slashes: "Edit/Copy as". */
+private fun menuPath(m: JsonElement?): List<String> = when (m) {
+    is JsonArray -> m.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { t -> t.isNotBlank() } }
+    is JsonPrimitive -> if (m.isString) m.content.split('/').map { it.trim() }.filter { it.isNotEmpty() } else emptyList()
+    else -> emptyList()
+}
+
+private fun parseCommand(o: JsonObject, profile: CommandProfile): CommandInfo? {
     fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull.orEmpty()
     fun flag(k: String) = (o[k] as? JsonPrimitive)?.booleanOrNull
     val id = str("id")
-    val foreign = profile.foreignPrefix.isNotEmpty() && id.startsWith(profile.foreignPrefix) && profile.ownPrefixes.none { id.startsWith(it) }
-    if (id.isEmpty() || foreign) return@mapNotNull null
+    if (id.isEmpty() || profile.isForeign(id)) return null
     val params = profile.paramDocs[id] ?: str("params")
-    // `menu` is a list of names, or (FigCraft, SoundCraft) one path with slashes: "Edit/Copy as".
-    val menu = when (val m = o["menu"]) {
-        is JsonArray -> m.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { t -> t.isNotBlank() } }
-        is JsonPrimitive -> if (m.isString) m.content.split('/').map { it.trim() }.filter { it.isNotEmpty() } else null
-        else -> null
-    }
-    val location = str("location").ifEmpty { menu.orEmpty().joinToString(" › ") }
-    CommandInfo(
+    val location = str("location").ifEmpty { menuPath(o["menu"]).joinToString(" › ") }
+    return CommandInfo(
         id, str("label").ifEmpty { id }, location, params, str("shortcut"),
         // Unknown counts as changing the document: its answer is then never shown in place of the surface.
         mutates = flag("mutates") ?: flag("undoable") ?: flag("journal") ?: true,
@@ -181,39 +187,54 @@ private fun scalarText(p: JsonPrimitive): String = when {
  * booleans as Yes and No. Long answers are cut at [MAX_RESULT_LINES] with a line that says so.
  */
 fun describeResult(result: JsonElement?): List<ResultLine> {
-    val out = ArrayList<ResultLine>()
+    val out = ResultLines()
+    when (result) {
+        null -> {}
+        is JsonArray -> if (result.isEmpty()) out.lines += ResultLine(0, "", "Nothing to show") else out.walk("", result, -1)
+        else -> out.walk("", result, 0)
+    }
+    val lines = out.lines
+    if (lines.size > MAX_RESULT_LINES) {
+        while (lines.size > MAX_RESULT_LINES) lines.removeAt(lines.lastIndex)
+        lines += ResultLine(0, "", "… and more")
+    }
+    return lines
+}
+
+/** The lines [describeResult] writes, one value at a time. */
+private class ResultLines {
+    val lines = ArrayList<ResultLine>()
+
     fun walk(name: String, e: JsonElement, depth: Int) {
-        if (out.size > MAX_RESULT_LINES || depth > MAX_RESULT_DEPTH) return
+        if (lines.size > MAX_RESULT_LINES || depth > MAX_RESULT_DEPTH) return
         when (e) {
-            is JsonPrimitive -> out += ResultLine(depth, name, scalarText(e))
-            is JsonArray -> {
-                if (e.isEmpty()) { out += ResultLine(depth, name, "None"); return }
-                // A list of plain values reads best on one line.
-                if (e.all { it is JsonPrimitive } && e.size <= MAX_INLINE_VALUES) { out += ResultLine(depth, name, e.joinToString(", ") { scalarText(it.jsonPrimitive) }); return }
-                if (name.isNotEmpty()) out += ResultLine(depth, name, "")
+            is JsonPrimitive -> lines += ResultLine(depth, name, scalarText(e))
+            is JsonArray -> list(name, e, depth)
+            is JsonObject -> obj(name, e, depth)
+        }
+    }
+
+    private fun list(name: String, e: JsonArray, depth: Int) {
+        // A list of plain values reads best on one line.
+        val inline = e.all { it is JsonPrimitive } && e.size <= MAX_INLINE_VALUES
+        when {
+            e.isEmpty() -> lines += ResultLine(depth, name, "None")
+            inline -> lines += ResultLine(depth, name, e.joinToString(", ") { scalarText(it.jsonPrimitive) })
+            else -> {
+                if (name.isNotEmpty()) lines += ResultLine(depth, name, "")
                 e.forEachIndexed { i, item ->
-                    if (item is JsonPrimitive) walk("", item, depth + 1)
-                    else { out += ResultLine(depth + 1, "${i + 1}", ""); walk("", item, depth + 1) }
+                    if (item !is JsonPrimitive) lines += ResultLine(depth + 1, "${i + 1}", "")
+                    walk("", item, depth + 1)
                 }
-            }
-            is JsonObject -> {
-                if (name.isNotEmpty()) out += ResultLine(depth, name, "")
-                val d = if (name.isNotEmpty()) depth + 1 else depth
-                if (e.isEmpty() && name.isNotEmpty()) out[out.lastIndex] = ResultLine(depth, name, "None")
-                for ((k, v) in e) walk(fieldLabel(k), v, d)
             }
         }
     }
-    when (result) {
-        null -> {}
-        is JsonArray -> if (result.isEmpty()) out += ResultLine(0, "", "Nothing to show") else walk("", result, -1)
-        else -> walk("", result, 0)
+
+    private fun obj(name: String, e: JsonObject, depth: Int) {
+        if (name.isNotEmpty()) lines += ResultLine(depth, name, if (e.isEmpty()) "None" else "")
+        val d = if (name.isNotEmpty()) depth + 1 else depth
+        for ((k, v) in e) walk(fieldLabel(k), v, d)
     }
-    if (out.size > MAX_RESULT_LINES) {
-        while (out.size > MAX_RESULT_LINES) out.removeAt(out.lastIndex)
-        out += ResultLine(0, "", "… and more")
-    }
-    return out
 }
 
 /**
@@ -258,18 +279,23 @@ fun parseRibbon(commands: JsonElement?, profile: CommandProfile, keepEmpty: (tab
 fun displayShortcut(raw: String, apple: Boolean = appleKeys, apart: Boolean = controlApart): String {
     val bindings = raw.split(" / ").map { it.trim() }
     val shown = bindings.firstOrNull { !apple || menuKey(it, mac = true) != null || "+" !in it } ?: bindings.first()
-    var key = shown
+    val (mods, key) = splitChord(shown)
+    if (!apple) return (MODIFIERS.filter { it in mods }.map { if (it == "Mod") "Ctrl" else it }.distinct() + key).joinToString("+")
+    // Control is ⌘ unless it is a key apart; with Command in the chord too, it can only be itself.
+    val shownMods = if (!apart && "Mod" !in mods && "Ctrl" in mods) mods - "Ctrl" + "Mod" else mods
+    return APPLE_MODIFIERS.filter { it.first in shownMods }.joinToString("") { it.second } + (APPLE_KEYS[key] ?: key)
+}
+
+/** A chord's modifiers (`Cmd` as `Mod`) and its key, taken from the front one at a time, so a key that is itself "+" is left whole. */
+private fun splitChord(chord: String): Pair<Set<String>, String> {
+    var key = chord
     val mods = mutableSetOf<String>()
-    // Taken from the front one at a time, so that a key that is itself "+" is left whole.
     while (true) {
         val mod = MODIFIERS.firstOrNull { key.startsWith("$it+") } ?: break
         mods += if (mod == "Cmd") "Mod" else mod
         key = key.removePrefix("$mod+")
     }
-    // With Command in the chord too, Control can only be itself.
-    if (apple && !apart && "Ctrl" in mods && "Mod" !in mods) mods.apply { remove("Ctrl"); add("Mod") }
-    if (!apple) return (MODIFIERS.filter { it in mods }.map { if (it == "Mod") "Ctrl" else it }.distinct() + key).joinToString("+")
-    return APPLE_MODIFIERS.filter { it.first in mods }.joinToString("") { it.second } + (APPLE_KEYS[key] ?: key)
+    return mods to key
 }
 
 private val MODIFIERS = listOf("Mod", "Cmd", "Ctrl", "Alt", "Shift")
@@ -301,9 +327,15 @@ class AppCoverage(
  * what the app offers; [maxGaps] is the most pointer gaps allowed (a number that may only go down).
  */
 fun coverageProblems(commandsJson: JsonElement?, profile: CommandProfile, app: AppCoverage, maxGaps: Int): List<String> {
-    val out = ArrayList<String>()
     val commands = parseCommands(commandsJson, profile)
     val ids = commands.map { it.id }.toSet()
+    return listingProblems(commands, ids, profile, maxGaps) + ribbonProblems(commands, profile, app) + formProblems(commands, profile, app) +
+        app.named.filterNot { it in ids }.distinct().sorted().map { "the app names `$it`, which the engine does not have" }
+}
+
+/** Duplicate ids, commands in no section, and sets that take a command out of the menus naming ones the engine lacks. */
+private fun listingProblems(commands: List<CommandInfo>, ids: Set<String>, profile: CommandProfile, maxGaps: Int): List<String> {
+    val out = ArrayList<String>()
     if (ids.size != commands.size) out += "duplicate command ids"
     val sections = catalogSections(commands, profile)
     for (c in commands.filter(profile::isListed)) if (c.tab.ifEmpty { "Other" } !in sections) out += "${c.id} is in no section (${c.location})"
@@ -311,19 +343,33 @@ fun coverageProblems(commandsJson: JsonElement?, profile: CommandProfile, app: A
     val unlisting = mapOf("pointerGestures" to profile.pointerGestures, "pointerGaps" to profile.pointerGaps, "typing" to profile.typing, "stateReaders" to profile.stateReaders)
     for ((name, set) in unlisting) for (id in (set - ids).sorted()) out += "$name names `$id`, which the engine does not have"
     if (profile.pointerGaps.size > maxGaps) out += "pointerGaps has ${profile.pointerGaps.size} entries; it may only shrink (was $maxGaps)"
+    return out
+}
+
+/** Ribbon-tab commands missing from the ribbon, and groups left empty that the app doesn't draw. */
+private fun ribbonProblems(commands: List<CommandInfo>, profile: CommandProfile, app: AppCoverage): List<String> {
     val onRibbon = app.ribbon.flatMap { t -> t.groups.flatMap { g -> g.items.map { it.id } } }.toSet()
-    for (c in commands) if (profile.isListed(c) && profile.isRibbonTab(c.tab) && c.id !in onRibbon) out += "${c.id} is on tab ${c.tab} but not on the ribbon"
-    for (t in app.ribbon) for (g in t.groups) if (g.items.isEmpty() && !app.drawsGroup(t.name, g.name)) out += "${t.name} › ${g.name} is empty"
+    val missing = commands.filter { profile.isListed(it) && profile.isRibbonTab(it.tab) && it.id !in onRibbon }
+        .map { "${it.id} is on tab ${it.tab} but not on the ribbon" }
+    val empty = app.ribbon.flatMap { t -> t.groups.filter { g -> g.items.isEmpty() && !app.drawsGroup(t.name, g.name) }.map { g -> "${t.name} › ${g.name} is empty" } }
+    return missing + empty
+}
+
+/** Forms with no fields for a command that needs input, fields named twice, and choices with nothing to choose. */
+private fun formProblems(commands: List<CommandInfo>, profile: CommandProfile, app: AppCoverage): List<String> {
+    val out = ArrayList<String>()
     for (c in commands) {
         val form = parseParamForm(c.params)
         // The raw JSON box is a last resort: a command that needs input must get real controls.
-        if (profile.isListed(c) && c.needsInput && c.id !in app.ownDialogs && form.fields.isEmpty()) out += "${c.id} needs input but its form has no fields (add a params doc)"
+        val asksInForm = profile.isListed(c) && c.needsInput && c.id !in app.ownDialogs
+        if (asksInForm && form.fields.isEmpty()) out += "${c.id} needs input but its form has no fields (add a params doc)"
         if (form.fields.map { it.name }.distinct().size != form.fields.size) out += "${c.id} has a field twice"
         for (f in form.fields) if (f.kind == FieldKind.Choice && f.options.isEmpty()) out += "${c.id}.${f.name} is a choice with nothing to choose"
     }
-    for (id in app.named.filterNot { it in ids }.distinct().sorted()) out += "the app names `$id`, which the engine does not have"
     return out
 }
+
+private fun Size.hasArea() = width > 0f && height > 0f
 
 /**
  * The zoom that fits [content] of that many surface units into a viewport of [view] pixels, for a fit named `pageWidth`/`width`, `onePage`/`whole` or
@@ -331,7 +377,7 @@ fun coverageProblems(commandsJson: JsonElement?, profile: CommandProfile, app: A
  * the sizes are not usable.
  */
 fun fitZoom(fit: String, content: Size, view: Size, pxPerUnitAt100: Float): Float? {
-    if (!(content.width > 0f && content.height > 0f && view.width > 0f && view.height > 0f && pxPerUnitAt100 > 0f)) return null
+    if (!content.hasArea() || !view.hasArea() || !(pxPerUnitAt100 > 0f)) return null
     val byWidth = view.width / (content.width * pxPerUnitAt100)
     val byHeight = view.height / (content.height * pxPerUnitAt100)
     val z = when (fit) {

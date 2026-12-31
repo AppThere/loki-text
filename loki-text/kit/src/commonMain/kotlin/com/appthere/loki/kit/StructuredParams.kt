@@ -110,13 +110,16 @@ private fun shapeOfNamedValues(t: String): ParamShape.NamedValues? {
 private fun isOpenRow(t: String): Boolean {
     if (!t.startsWith("[") || matchingClose(t, 0) != t.length - 1) return false
     val parts = splitTopLevel(t.substring(1, t.length - 1), ',').map { it.trim() }
-    return parts.size == 2 && (parts[1] == "…" || parts[1] == "...")
+    return parts.size == 2 && isOpenEnd(parts[1])
 }
+
+/** `…` (or `...`): the rest of a list goes on like the part before it. */
+private fun isOpenEnd(p: String) = p == "…" || p == "..."
 
 /** `[width pt, space after pt]`: each part a plain value named by its words; null for one with an open end (`[cell, …]`). */
 private fun shapeOfTuple(t: String): ParamShape.Tuple? {
     val parts = if (matchingClose(t, 0) != t.length - 1) emptyList() else splitTopLevel(t.substring(1, t.length - 1), ',').map { it.trim() }
-    if (parts.size < 2 || parts.any { it.isEmpty() || it == "…" || it == "..." }) return null
+    if (parts.size < 2 || parts.any { it.isEmpty() || isOpenEnd(it) }) return null
     val fields = parts.mapIndexed { i, p -> tupleField(i, p) }
     return if (null in fields) null else ParamShape.Tuple(fields.filterNotNull())
 }

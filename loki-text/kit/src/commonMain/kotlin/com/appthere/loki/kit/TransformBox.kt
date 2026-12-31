@@ -149,13 +149,7 @@ class TransformBox(val corners: List<Offset>, val hit: Float = handleReach, val 
         val screen = { g: BoxGrab -> point(g, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) } }
         val at = view.toScreen(p.x.toDouble(), p.y.toDouble())
         val order = listOf(BoxGrab.Rotate, BoxGrab.TopLeft, BoxGrab.TopRight, BoxGrab.BottomRight, BoxGrab.BottomLeft, BoxGrab.Top, BoxGrab.Right, BoxGrab.Bottom, BoxGrab.Left)
-        for (g in order) {
-            val s = screen(g)
-            if (hypot(s.x - at.x, s.y - at.y) > hit) continue
-            if (g in EDGES && sideScreenLength(g, view) < hit * SIDE_HANDLE_MIN) continue
-            return g
-        }
-        return null
+        return order.firstOrNull { g -> screen(g).let { s -> !(hypot(s.x - at.x, s.y - at.y) > hit) } && !sideTooShort(g, view) }
     }
 
     private fun sideScreenLength(g: BoxGrab, view: CanvasView): Float {
@@ -167,19 +161,21 @@ class TransformBox(val corners: List<Offset>, val hit: Float = handleReach, val 
         return hypot(pa.x - pb.x, pa.y - pb.y)
     }
 
+    /** Whether [g] is drawn as a square: not the knob, nor a side's handle where the side is too short on screen. */
+    private fun showsSquare(g: BoxGrab, view: CanvasView) = g != BoxGrab.Rotate && !sideTooShort(g, view)
+
+    /** Whether [g] is a side's middle and the side is too short on screen to tell it from its corners. */
+    private fun sideTooShort(g: BoxGrab, view: CanvasView) = g in EDGES && sideScreenLength(g, view) < hit * SIDE_HANDLE_MIN
+
     /** The box and its handles, in screen space. */
     fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null) {
         val s = corners.map { view.toScreen(it.x.toDouble(), it.y.toDouble()) }
         for (i in 0 until CORNERS) drawLine(accent, s[i], s[(i + 1) % CORNERS], strokeWidth = OUTLINE_WIDTH)
         val half = handleHalf
-        fun square(c: Offset, on: Boolean) {
-            drawRect(if (on) accent else Color.White, c - Offset(half, half), Size(half * 2, half * 2))
+        for (g in BoxGrab.entries) if (showsSquare(g, view)) {
+            val c = point(g, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) }
+            drawRect(if (g == active) accent else Color.White, c - Offset(half, half), Size(half * 2, half * 2))
             drawRect(accent, c - Offset(half, half), Size(half * 2, half * 2), style = Stroke(OUTLINE_WIDTH))
-        }
-        for (g in BoxGrab.entries) {
-            if (g == BoxGrab.Rotate) continue
-            if (g in EDGES && sideScreenLength(g, view) < hit * SIDE_HANDLE_MIN) continue
-            square(point(g, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) }, g == active)
         }
         val k = point(BoxGrab.Rotate, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) }
         drawLine(accent.copy(alpha = KNOB_LINE_ALPHA), knobCorner(view).let { if (it < 0) (s[TOP_LEFT] + s[TOP_RIGHT]) / 2f else s[it] }, k, strokeWidth = 1f)
@@ -198,24 +194,36 @@ class TransformBox(val corners: List<Offset>, val hit: Float = handleReach, val 
          * [fromCenter] (Alt); [keepAspect] (Shift) scales both ways together. Never degenerate.
          */
         fun scaled(c: List<Offset>, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List<Offset> {
-            val x0 = c[TOP_LEFT].x; val y0 = c[TOP_LEFT].y; val x1 = c[BOTTOM_RIGHT].x; val y1 = c[BOTTOM_RIGHT].y
-            val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
             val ax = when (g) { BoxGrab.TopLeft, BoxGrab.BottomLeft, BoxGrab.Left -> -1; BoxGrab.TopRight, BoxGrab.BottomRight, BoxGrab.Right -> 1; else -> 0 }
             val ay = when (g) { BoxGrab.TopLeft, BoxGrab.TopRight, BoxGrab.Top -> -1; BoxGrab.BottomLeft, BoxGrab.BottomRight, BoxGrab.Bottom -> 1; else -> 0 }
-            // The fixed point: the side or corner opposite the handle, or the centre.
-            val ox = if (fromCenter || ax == 0) cx else if (ax < 0) x1 else x0
-            val oy = if (fromCenter || ay == 0) cy else if (ay < 0) y1 else y0
-            val sx0 = (if (ax < 0) x0 else if (ax > 0) x1 else cx) - ox
-            val sy0 = (if (ay < 0) y0 else if (ay > 0) y1 else cy) - oy
-            fun factor(startD: Float, nowD: Float) = if (abs(startD) < TINY) 1f else (nowD / startD).let { if (abs(it) < MIN_SCALE) MIN_SCALE * (if (it < 0) -1f else 1f) else it }
-            var kx = if (ax == 0) 1f else factor(sx0, now.x - ox)
-            var ky = if (ay == 0) 1f else factor(sy0, now.y - oy)
+            val (ox, sx0) = fixedAndReach(ax, c[TOP_LEFT].x, c[BOTTOM_RIGHT].x, fromCenter)
+            val (oy, sy0) = fixedAndReach(ay, c[TOP_LEFT].y, c[BOTTOM_RIGHT].y, fromCenter)
+            var kx = axisScale(ax, sx0, now.x - ox)
+            var ky = axisScale(ay, sy0, now.y - oy)
             if (keepAspect) {
                 val k = when { ax == 0 -> ky; ay == 0 -> kx; abs(kx) >= abs(ky) -> kx; else -> ky }
                 kx = k; ky = k
             }
-            fun map(p: Offset) = Offset(ox + (p.x - ox) * kx, oy + (p.y - oy) * ky)
-            return c.map(::map)
+            return c.map { p -> Offset(ox + (p.x - ox) * kx, oy + (p.y - oy) * ky) }
+        }
+
+        /**
+         * Along one axis from [lo] to [hi], for a handle on side [dir] (-1, 1, or 0 for neither): the fixed point (the
+         * opposite side, or the centre with [fromCenter] or for neither) and the handle's start less it.
+         */
+        private fun fixedAndReach(dir: Int, lo: Float, hi: Float, fromCenter: Boolean): Pair<Float, Float> {
+            val mid = (lo + hi) / 2
+            val fixed = if (fromCenter || dir == 0) mid else if (dir < 0) hi else lo
+            val handle = if (dir < 0) lo else if (dir > 0) hi else mid
+            return fixed to handle - fixed
+        }
+
+        /** The scale along an axis whose handle moved from [startD] to [nowD] from the fixed point; 1 when it has none. */
+        private fun axisScale(dir: Int, startD: Float, nowD: Float): Float {
+            if (dir == 0 || abs(startD) < TINY) return 1f
+            val k = nowD / startD
+            val side = if (k < 0) -1f else 1f
+            return if (abs(k) < MIN_SCALE) MIN_SCALE * side else k
         }
 
         /** [c] turned about its centre by the angle from [start] to [now] as seen from there; [snap] (Shift) rounds it to 15°. */

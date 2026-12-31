@@ -7,67 +7,27 @@
     <ID>ComplexCondition:App.kt$initialPath != null &amp;&amp; templateOfRequest(initialPath) == null &amp;&amp; placeholder == null &amp;&amp; document != null</ID>
     <ID>ComplexCondition:App.kt$restoredWindow &amp;&amp; !opening &amp;&amp; !telling &amp;&amp; !recoveryOffered &amp;&amp; recovery.copies.isNotEmpty()</ID>
     <ID>ComplexCondition:App.kt$untitledNumber == null &amp;&amp; document != null &amp;&amp; document != placeholder &amp;&amp; !start &amp;&amp; viewRestored &amp;&amp; !opening</ID>
-    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$!zoom.isFinite() || zoom &lt;= 0f || !pan.x.isFinite() || !pan.y.isFinite()</ID>
-    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$viewport.width &lt;= 0f || viewport.height &lt;= 0f || page.width &lt;= 0f || page.height &lt;= 0f</ID>
     <ID>ComplexCondition:ArtCanvas.kt$page != null &amp;&amp; view.viewport.width &gt; 0f &amp;&amp; (view.fittedTo == null || view.fittedTo?.size != page.size)</ID>
     <ID>ComplexCondition:ArtCanvas.kt$stroke == null &amp;&amp; (panning != null || (panner != null &amp;&amp; panner.previousPressed.not()))</ID>
-    <ID>ComplexCondition:ChangeTip.kt$(e.type != PointerEventType.Move &amp;&amp; e.type != PointerEventType.Enter) || c.type == PointerType.Touch || c.pressed</ID>
-    <ID>ComplexCondition:CommandParams.kt$!isColor &amp;&amp; words.isEmpty() &amp;&amp; named.size == 1 &amp;&amp; !open &amp;&amp; named[0].text !in setOf("null", "true", "false")</ID>
-    <ID>ComplexCondition:CommandParams.kt$a == "null" || a == "true" || a == "false" || isNumberLiteral(a)</ID>
-    <ID>ComplexCondition:CommandParams.kt$words.isNotEmpty() &amp;&amp; words.all(::bare) &amp;&amp; words.size + options.size &gt;= 2 &amp;&amp; (values == words.size || values &gt;= 2)</ID>
-    <ID>ComplexCondition:Commands.kt$!(content.width &gt; 0f &amp;&amp; content.height &gt; 0f &amp;&amp; view.width &gt; 0f &amp;&amp; view.height &gt; 0f &amp;&amp; pxPerUnitAt100 &gt; 0f)</ID>
-    <ID>ComplexCondition:Commands.kt$apple &amp;&amp; !apart &amp;&amp; "Ctrl" in mods &amp;&amp; "Mod" !in mods</ID>
-    <ID>ComplexCondition:Commands.kt$profile.isListed(c) &amp;&amp; c.needsInput &amp;&amp; c.id !in app.ownDialogs &amp;&amp; form.fields.isEmpty()</ID>
-    <ID>ComplexCondition:Engine.kt$x == null || y == null || w == null || h == null || w &lt;= 0f || h &lt;= 0f</ID>
-    <ID>ComplexCondition:ImeBridge.kt$comp != null &amp;&amp; comp.start &gt;= a &amp;&amp; comp.end &lt;= t.length &amp;&amp; !comp.collapsed</ID>
-    <ID>ComplexCondition:ImeInput.kt$p &gt; 0 &amp;&amp; p &lt; prev.length &amp;&amp; prev[p].isLowSurrogate() &amp;&amp; prev[p - 1].isHighSurrogate()</ID>
-    <ID>ComplexCondition:Keys.kt$apple &amp;&amp; e.isCtrlPressed &amp;&amp; !e.isMetaPressed &amp;&amp; !e.isAltPressed</ID>
-    <ID>ComplexCondition:Keytips.kt$KeytipState$menu != null &amp;&amp; !(c.enabled &amp;&amp; (c.opensMenu || c.takesFocus))</ID>
-    <ID>ComplexCondition:Keytips.kt$KeytipState$phase == KeytipPhase.Tabs &amp;&amp; legacy.keys.any { it.startsWith(typed) } &amp;&amp; typed.isNotEmpty() &amp;&amp; typed !in tabCodes.values</ID>
-    <ID>ComplexCondition:LaneTimeline.kt$at.x &lt; 0f || at.y &lt; 0f || width &lt; 4f || size.height - at.y &lt; 4f</ID>
-    <ID>ComplexCondition:MenuBar.kt$c != null &amp;&amp; c.needsInput &amp;&amp; s.label == null &amp;&amp; !base.endsWith("…")</ID>
-    <ID>ComplexCondition:MiniToolbar.kt$!(r.left.isFinite() &amp;&amp; r.top.isFinite() &amp;&amp; r.right.isFinite() &amp;&amp; r.bottom.isFinite())</ID>
-    <ID>ComplexCondition:MiniToolbar.kt$!viewport.left.isFinite() || !viewport.top.isFinite() || viewport.width &lt;= 0f || viewport.height &lt;= 0f</ID>
-    <ID>ComplexCondition:MiniToolbar.kt$nums.any { !it.isFinite() } || viewportW &lt;= 0f || viewportH &lt;= 0f || barW &lt;= 0f || barH &lt;= 0f</ID>
-    <ID>ComplexCondition:ObjectFrameOverlay.kt$!dx.isFinite() || !dy.isFinite() || f.w &lt;= 0f || f.h &lt;= 0f</ID>
-    <ID>ComplexCondition:ObjectFrameOverlay.kt$nl == l &amp;&amp; nr == r &amp;&amp; nt == t &amp;&amp; nb == b</ID>
     <ID>ComplexCondition:Ribbon.kt$gallery != null &amp;&amp; tab.name == gallery.tab &amp;&amp; g.name == gallery.group &amp;&amp; gallery.items.isNotEmpty()</ID>
-    <ID>ComplexCondition:Staging.kt$Staging$now != null &amp;&amp; now.file == send.version &amp;&amp; (document || runCatching { setAside(folder, now) }.isSuccess)</ID>
-    <ID>ComplexCondition:StructuredParams.kt$parts.size &lt; 2 || parts.any { it.isEmpty() || it == "…" || it == "..." }</ID>
     <ID>CyclomaticComplexMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
     <ID>CyclomaticComplexMethod:ArtCanvas.kt$@Composable fun ArtCanvas( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
     <ID>CyclomaticComplexMethod:CanvasWorkspace.kt$@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun ToolRail(tools: List&lt;RailTool&gt;, current: String, vertical: Boolean, onPick: (RailTool) -&gt; Unit, modifier: Modifier = Modifier, footer: @Composable () -&gt; Unit = {})</ID>
     <ID>CyclomaticComplexMethod:ColorPicker.kt$@Composable fun ColorPickerDialog(title: String, initial: Color?, onPick: (Color?) -&gt; Unit, onDismiss: () -&gt; Unit, allowNone: Boolean = false)</ID>
     <ID>CyclomaticComplexMethod:ColumnsDialog.kt$@Composable internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
-    <ID>CyclomaticComplexMethod:ColumnsDialog.kt$internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsForm</ID>
-    <ID>CyclomaticComplexMethod:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
-    <ID>CyclomaticComplexMethod:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
-    <ID>CyclomaticComplexMethod:CommandParams.kt$private fun classify(name: String, optionalKey: Boolean, typeText: String): ParamField</ID>
-    <ID>CyclomaticComplexMethod:Commands.kt$fun coverageProblems(commandsJson: JsonElement?, profile: CommandProfile, app: AppCoverage, maxGaps: Int): List&lt;String&gt;</ID>
-    <ID>CyclomaticComplexMethod:Commands.kt$fun describeResult(result: JsonElement?): List&lt;ResultLine&gt;</ID>
-    <ID>CyclomaticComplexMethod:Commands.kt$fun displayShortcut(raw: String, apple: Boolean = appleKeys, apart: Boolean = controlApart): String</ID>
-    <ID>CyclomaticComplexMethod:Commands.kt$fun parseCommands(commands: JsonElement?, profile: CommandProfile): List&lt;CommandInfo&gt;</ID>
     <ID>CyclomaticComplexMethod:CommentsPane.kt$@Composable internal fun CommentsPane( revision: Int, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>CyclomaticComplexMethod:Dialogs.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun CommandFormDialog( command: CommandInfo, /** Asks the person for a file: one to read, or (with `save`) a place to write. Null when cancelled. May block; it is called off the UI thread. */ pickFile: (save: Boolean) -&gt; String?, /** Does this command write the file its path names, rather than read it? */ writesFile: (id: String) -&gt; Boolean, run: suspend (JsonObject) -&gt; String?, onDismiss: () -&gt; Unit, /** The document's current values by field name, to start the form with (fields the command doesn't have are ignored). */ initial: Map&lt;String, String&gt; = emptyMap(), )</ID>
     <ID>CyclomaticComplexMethod:Dialogs.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun FieldControl( f: ParamField, value: String, required: Boolean, shape: ParamShape?, set: (String, String?) -&gt; Unit, browse: ((String) -&gt; Unit) -&gt; Unit, label: String = kt(fieldLabel(f.name)) + if (required) " *" else "", )</ID>
-    <ID>CyclomaticComplexMethod:Engine.kt$fun parseSelectionGeometry(r: JsonObject): SelectionGeometry</ID>
     <ID>CyclomaticComplexMethod:ExtraControls.kt$@Composable fun GroupExtras(tab: String, group: String, env: RibbonEnv)</ID>
     <ID>CyclomaticComplexMethod:FindBar.kt$@Composable internal fun FindBar( state: FindState, onState: (FindState) -&gt; Unit, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:FontDialog.kt$@Composable internal fun FontDialog(start: FontForm, fonts: List&lt;String&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
-    <ID>CyclomaticComplexMethod:FontDialog.kt$internal fun fontChanges(start: FontForm, now: FontForm): JsonObject</ID>
     <ID>CyclomaticComplexMethod:HomeRibbon.kt$@Composable fun HomeGroup(name: String, env: RibbonEnv)</ID>
-    <ID>CyclomaticComplexMethod:ImeInput.kt$internal fun imeCommands(prev: String, next: String): List&lt;KeyCommand&gt;</ID>
-    <ID>CyclomaticComplexMethod:KeptCustomization.kt$KeptCustomization$fun customizeKeyboard(params: JsonObject): JsonObject</ID>
-    <ID>CyclomaticComplexMethod:KeptCustomization.kt$KeptCustomization$fun customizeRibbon(params: JsonObject): JsonObject</ID>
     <ID>CyclomaticComplexMethod:KeyboardDialog.kt$@Composable fun KeyboardDialog( start: KeyCustom, catalog: Map&lt;String, CommandInfo&gt;, run: suspend (JsonObject) -&gt; Result&lt;KeyCustom&gt;, launch: (suspend () -&gt; Unit) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:LaneTimeline.kt$@Composable fun LaneTimeline( lanes: List&lt;TimelineLane&gt;, total: Double, playhead: Double, modifier: Modifier = Modifier, marks: List&lt;TimelineMark&gt; = emptyList(), laneHeight: Dp = 44.dp, onSeek: (Double) -&gt; Unit = {}, onTap: (TimelineLane, TimelineClip?, Double) -&gt; Unit = { _, _, _ -&gt; }, onDragClip: ((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -&gt; Unit)? = null, /** What a dragged clip's change is rounded to, in the timeline's unit (an animation's whole frames: 1). */ snap: Double = 0.0, /** The ruler's spacings to choose from, smallest first, in the timeline's unit (seconds by default; an animation's frames). */ steps: DoubleArray = SECOND_STEPS, /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */ ruler: (Double, Boolean) -&gt; String = ::rulerLabel, )</ID>
     <ID>CyclomaticComplexMethod:LayoutRibbon.kt$@Composable fun LayoutGroup(name: String, env: RibbonEnv, items: List&lt;RibbonItem&gt; = emptyList())</ID>
     <ID>CyclomaticComplexMethod:ListsDialog.kt$@Composable internal fun DefineListDialog(start: List&lt;LevelForm&gt;, styles: List&lt;Pair&lt;String, String&gt;&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:Main.kt$private fun lokiApplication()</ID>
-    <ID>CyclomaticComplexMethod:MenuBar.kt$fun buildMenus(layout: List&lt;Pair&lt;String, List&lt;MenuSpec&gt;&gt;&gt;, catalog: Map&lt;String, CommandInfo&gt;, mac: Boolean): List&lt;BarMenu&gt;</ID>
-    <ID>CyclomaticComplexMethod:MenuBar.kt$fun menuKey(shortcut: String, mac: Boolean): MenuKey?</ID>
-    <ID>CyclomaticComplexMethod:MiniToolbar.kt$internal fun visibleAnchorRect(rects: List&lt;Rect&gt;, viewport: Rect): Rect?</ID>
     <ID>CyclomaticComplexMethod:NavPane.kt$@Composable internal fun NavPane( revision: Int, pages: Int, currentPage: Int?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>CyclomaticComplexMethod:ObjectFrameOverlay.kt$@Composable fun BoxScope.ObjectFrameOverlay( frame: ObjectFrame, pxPerPt: Float, /** The picture's crop now, while Crop is on: then the frame shows crop handles, which trim it. */ crop: List&lt;Float&gt;? = null, /** The page's lines a floating object snaps to while it moves; null for none. */ guides: PageGuides? = null, onDropAt: (x: Float, y: Float, copy: Boolean) -&gt; Unit = { _, _, _ -&gt; }, onCommit: (String, JsonObject) -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:OptionsDialog.kt$@Composable internal fun OptionsDialog( form: OptionsForm?, error: String?, initialPane: OptionsPane, sizeClass: SizeClass, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
@@ -77,7 +37,6 @@
     <ID>CyclomaticComplexMethod:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
     <ID>CyclomaticComplexMethod:PageSetupDialog.kt$@Composable internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:PageView.kt$@Composable internal fun PageView(i: Int, size: PagePx, strips: List&lt;Pair&lt;Strip, ImageBitmap&gt;&gt;, area: PageArea, host: PageHost)</ID>
-    <ID>CyclomaticComplexMethod:ParagraphDialog.kt$internal fun paraChanges(start: ParaForm, now: ParaForm): JsonObject?</ID>
     <ID>CyclomaticComplexMethod:PrintDialog.kt$@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun PrintDialog( preview: suspend (Int) -&gt; ImageBitmap?, totalPages: Int, currentPage: Int, hasSelection: Boolean, onPrint: (PrintOptions) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>CyclomaticComplexMethod:Ribbon.kt$@Composable private fun SimpleRibbon( tabs: List&lt;RibbonTab&gt;, tab: RibbonTab, onSelect: (Int) -&gt; Unit, onCollapse: ((Boolean) -&gt; Unit)?, gallery: RibbonGallery?, onRun: (String) -&gt; Unit, state: RibbonCommandState, leading: @Composable () -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass, barColor: Color, )</ID>
     <ID>CyclomaticComplexMethod:Ribbon.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun Ribbon( tabs: List&lt;RibbonTab&gt;, state: RibbonCommandState, onRun: (String) -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** A gallery to draw in its group (the Styles gallery); null for none. */ gallery: RibbonGallery? = null, /** The tab bar's colour; its labels are white. */ barColor: Color = MaterialTheme.colorScheme.primary, bringUp: String? = null, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, )</ID>
@@ -87,15 +46,8 @@
     <ID>CyclomaticComplexMethod:ShapePanes.kt$@Composable internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, modifier: Modifier)</ID>
     <ID>CyclomaticComplexMethod:ShapeRibbon.kt$@Composable fun ShapeGroup(name: String, env: RibbonEnv)</ID>
     <ID>CyclomaticComplexMethod:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
-    <ID>CyclomaticComplexMethod:SidePanes.kt$fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent</ID>
-    <ID>CyclomaticComplexMethod:Staging.kt$Staging$fun publish(path: String, document: Boolean = true, target: (String) -&gt; CopyTarget): PublishResult</ID>
-    <ID>CyclomaticComplexMethod:StylesDialog.kt$internal fun styleChanges(id: String, start: StyleForm, now: StyleForm): JsonObject?</ID>
-    <ID>CyclomaticComplexMethod:SvgPath.kt$fun svgPath(d: String, map: (Double, Double) -&gt; Offset, maxPoints: Int = 200_000): Path</ID>
-    <ID>CyclomaticComplexMethod:TableDialogs.kt$internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): JsonObject?</ID>
     <ID>CyclomaticComplexMethod:TableRibbon.kt$@Composable fun TableLayoutGroup(group: String, items: List&lt;RibbonItem&gt;, env: RibbonEnv)</ID>
     <ID>CyclomaticComplexMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
-    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox$fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null)</ID>
-    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>LongMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>LongMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
     <ID>LongMethod:ArtCanvas.kt$@Composable fun ArtCanvas( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
@@ -103,7 +55,6 @@
     <ID>LongMethod:FindBar.kt$@Composable internal fun FindBar( state: FindState, onState: (FindState) -&gt; Unit, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, )</ID>
     <ID>LongMethod:FontDialog.kt$@Composable internal fun FontDialog(start: FontForm, fonts: List&lt;String&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>LongMethod:HomeRibbon.kt$@Composable fun HomeGroup(name: String, env: RibbonEnv)</ID>
-    <ID>LongMethod:KeptCustomization.kt$KeptCustomization$fun customizeRibbon(params: JsonObject): JsonObject</ID>
     <ID>LongMethod:LaneTimeline.kt$@Composable fun LaneTimeline( lanes: List&lt;TimelineLane&gt;, total: Double, playhead: Double, modifier: Modifier = Modifier, marks: List&lt;TimelineMark&gt; = emptyList(), laneHeight: Dp = 44.dp, onSeek: (Double) -&gt; Unit = {}, onTap: (TimelineLane, TimelineClip?, Double) -&gt; Unit = { _, _, _ -&gt; }, onDragClip: ((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -&gt; Unit)? = null, /** What a dragged clip's change is rounded to, in the timeline's unit (an animation's whole frames: 1). */ snap: Double = 0.0, /** The ruler's spacings to choose from, smallest first, in the timeline's unit (seconds by default; an animation's frames). */ steps: DoubleArray = SECOND_STEPS, /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */ ruler: (Double, Boolean) -&gt; String = ::rulerLabel, )</ID>
     <ID>LongMethod:ListsDialog.kt$@Composable internal fun DefineListDialog(start: List&lt;LevelForm&gt;, styles: List&lt;Pair&lt;String, String&gt;&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>LongMethod:Main.kt$private fun lokiApplication()</ID>
@@ -118,32 +69,16 @@
     <ID>LongMethod:Ruler.kt$@Composable internal fun HorizontalRuler( info: RulerInfo, layout: LayoutState, leftPx: Float, pxPerPt: Float, onRun: (String, JsonObject) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:ShapeRibbon.kt$@Composable fun ShapeGroup(name: String, env: RibbonEnv)</ID>
     <ID>LongMethod:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
-    <ID>LongMethod:SidePanes.kt$fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent</ID>
     <ID>LongMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:ChangeTip.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:ColorPicker.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:CommandParams.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:KeptCustomization.kt$KeptCustomization$for</ID>
     <ID>LoopWithTooManyJumpStatements:LaneTimeline.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:MenuBar.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:MiniToolbar.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:PageImages.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:PagePlan.kt$PageStrips$for</ID>
     <ID>LoopWithTooManyJumpStatements:PageView.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:Ruler.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:Shortcuts.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:Staging.kt$Staging$for</ID>
-    <ID>LoopWithTooManyJumpStatements:SvgPath.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:TransformBox.kt$TransformBox$for</ID>
-    <ID>NestedBlockDepth:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
-    <ID>NestedBlockDepth:CommandParams.kt$internal fun matchingClose(s: String, open: Int): Int</ID>
-    <ID>NestedBlockDepth:CommandParams.kt$internal fun splitTopLevel(s: String, sep: Char): List&lt;String&gt;</ID>
-    <ID>NestedBlockDepth:KeptCustomization.kt$KeptCustomization$fun customizeKeyboard(params: JsonObject): JsonObject</ID>
     <ID>NestedBlockDepth:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
     <ID>NestedBlockDepth:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
-    <ID>NestedBlockDepth:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
   </CurrentIssues>
 </SmellBaseline>
