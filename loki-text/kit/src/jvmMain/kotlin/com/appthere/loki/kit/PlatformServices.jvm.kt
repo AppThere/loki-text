@@ -103,7 +103,8 @@ private fun <T> onUiThread(block: () -> T): T {
     if (EventQueue.isDispatchThread()) return block()
     var result: Result<T>? = null
     EventQueue.invokeAndWait { result = runCatching(block) }
-    return result!!.getOrThrow()
+    // invokeAndWait returns once the block has run, so result is set.
+    return checkNotNull(result) { "The UI thread didn't run the block" }.getOrThrow()
 }
 
 private fun couldNotPrint(e: Exception) = trf("Could not print: {why}", "why" to (e.message ?: e::class.simpleName.orEmpty()))

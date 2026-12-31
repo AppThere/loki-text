@@ -1353,7 +1353,7 @@ private fun AppContent(
                 else -> host.arrangeAll() ?: ""
             }
             "view.sideBySide" -> when {
-                sideBySideWith != null -> { host?.sideBySide(sideBySideWith!!, false); sideBySideWith = null; syncScroll = false; host?.setSyncScroll(false) }
+                sideBySideWith != null -> { sideBySideWith?.let { host?.sideBySide(it, false) }; sideBySideWith = null; syncScroll = false; host?.setSyncScroll(false) }
                 host == null -> status = tr("This device shows one window at a time")
                 others.isEmpty() -> status = tr("Open another document to compare it with this one")
                 others.size == 1 -> startSideBySide(others.single().id)

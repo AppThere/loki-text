@@ -6,6 +6,11 @@ naming:
     # Composable functions are named like the things they draw (AboutDialog), as Compose names its own.
     ignoreAnnotated: ['Composable']
 
+potential-bugs:
+  UnsafeCallOnNullableType:
+    # Off in detekt's defaults: each `!!` throws on a null, which crashes the app unless something catches it (#253).
+    active: true
+
 style:
   MaxLineLength:
     # The project has no line-length rule.
