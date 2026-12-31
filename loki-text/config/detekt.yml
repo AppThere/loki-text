@@ -46,6 +46,7 @@ style:
   MagicNumber:
     # Composable functions give their sizes, weights and colours in place.
     ignoreAnnotated: ['Composable']
+    # A named property says what its numbers are: the theme's colours, paper sizes, code point tables (#250).
     ignorePropertyDeclaration: true
   WildcardImport:
     # The app takes the whole kit, its own library, in one import.
