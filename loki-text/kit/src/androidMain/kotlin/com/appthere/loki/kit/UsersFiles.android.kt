@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -107,7 +108,7 @@ class AndroidFiles(private val config: FilesConfig) : UsersFiles {
     override fun currentCopy(path: String): String? {
         val source = staging?.sourceOf(path) ?: return path
         val resolver = appResolver ?: return null
-        return stage(resolver, Uri.parse(source), save = false, suggestedName = "")
+        return stage(resolver, source.toUri(), save = false, suggestedName = "")
     }
 
     /**
@@ -124,7 +125,7 @@ class AndroidFiles(private val config: FilesConfig) : UsersFiles {
     override fun reopen(r: RecentDocument): String? {
         val uri = r.uri ?: return r.path.takeIf { File(it).isFile }
         val resolver = appResolver ?: return null
-        return stage(resolver, Uri.parse(uri), save = false, suggestedName = "")
+        return stage(resolver, uri.toUri(), save = false, suggestedName = "")
     }
 
     /** Can the app still write the file at [uri]: picked in this run, or with a permission that lasts? */
@@ -135,7 +136,7 @@ class AndroidFiles(private val config: FilesConfig) : UsersFiles {
     override fun publish(path: String, document: Boolean): String? {
         val resolver = appResolver ?: return fileKeptAsItWas()
         val copies = staging ?: return fileKeptAsItWas()
-        return when (copies.publish(path, document) { UriTarget(resolver, Uri.parse(it)) }) {
+        return when (copies.publish(path, document) { UriTarget(resolver, it.toUri()) }) {
             PublishResult.Done -> null
             PublishResult.LinkLost -> config.linkLost()
             // Trying again can't help a file the app may no longer use: the person has to choose it again.

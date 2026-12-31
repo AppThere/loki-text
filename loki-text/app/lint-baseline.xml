@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.11.1" type="baseline" client="gradle" dependencies="false" name="AGP (8.11.1)" variant="all" version="8.11.1">
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`loki-text`)"
+        errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/com/appthere/loki/text/MainActivity.kt"
+            line="148"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`loki-text`)"
+        errorLine1="        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)"
+        errorLine2="                                                                                    ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/androidMain/kotlin/com/appthere/loki/text/MainActivity.kt"
+            line="149"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`loki-text`)"
+        errorLine1="        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)"
+        errorLine2="                                                                                                     ~~~~~">
+        <location
+            file="src/androidMain/kotlin/com/appthere/loki/text/MainActivity.kt"
+            line="149"
+            column="102"/>
+    </issue>
+
+</issues>

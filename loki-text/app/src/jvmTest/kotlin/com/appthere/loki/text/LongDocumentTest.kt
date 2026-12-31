@@ -12,9 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
@@ -104,9 +101,9 @@ class LongDocumentTest {
         // A click puts the keyboard in the page area; then to the end of the document, and back.
         onNode(hasContentDescriptionExactly("Page 1"), useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
         waitForIdle()
-        onAllNodes(isFocused()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveEnd) } }
+        keysToFocused { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveEnd) } }
         waitFor("page 60 to be shown") { drawn(60) > 0 && drawn(1) == 0 }
-        onAllNodes(isFocused()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveHome) } }
+        keysToFocused { withKeyDown(Key.CtrlLeft) { pressKey(Key.MoveHome) } }
         waitFor("page 1 to be shown again") { drawn(1) > 0 && drawn(60) == 0 }
     }
 

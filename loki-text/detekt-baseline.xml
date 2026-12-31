@@ -1,0 +1,899 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:App.kt$c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")</ID>
+    <ID>ComplexCondition:App.kt$e.type == KeyEventType.KeyDown &amp;&amp; (e.key == Key.F1 &amp;&amp; e.isCtrlPressed || menuBridge != null &amp;&amp; e.key == Key.R &amp;&amp; e.isMetaPressed &amp;&amp; e.isAltPressed)</ID>
+    <ID>ComplexCondition:App.kt$initialPath != null &amp;&amp; templateOfRequest(initialPath) == null &amp;&amp; placeholder == null &amp;&amp; document != null</ID>
+    <ID>ComplexCondition:App.kt$restoredWindow &amp;&amp; !opening &amp;&amp; !telling &amp;&amp; !recoveryOffered &amp;&amp; recovery.copies.isNotEmpty()</ID>
+    <ID>ComplexCondition:App.kt$untitledNumber == null &amp;&amp; document != null &amp;&amp; document != placeholder &amp;&amp; !start &amp;&amp; viewRestored &amp;&amp; !opening</ID>
+    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$!zoom.isFinite() || zoom &lt;= 0f || !pan.x.isFinite() || !pan.y.isFinite()</ID>
+    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$viewport.width &lt;= 0f || viewport.height &lt;= 0f || page.width &lt;= 0f || page.height &lt;= 0f</ID>
+    <ID>ComplexCondition:ArtCanvas.kt$page != null &amp;&amp; view.viewport.width &gt; 0f &amp;&amp; (view.fittedTo == null || view.fittedTo?.size != page.size)</ID>
+    <ID>ComplexCondition:ArtCanvas.kt$stroke == null &amp;&amp; (panning != null || (panner != null &amp;&amp; panner.previousPressed.not()))</ID>
+    <ID>ComplexCondition:ChangeTip.kt$(e.type != PointerEventType.Move &amp;&amp; e.type != PointerEventType.Enter) || c.type == PointerType.Touch || c.pressed</ID>
+    <ID>ComplexCondition:CommandParams.kt$!isColor &amp;&amp; words.isEmpty() &amp;&amp; named.size == 1 &amp;&amp; !open &amp;&amp; named[0].text !in setOf("null", "true", "false")</ID>
+    <ID>ComplexCondition:CommandParams.kt$a == "null" || a == "true" || a == "false" || isNumberLiteral(a)</ID>
+    <ID>ComplexCondition:CommandParams.kt$words.isNotEmpty() &amp;&amp; words.all(::bare) &amp;&amp; words.size + options.size &gt;= 2 &amp;&amp; (values == words.size || values &gt;= 2)</ID>
+    <ID>ComplexCondition:Commands.kt$!(contentW &gt; 0f &amp;&amp; contentH &gt; 0f &amp;&amp; viewW &gt; 0f &amp;&amp; viewH &gt; 0f &amp;&amp; pxPerUnitAt100 &gt; 0f)</ID>
+    <ID>ComplexCondition:Commands.kt$apple &amp;&amp; !apart &amp;&amp; "Ctrl" in mods &amp;&amp; "Mod" !in mods</ID>
+    <ID>ComplexCondition:Commands.kt$profile.isListed(c) &amp;&amp; c.needsInput &amp;&amp; c.id !in ownDialogs &amp;&amp; form.fields.isEmpty()</ID>
+    <ID>ComplexCondition:Engine.kt$x == null || y == null || w == null || h == null || w &lt;= 0f || h &lt;= 0f</ID>
+    <ID>ComplexCondition:ImeBridge.kt$comp != null &amp;&amp; comp.start &gt;= a &amp;&amp; comp.end &lt;= t.length &amp;&amp; !comp.collapsed</ID>
+    <ID>ComplexCondition:ImeInput.kt$p &gt; 0 &amp;&amp; p &lt; prev.length &amp;&amp; prev[p].isLowSurrogate() &amp;&amp; prev[p - 1].isHighSurrogate()</ID>
+    <ID>ComplexCondition:Keys.kt$apple &amp;&amp; e.isCtrlPressed &amp;&amp; !e.isMetaPressed &amp;&amp; !e.isAltPressed</ID>
+    <ID>ComplexCondition:Keys.kt$insertKeyOvertype &amp;&amp; !e.isAltPressed &amp;&amp; !e.isCtrlPressed &amp;&amp; !e.isMetaPressed</ID>
+    <ID>ComplexCondition:Keytips.kt$KeytipState$e.key == Key.F10 &amp;&amp; !e.isAltPressed &amp;&amp; !e.isCtrlPressed &amp;&amp; !e.isShiftPressed</ID>
+    <ID>ComplexCondition:Keytips.kt$KeytipState$e.key == Key.PageDown &amp;&amp; page(1) || e.key == Key.PageUp &amp;&amp; page(-1)</ID>
+    <ID>ComplexCondition:Keytips.kt$KeytipState$menu != null &amp;&amp; !(c.enabled &amp;&amp; (c.opensMenu || c.takesFocus))</ID>
+    <ID>ComplexCondition:Keytips.kt$KeytipState$phase == KeytipPhase.Tabs &amp;&amp; legacy.keys.any { it.startsWith(typed) } &amp;&amp; typed.isNotEmpty() &amp;&amp; typed !in tabCodes.values</ID>
+    <ID>ComplexCondition:LaneTimeline.kt$at.x &lt; 0f || at.y &lt; 0f || width &lt; 4f || size.height - at.y &lt; 4f</ID>
+    <ID>ComplexCondition:MenuBar.kt$c != null &amp;&amp; c.needsInput &amp;&amp; s.label == null &amp;&amp; !base.endsWith("…")</ID>
+    <ID>ComplexCondition:MiniToolbar.kt$!(r.left.isFinite() &amp;&amp; r.top.isFinite() &amp;&amp; r.right.isFinite() &amp;&amp; r.bottom.isFinite())</ID>
+    <ID>ComplexCondition:MiniToolbar.kt$!viewport.left.isFinite() || !viewport.top.isFinite() || viewport.width &lt;= 0f || viewport.height &lt;= 0f</ID>
+    <ID>ComplexCondition:MiniToolbar.kt$nums.any { !it.isFinite() } || viewportW &lt;= 0f || viewportH &lt;= 0f || barW &lt;= 0f || barH &lt;= 0f</ID>
+    <ID>ComplexCondition:ObjectFrameOverlay.kt$!dx.isFinite() || !dy.isFinite() || f.w &lt;= 0f || f.h &lt;= 0f</ID>
+    <ID>ComplexCondition:ObjectFrameOverlay.kt$nl == l &amp;&amp; nr == r &amp;&amp; nt == t &amp;&amp; nb == b</ID>
+    <ID>ComplexCondition:PageMouse.kt$spot.kind == "row" &amp;&amp; !p.shift &amp;&amp; (p.clicks &gt;= 3 || p.ctrl)</ID>
+    <ID>ComplexCondition:Ribbon.kt$gallery != null &amp;&amp; tab.name == gallery.tab &amp;&amp; g.name == gallery.group &amp;&amp; gallery.items.isNotEmpty()</ID>
+    <ID>ComplexCondition:RibbonControls.kt$h.length != 6 || !h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }</ID>
+    <ID>ComplexCondition:Staging.kt$Staging$now != null &amp;&amp; now.file == send.version &amp;&amp; (document || runCatching { setAside(folder, now) }.isSuccess)</ID>
+    <ID>ComplexCondition:StructuredParams.kt$parts.size &lt; 2 || parts.any { it.isEmpty() || it == "…" || it == "..." }</ID>
+    <ID>ComplexCondition:StructuredParams.kt$parts.size &gt; 1 &amp;&amp; parts.all { it.length &gt;= 2 &amp;&amp; it.startsWith("\"") &amp;&amp; it.endsWith("\"") }</ID>
+    <ID>ComplexCondition:SymbolDialog.kt$cp &lt; 0x20 || cp in 0x7F..0x9F || cp in 0xD800..0xDFFF || cp &gt; 0x10FFFF</ID>
+    <ID>CyclomaticComplexMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
+    <ID>CyclomaticComplexMethod:ArtCanvas.kt$@Composable fun ArtCanvas( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:CanvasWorkspace.kt$@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class) @Composable fun ToolRail(tools: List&lt;RailTool&gt;, current: String, vertical: Boolean, onPick: (RailTool) -&gt; Unit, modifier: Modifier = Modifier, footer: @Composable () -&gt; Unit = {})</ID>
+    <ID>CyclomaticComplexMethod:ColorPicker.kt$@Composable fun ColorPickerDialog(title: String, initial: Color?, onPick: (Color?) -&gt; Unit, onDismiss: () -&gt; Unit, allowNone: Boolean = false)</ID>
+    <ID>CyclomaticComplexMethod:ColumnsDialog.kt$@Composable internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:ColumnsDialog.kt$internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsForm</ID>
+    <ID>CyclomaticComplexMethod:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
+    <ID>CyclomaticComplexMethod:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
+    <ID>CyclomaticComplexMethod:CommandParams.kt$private fun classify(name: String, optionalKey: Boolean, typeText: String): ParamField</ID>
+    <ID>CyclomaticComplexMethod:Commands.kt$fun coverageProblems( commandsJson: JsonElement?, profile: CommandProfile, ribbon: List&lt;RibbonTab&gt;, drawsGroup: (tab: String, group: String) -&gt; Boolean, named: Collection&lt;String&gt;, ownDialogs: Set&lt;String&gt;, maxGaps: Int, ): List&lt;String&gt;</ID>
+    <ID>CyclomaticComplexMethod:Commands.kt$fun describeResult(result: JsonElement?): List&lt;ResultLine&gt;</ID>
+    <ID>CyclomaticComplexMethod:Commands.kt$fun displayShortcut(raw: String, apple: Boolean = appleKeys, apart: Boolean = controlApart): String</ID>
+    <ID>CyclomaticComplexMethod:Commands.kt$fun parseCommands(commands: JsonElement?, profile: CommandProfile): List&lt;CommandInfo&gt;</ID>
+    <ID>CyclomaticComplexMethod:CommentsPane.kt$@Composable internal fun CommentsPane( revision: Int, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:Dialogs.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun CommandFormDialog( command: CommandInfo, /** Asks the person for a file: one to read, or (with `save`) a place to write. Null when cancelled. May block; it is called off the UI thread. */ pickFile: (save: Boolean) -&gt; String?, /** Does this command write the file its path names, rather than read it? */ writesFile: (id: String) -&gt; Boolean, run: suspend (JsonObject) -&gt; String?, onDismiss: () -&gt; Unit, /** The document's current values by field name, to start the form with (fields the command doesn't have are ignored). */ initial: Map&lt;String, String&gt; = emptyMap(), )</ID>
+    <ID>CyclomaticComplexMethod:Dialogs.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun FieldControl( f: ParamField, value: String, required: Boolean, shape: ParamShape?, set: (String, String?) -&gt; Unit, browse: ((String) -&gt; Unit) -&gt; Unit, label: String = kt(fieldLabel(f.name)) + if (required) " *" else "", )</ID>
+    <ID>CyclomaticComplexMethod:Engine.kt$fun parseSelectionGeometry(r: JsonObject): SelectionGeometry</ID>
+    <ID>CyclomaticComplexMethod:ExtraControls.kt$@Composable fun GroupExtras(tab: String, group: String, env: RibbonEnv)</ID>
+    <ID>CyclomaticComplexMethod:FindBar.kt$@Composable internal fun FindBar( state: FindState, onState: (FindState) -&gt; Unit, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:FontDialog.kt$@Composable internal fun FontDialog(start: FontForm, fonts: List&lt;String&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:FontDialog.kt$internal fun fontChanges(start: FontForm, now: FontForm): JsonObject</ID>
+    <ID>CyclomaticComplexMethod:HomeRibbon.kt$@Composable fun HomeGroup(name: String, env: RibbonEnv)</ID>
+    <ID>CyclomaticComplexMethod:ImeInput.kt$internal fun imeCommands(prev: String, next: String): List&lt;KeyCommand&gt;</ID>
+    <ID>CyclomaticComplexMethod:KeptCustomization.kt$KeptCustomization$fun customizeKeyboard(params: JsonObject): JsonObject</ID>
+    <ID>CyclomaticComplexMethod:KeptCustomization.kt$KeptCustomization$fun customizeRibbon(params: JsonObject): JsonObject</ID>
+    <ID>CyclomaticComplexMethod:KeyboardDialog.kt$@Composable fun KeyboardDialog( start: KeyCustom, catalog: Map&lt;String, CommandInfo&gt;, run: suspend (JsonObject) -&gt; Result&lt;KeyCustom&gt;, launch: (suspend () -&gt; Unit) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:Keys.kt$fun keyCommand( e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes, /** File › Options › Advanced: Insert on its own switches overtype. */ insertKeyOvertype: Boolean = false, ): KeyCommand?</ID>
+    <ID>CyclomaticComplexMethod:Keytips.kt$KeytipState$fun onKey(e: KeyEvent): Boolean</ID>
+    <ID>CyclomaticComplexMethod:LaneTimeline.kt$@Composable fun LaneTimeline( lanes: List&lt;TimelineLane&gt;, total: Double, playhead: Double, modifier: Modifier = Modifier, marks: List&lt;TimelineMark&gt; = emptyList(), laneHeight: Dp = 44.dp, onSeek: (Double) -&gt; Unit = {}, onTap: (TimelineLane, TimelineClip?, Double) -&gt; Unit = { _, _, _ -&gt; }, onDragClip: ((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -&gt; Unit)? = null, /** What a dragged clip's change is rounded to, in the timeline's unit (an animation's whole frames: 1). */ snap: Double = 0.0, /** The ruler's spacings to choose from, smallest first, in the timeline's unit (seconds by default; an animation's frames). */ steps: DoubleArray = SECOND_STEPS, /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */ ruler: (Double, Boolean) -&gt; String = ::rulerLabel, )</ID>
+    <ID>CyclomaticComplexMethod:LayoutRibbon.kt$@Composable fun LayoutGroup(name: String, env: RibbonEnv, items: List&lt;RibbonItem&gt; = emptyList())</ID>
+    <ID>CyclomaticComplexMethod:ListsDialog.kt$@Composable internal fun DefineListDialog(start: List&lt;LevelForm&gt;, styles: List&lt;Pair&lt;String, String&gt;&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:ListsDialog.kt$internal fun formatNumber(format: String, n: Int): String</ID>
+    <ID>CyclomaticComplexMethod:Main.kt$private fun lokiApplication()</ID>
+    <ID>CyclomaticComplexMethod:MenuBar.kt$fun buildMenus(layout: List&lt;Pair&lt;String, List&lt;MenuSpec&gt;&gt;&gt;, catalog: Map&lt;String, CommandInfo&gt;, mac: Boolean): List&lt;BarMenu&gt;</ID>
+    <ID>CyclomaticComplexMethod:MenuBar.kt$fun menuKey(shortcut: String, mac: Boolean): MenuKey?</ID>
+    <ID>CyclomaticComplexMethod:MiniToolbar.kt$internal fun visibleAnchorRect(rects: List&lt;Rect&gt;, viewport: Rect): Rect?</ID>
+    <ID>CyclomaticComplexMethod:NavPane.kt$@Composable internal fun NavPane( revision: Int, pages: Int, currentPage: Int?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:ObjectFrameOverlay.kt$@Composable fun BoxScope.ObjectFrameOverlay( frame: ObjectFrame, pxPerPt: Float, /** The picture's crop now, while Crop is on: then the frame shows crop handles, which trim it. */ crop: List&lt;Float&gt;? = null, /** The page's lines a floating object snaps to while it moves; null for none. */ guides: PageGuides? = null, onDropAt: (x: Float, y: Float, copy: Boolean) -&gt; Unit = { _, _, _ -&gt; }, onCommit: (String, JsonObject) -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:OptionsDialog.kt$@Composable internal fun OptionsDialog( form: OptionsForm?, error: String?, initialPane: OptionsPane, sizeClass: SizeClass, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:PageAreaView.kt$@Composable internal fun PageAreaView( areaModifier: Modifier, primary: Boolean, pageFocus: FocusRequester, maxZoom: Float, previewFonts: Map&lt;String, FontFamily&gt;, host: PageAreaHost, )</ID>
+    <ID>CyclomaticComplexMethod:PageImages.kt$internal suspend fun drawStripsInView( engine: Engine, engineLock: Mutex, pages: () -&gt; DrawnPages, publish: (DrawnPages) -&gt; Unit, panes: () -&gt; List&lt;PaneWindow&gt;, gap: () -&gt; Int, /** The engine has laid the document out again since [pages] were published: a new picture is needed. */ outdated: () -&gt; Unit, /** A strip couldn't be drawn, so part of a page is blank; the argument says why, when the engine did. */ drawFailed: (Throwable?) -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:PageMouse.kt$internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel&lt;Offset&gt;)</ID>
+    <ID>CyclomaticComplexMethod:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
+    <ID>CyclomaticComplexMethod:PageSetupDialog.kt$@Composable internal fun PageSetupDialog(start: PageForm, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:PageView.kt$@Composable internal fun PageView(i: Int, size: PagePx, strips: List&lt;Pair&lt;Strip, ImageBitmap&gt;&gt;, area: PageArea, host: PageHost)</ID>
+    <ID>CyclomaticComplexMethod:ParagraphDialog.kt$internal fun paraChanges(start: ParaForm, now: ParaForm): JsonObject?</ID>
+    <ID>CyclomaticComplexMethod:PrintDialog.kt$@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun PrintDialog( preview: suspend (Int) -&gt; ImageBitmap?, totalPages: Int, currentPage: Int, hasSelection: Boolean, onPrint: (PrintOptions) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:Ribbon.kt$@Composable private fun SimpleRibbon( tabs: List&lt;RibbonTab&gt;, tab: RibbonTab, onSelect: (Int) -&gt; Unit, onCollapse: ((Boolean) -&gt; Unit)?, gallery: RibbonGallery?, onRun: (String) -&gt; Unit, state: RibbonCommandState, leading: @Composable () -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass, barColor: Color, )</ID>
+    <ID>CyclomaticComplexMethod:Ribbon.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun Ribbon( tabs: List&lt;RibbonTab&gt;, state: RibbonCommandState, onRun: (String) -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** A gallery to draw in its group (the Styles gallery); null for none. */ gallery: RibbonGallery? = null, /** The tab bar's colour; its labels are white. */ barColor: Color = MaterialTheme.colorScheme.primary, bringUp: String? = null, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, )</ID>
+    <ID>CyclomaticComplexMethod:RibbonDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun RibbonDialog( start: RibbonLayout, catalog: Map&lt;String, CommandInfo&gt;, run: suspend (JsonObject) -&gt; Result&lt;JsonElement&gt;, launch: (suspend () -&gt; Unit) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:RibbonIcons.kt$private fun iconFor(id: String): ImageVector?</ID>
+    <ID>CyclomaticComplexMethod:Ruler.kt$@Composable internal fun HorizontalRuler( info: RulerInfo, layout: LayoutState, leftPx: Float, pxPerPt: Float, onRun: (String, JsonObject) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>CyclomaticComplexMethod:SafeCopy.kt$internal fun safeCopy(source: LocalFile, target: CopyTarget, backups: LocalFile): CopyFailure?</ID>
+    <ID>CyclomaticComplexMethod:SaveFlow.kt$private suspend fun writeAndSend( engine: EngineClient, engineLock: Mutex, command: String, params: JsonObject, target: String?, aim: () -&gt; String?, prepare: (String) -&gt; (() -&gt; Unit)?, onHeld: () -&gt; Unit, publish: (String, Boolean) -&gt; String?, ): SaveOutcome?</ID>
+    <ID>CyclomaticComplexMethod:ShapePanes.kt$@Composable internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, modifier: Modifier)</ID>
+    <ID>CyclomaticComplexMethod:ShapeRibbon.kt$@Composable fun ShapeGroup(name: String, env: RibbonEnv)</ID>
+    <ID>CyclomaticComplexMethod:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:SidePanes.kt$fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent</ID>
+    <ID>CyclomaticComplexMethod:Staging.kt$Staging$fun publish(path: String, document: Boolean = true, target: (String) -&gt; CopyTarget): PublishResult</ID>
+    <ID>CyclomaticComplexMethod:StructuredParams.kt$internal fun shapeOfType(type: String, defs: Map&lt;String, String&gt;, depth: Int): ParamShape?</ID>
+    <ID>CyclomaticComplexMethod:StylesDialog.kt$internal fun styleChanges(id: String, start: StyleForm, now: StyleForm): JsonObject?</ID>
+    <ID>CyclomaticComplexMethod:SvgPath.kt$fun svgPath(d: String, map: (Double, Double) -&gt; Offset, maxPoints: Int = 200_000): Path</ID>
+    <ID>CyclomaticComplexMethod:TableDialogs.kt$internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): JsonObject?</ID>
+    <ID>CyclomaticComplexMethod:TableRibbon.kt$@Composable fun TableLayoutGroup(group: String, items: List&lt;RibbonItem&gt;, env: RibbonEnv)</ID>
+    <ID>CyclomaticComplexMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox$fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null)</ID>
+    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:Engine.kt$val (x, y, w, h) = listOf(f("x"), f("y"), f("w"), f("h"))</ID>
+    <ID>DestructuringDeclarationWithTooManyEntries:ObjectFrameOverlay.kt$val (l, t, r, b) = crop</ID>
+    <ID>EmptyElseBlock:ColorPicker.kt$if (c != null) RecentColors.add(c)</ID>
+    <ID>EmptyElseBlock:InsertDialogs.kt$if (f.required) return null</ID>
+    <ID>EmptyElseBlock:SvgPath.kt$if (cmd == 'Z' || cmd == 'z') { out.close(); cx = sx; cy = sy; lastCtl = null }</ID>
+    <ID>EmptyForBlock:PageMouse.kt${}</ID>
+    <ID>EmptyFunctionBlock:AndroidSpeech.kt$AndroidSpeech.Progress${}</ID>
+    <ID>EmptyFunctionBlock:InkLayer.ios.kt${}</ID>
+    <ID>EmptyFunctionBlock:InkLayer.jvm.kt${}</ID>
+    <ID>EmptyFunctionBlock:InkLayer.kt$NoInkLayer${}</ID>
+    <ID>EmptyFunctionBlock:MainActivity.kt$AndroidWindowHost${}</ID>
+    <ID>EmptyFunctionBlock:NativeSession.kt$&lt;no name provided&gt;${}</ID>
+    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i == at) it.copy(level = (it.level + 1).coerceAtMost(most)) else it }</ID>
+    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i in at until end) it.copy(level = (it.level - 1).coerceAtLeast(0)) else it }</ID>
+    <ID>ExplicitItLambdaParameter:ShapePanes.kt${ j, it -&gt; if (j == i) it.copy(text = t) else it }</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_buffer_free(p: Pointer?, len: Long)</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_call(s: Pointer?, method: String, paramsJson: String?): Pointer?</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_render_page(s: Pointer?, page: Int, scale: Float, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_render_slice(s: Pointer?, page: Int, scale: Float, top: Int, rows: Int, width: IntByReference, height: IntByReference, pages: IntByReference): Pointer?</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_session_free(s: Pointer?)</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_session_new(): Pointer?</ID>
+    <ID>FunctionNaming:JnaSession.kt$LokiAbi$fun loki_string_free(p: Pointer?)</ID>
+    <ID>FunctionNaming:MainViewController.kt$fun MainViewController(): UIViewController</ID>
+    <ID>LongMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
+    <ID>LongMethod:App.kt$suspend fun runCommandNow(command: String, params: JsonObject)</ID>
+    <ID>LongMethod:ArtCanvas.kt$@Composable fun ArtCanvas( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:ColumnsDialog.kt$@Composable internal fun ColumnsDialog(start: ColumnsForm, selected: Boolean, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>LongMethod:FindBar.kt$@Composable internal fun FindBar( state: FindState, onState: (FindState) -&gt; Unit, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, )</ID>
+    <ID>LongMethod:FontDialog.kt$@Composable internal fun FontDialog(start: FontForm, fonts: List&lt;String&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>LongMethod:HomeRibbon.kt$@Composable fun HomeGroup(name: String, env: RibbonEnv)</ID>
+    <ID>LongMethod:KeptCustomization.kt$KeptCustomization$fun customizeRibbon(params: JsonObject): JsonObject</ID>
+    <ID>LongMethod:Keys.kt$fun keyCommand( e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes, /** File › Options › Advanced: Insert on its own switches overtype. */ insertKeyOvertype: Boolean = false, ): KeyCommand?</ID>
+    <ID>LongMethod:LaneTimeline.kt$@Composable fun LaneTimeline( lanes: List&lt;TimelineLane&gt;, total: Double, playhead: Double, modifier: Modifier = Modifier, marks: List&lt;TimelineMark&gt; = emptyList(), laneHeight: Dp = 44.dp, onSeek: (Double) -&gt; Unit = {}, onTap: (TimelineLane, TimelineClip?, Double) -&gt; Unit = { _, _, _ -&gt; }, onDragClip: ((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -&gt; Unit)? = null, /** What a dragged clip's change is rounded to, in the timeline's unit (an animation's whole frames: 1). */ snap: Double = 0.0, /** The ruler's spacings to choose from, smallest first, in the timeline's unit (seconds by default; an animation's frames). */ steps: DoubleArray = SECOND_STEPS, /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */ ruler: (Double, Boolean) -&gt; String = ::rulerLabel, )</ID>
+    <ID>LongMethod:ListsDialog.kt$@Composable internal fun DefineListDialog(start: List&lt;LevelForm&gt;, styles: List&lt;Pair&lt;String, String&gt;&gt;, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>LongMethod:Main.kt$private fun lokiApplication()</ID>
+    <ID>LongMethod:NavPane.kt$@Composable internal fun NavPane( revision: Int, pages: Int, currentPage: Int?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:ObjectFrameOverlay.kt$@Composable fun BoxScope.ObjectFrameOverlay( frame: ObjectFrame, pxPerPt: Float, /** The picture's crop now, while Crop is on: then the frame shows crop handles, which trim it. */ crop: List&lt;Float&gt;? = null, /** The page's lines a floating object snaps to while it moves; null for none. */ guides: PageGuides? = null, onDropAt: (x: Float, y: Float, copy: Boolean) -&gt; Unit = { _, _, _ -&gt; }, onCommit: (String, JsonObject) -&gt; Unit, )</ID>
+    <ID>LongMethod:PageAreaView.kt$@Composable internal fun PageAreaView( areaModifier: Modifier, primary: Boolean, pageFocus: FocusRequester, maxZoom: Float, previewFonts: Map&lt;String, FontFamily&gt;, host: PageAreaHost, )</ID>
+    <ID>LongMethod:PageView.kt$@Composable internal fun PageView(i: Int, size: PagePx, strips: List&lt;Pair&lt;Strip, ImageBitmap&gt;&gt;, area: PageArea, host: PageHost)</ID>
+    <ID>LongMethod:PictureRibbon.kt$@Composable fun PictureGroup(name: String, env: RibbonEnv)</ID>
+    <ID>LongMethod:PrintDialog.kt$@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) @Composable internal fun PrintDialog( preview: suspend (Int) -&gt; ImageBitmap?, totalPages: Int, currentPage: Int, hasSelection: Boolean, onPrint: (PrintOptions) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:Ribbon.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun Ribbon( tabs: List&lt;RibbonTab&gt;, state: RibbonCommandState, onRun: (String) -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** A gallery to draw in its group (the Styles gallery); null for none. */ gallery: RibbonGallery? = null, /** The tab bar's colour; its labels are white. */ barColor: Color = MaterialTheme.colorScheme.primary, bringUp: String? = null, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, )</ID>
+    <ID>LongMethod:RibbonIcons.kt$private fun iconFor(id: String): ImageVector?</ID>
+    <ID>LongMethod:Ruler.kt$@Composable internal fun HorizontalRuler( info: RulerInfo, layout: LayoutState, leftPx: Float, pxPerPt: Float, onRun: (String, JsonObject) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongMethod:ShapeRibbon.kt$@Composable fun ShapeGroup(name: String, env: RibbonEnv)</ID>
+    <ID>LongMethod:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
+    <ID>LongMethod:SidePanes.kt$fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent</ID>
+    <ID>LongMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
+    <ID>LongParameterList:About.kt$AboutInfo$( val name: String, val version: String, /** One sentence saying what the app is built on ("… is built on WordCraft, an open-source word processing engine."). */ val engine: String, /** The engine's credit line, as in its NOTICE. */ val engineCredit: String, val engineUrl: String, /** How the app and its engine are licensed, in a sentence; [licenseTexts] follow it. */ val license: String, /** The full license texts, by name, one tab each. */ val licenseTexts: List&lt;Pair&lt;String, String&gt;&gt;, /** What the app depends on, with the license each is used under. */ val thirdParty: List&lt;Pair&lt;String, String&gt;&gt;, /** What else carries its own license, and where that is listed. */ val thirdPartyNote: String? = null, )</ID>
+    <ID>LongParameterList:AllCommandsDialog.kt$( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:App.kt$( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
+    <ID>LongParameterList:App.kt$( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, initialPath: String? = null, onNewWindow: ((String?) -&gt; Unit)? = null, titleBar: TitleBarConfig? = null, menuBridge: MenuBridge? = null, startScreen: Boolean = false, windowHost: WindowHost? = null, /** The system ended the app and has brought this window back on [initialPath]. */ restoredWindow: Boolean = false, )</ID>
+    <ID>LongParameterList:App.kt$( status: String, page: Int?, counts: Counts?, selected: Boolean, flat: Boolean, sizeClass: SizeClass, zoom: Float, onZoom: (Float) -&gt; Unit, onView: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:App.kt$Snapshot$( val selection: SelectionGeometry, val pages: DrawnPages, val view: ViewState, val zoom: Float, val counts: Counts?, val commands: CommandState, val dirty: Boolean = false, val format: FormatState = FormatState.EMPTY, val path: String? = null, /** The first page's size in points, for the zoom that fits it to the window. */ val pagePt: Size? = null, /** The engine couldn't lay the pages out, so there are none to show. */ val layoutFailed: Boolean = false, val ruler: RulerInfo? = null, /** The section's page, for the guides an object snaps to while it moves. */ val section: RulerInfo? = null, )</ID>
+    <ID>LongParameterList:ArtCanvas.kt$( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:ArtCanvas.kt$CanvasPoint$( val x: Double, val y: Double, val pressure: Float = 1f, /** Degrees −90..90, as Pointer Events give it: positive leaning right (x) and toward the bottom of the page (y). */ val tiltX: Float? = null, val tiltY: Float? = null, /** The barrel's rotation, degrees clockwise 0..360, on a pen that reads it. */ val rotation: Float? = null, val timeMs: Long = 0, )</ID>
+    <ID>LongParameterList:ArtCanvas.kt$WorkspaceContext$( val tool: String, val state: kotlinx.serialization.json.JsonElement?, val revision: Int, /** Run a command; [then] gets its answer (null on failure, which is also shown). The canvas re-reads after it. */ val run: (command: String, params: kotlinx.serialization.json.JsonObject, then: (kotlinx.serialization.json.JsonElement?) -&gt; Unit) -&gt; Unit, /** Call a method without re-reading after it (a question, or a stream of pointer events); [then] gets its answer, null on failure, which is not shown. */ val call: (method: String, params: kotlinx.serialization.json.JsonObject, then: (kotlinx.serialization.json.JsonElement?) -&gt; Unit) -&gt; Unit, /** Re-read the document now (the end of a streamed gesture). */ val refresh: () -&gt; Unit, val status: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$( menuBar: @Composable () -&gt; Unit, optionsBar: @Composable () -&gt; Unit, tools: @Composable (vertical: Boolean) -&gt; Unit, document: @Composable () -&gt; Unit, canvas: @Composable (Modifier) -&gt; Unit, panels: List&lt;DockPanel&gt;, openPanel: String?, onOpenPanel: (String?) -&gt; Unit, statusBar: @Composable () -&gt; Unit, modifier: Modifier = Modifier, panelGroups: List&lt;List&lt;String&gt;&gt; = emptyList(), /** Drawn over everything: a menu sheet, say. Gets whether the window is a phone's. */ overlay: @Composable (compact: Boolean) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$( tabs: List&lt;RibbonTab&gt;, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, hasIcon: (id: String) -&gt; Boolean, icon: @Composable (id: String) -&gt; Unit, onRun: (String) -&gt; Unit, leading: @Composable () -&gt; Unit = {}, title: String = "", trailing: @Composable () -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$(item: RibbonItem, disabledReason: String?, checked: Boolean, hasIcon: Boolean, icon: @Composable (String) -&gt; Unit, onClick: () -&gt; Unit)</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$(panels: List&lt;DockPanel&gt;, open: String?, onOpen: (String?) -&gt; Unit, modifier: Modifier = Modifier, groups: List&lt;List&lt;String&gt;&gt; = emptyList(), showStrip: Boolean = true)</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$(tab: RibbonTab, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, hasIcon: (String) -&gt; Boolean, icon: @Composable (String) -&gt; Unit, onRun: (String) -&gt; Unit)</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$(tools: List&lt;RailTool&gt;, current: String, vertical: Boolean, onPick: (RailTool) -&gt; Unit, modifier: Modifier = Modifier, footer: @Composable () -&gt; Unit = {})</ID>
+    <ID>LongParameterList:CommandBar.kt$( group: RibbonGroup, tabName: String, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, hasIcon: (String) -&gt; Boolean, icon: @Composable (String) -&gt; Unit, onRun: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:CommandBar.kt$( item: RibbonItem, disabledReason: String?, checked: Boolean, icon: @Composable (id: String) -&gt; Unit, onRun: (String) -&gt; Unit, /** Is it a toggle? Then it says whether it is on or off. */ toggleable: Boolean = false, )</ID>
+    <ID>LongParameterList:CommandBar.kt$( label: String, items: List&lt;RibbonItem&gt;, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, onRun: (String) -&gt; Unit, hasIcon: (id: String) -&gt; Boolean = { false }, icon: @Composable (id: String) -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:CommandBar.kt$( tabs: List&lt;RibbonTab&gt;, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, /** Every command that is on or off, on or not: their buttons say which. */ toggles: Set&lt;String&gt; = emptySet(), /** Has this command an icon? One with an icon and no value to ask for is a button. */ hasIcon: (id: String) -&gt; Boolean = { false }, icon: @Composable (id: String) -&gt; Unit = {}, leading: @Composable () -&gt; Unit = {}, /** * A wide window (a tablet, a desktop): the whole tab at once, as Loki Text's ribbon shows it. * Each group is a frame with its name under it and every command of the group in it, as an * icon and its name (a command with no icon, its name alone), in columns of three; only a tab * wider than the window scrolls. */ expanded: Boolean = false, onRun: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:CommandBar.kt$(item: RibbonItem, disabledReason: String?, checked: Boolean, hasIcon: Boolean, icon: @Composable (String) -&gt; Unit, onRun: (String) -&gt; Unit)</ID>
+    <ID>LongParameterList:Commands.kt$( commandsJson: JsonElement?, profile: CommandProfile, ribbon: List&lt;RibbonTab&gt;, drawsGroup: (tab: String, group: String) -&gt; Boolean, named: Collection&lt;String&gt;, ownDialogs: Set&lt;String&gt;, maxGaps: Int, )</ID>
+    <ID>LongParameterList:Commands.kt$(fit: String, contentW: Float, contentH: Float, viewW: Float, viewH: Float, pxPerUnitAt100: Float)</ID>
+    <ID>LongParameterList:Commands.kt$CommandInfo$( val id: String, val label: String, /** `Tab › Group[ › …]`, or a place outside the ribbon (`File › Info`, `Navigation`). */ val location: String, /** The params doc, in the engine's words. */ val params: String, val shortcut: String, /** Does it change the document? One that doesn't may answer with something to read. */ val mutates: Boolean, /** Can't run from a plain button: a control or the form has to supply a value. */ val needsInput: Boolean = !runsWithoutParams(params), )</ID>
+    <ID>LongParameterList:Commands.kt$CommandProfile$( /** The main ribbon tabs, in order. */ val tabs: List&lt;String&gt;, /** Tabs that show only when the selection brings them up, in order. */ val contextualTabs: List&lt;String&gt; = emptyList(), /** Places outside the ribbon, in the order the all-commands list shows them after the tabs. */ val otherPlaces: List&lt;String&gt; = emptyList(), /** Commands whose optional keys carry a rule in prose ("give `tag` or `source`"), so they fail when run bare. */ val needsInput: Set&lt;String&gt; = emptySet(), /** Params docs for commands whose engine doc omits their parameters. */ val paramDocs: Map&lt;String, String&gt; = emptyMap(), /** Commands a press or drag on the surface issues. Not menu entries. */ val pointerGestures: Set&lt;String&gt; = emptySet(), /** Pointer gestures the app does not have yet: the list of what is out of reach. */ val pointerGaps: Set&lt;String&gt; = emptySet(), /** Commands the keyboard issues as part of typing. */ val typing: Set&lt;String&gt; = emptySet(), /** Commands that only read state the app already shows. */ val stateReaders: Set&lt;String&gt; = emptySet(), /** Commands whose answer is never shown as a result (the app draws it elsewhere). */ val quietResults: Set&lt;String&gt; = emptySet(), /** Id prefixes whose answers are never shown (`draw.` tool state, and the like). */ val quietPrefixes: List&lt;String&gt; = emptyList(), /** Id prefix of commands that act on another front end's window (`ui.`); left out altogether. */ val foreignPrefix: String = "ui.", /** Id prefixes under [foreignPrefix] that this app carries out itself, and so lists. */ val ownPrefixes: List&lt;String&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:CommentsPane.kt$( c: CommentCard, actions: List&lt;CommentAction&gt;, editing: String?, act: (String, JsonObject, () -&gt; Unit) -&gt; Unit, resolve: () -&gt; Unit, setEdit: (String?) -&gt; Unit, )</ID>
+    <ID>LongParameterList:CommentsPane.kt$CommentCard$( val id: Int, val parent: Int?, val author: String, val date: String, val resolved: Boolean, val text: String, /** A `Pos` to hand to `caret.set`, or null when the comment isn't anchored (a reply). */ val anchor: JsonObject?, )</ID>
+    <ID>LongParameterList:DesktopWindows.kt$(index: Int, count: Int, x: Int, y: Int, w: Int, h: Int)</ID>
+    <ID>LongParameterList:Dialogs.kt$( command: CommandInfo, /** Asks the person for a file: one to read, or (with `save`) a place to write. Null when cancelled. May block; it is called off the UI thread. */ pickFile: (save: Boolean) -&gt; String?, /** Does this command write the file its path names, rather than read it? */ writesFile: (id: String) -&gt; Boolean, run: suspend (JsonObject) -&gt; String?, onDismiss: () -&gt; Unit, /** The document's current values by field name, to start the form with (fields the command doesn't have are ignored). */ initial: Map&lt;String, String&gt; = emptyMap(), )</ID>
+    <ID>LongParameterList:Dialogs.kt$( f: ParamField, value: String, required: Boolean, shape: ParamShape?, set: (String, String?) -&gt; Unit, browse: ((String) -&gt; Unit) -&gt; Unit, label: String = kt(fieldLabel(f.name)) + if (required) " *" else "", )</ID>
+    <ID>LongParameterList:Dialogs.kt$( title: String, subtitle: String = "", onDismiss: () -&gt; Unit, buttons: @Composable () -&gt; Unit, maxWidth: Int = 560, body: @Composable () -&gt; Unit, )</ID>
+    <ID>LongParameterList:Engine.kt$ObjectFrame$( val page: Int, val x: Float, val y: Float, val w: Float, val h: Float, val rotation: Float, val floating: Boolean, val kind: String, /** A connector's start and end in page points (a connector is dragged by its ends, not framed); null for anything else. */ val ends: List&lt;Pair&lt;Float, Float&gt;&gt;? = null, )</ID>
+    <ID>LongParameterList:FontBox.kt$(label: String, value: String, fonts: List&lt;String&gt;, enabled: Boolean = true, listHeight: Dp = 110.dp, onChange: (String) -&gt; Unit)</ID>
+    <ID>LongParameterList:HomeRibbon.kt$RibbonEnv$( val items: Map&lt;String, RibbonItem&gt;, val state: CommandState, val format: FormatState, val fonts: List&lt;String&gt;, val previews: Map&lt;String, FontFamily&gt;, val onRun: (String) -&gt; Unit, val onRunWith: (String, JsonObject) -&gt; Unit, /** The page tool that is on (`table.draw` or `table.eraser`), or null. */ val tableTool: String? = null, /** Turns a page tool on, or all off with null. */ val onTableTool: (String?) -&gt; Unit = {}, /** What the Equation tab offers: structure galleries and symbol sets. */ val equation: EquationGallery = EquationGallery.EMPTY, /** Active sticky text-highlighter colour name (null when off). */ val highlighterColor: String? = null, /** Clicking the Text Highlight Color face toggles sticky mode or applies to the selection. */ val onHighlightFace: ((String?) -&gt; Unit)? = null, /** Picking a colour from the Text Highlight Color palette. */ val onHighlightPick: ((String?) -&gt; Unit)? = null, )</ID>
+    <ID>LongParameterList:JnaSession.kt$LokiAbi$(s: Pointer?, page: Int, scale: Float, top: Int, rows: Int, width: IntByReference, height: IntByReference, pages: IntByReference)</ID>
+    <ID>LongParameterList:JnaSession.kt$LokiAbi$(s: Pointer?, page: Int, scale: Float, width: IntByReference, height: IntByReference, pages: IntByReference)</ID>
+    <ID>LongParameterList:KeptCustomization.kt$KeptCustomization$( private val builtInTabs: List&lt;String&gt;, private val reservedTabs: Set&lt;String&gt;, private val defaultQat: List&lt;String&gt;, private val known: Set&lt;String&gt;, private val builtInKeys: Map&lt;String, List&lt;String&gt;&gt;, savedRibbon: JsonElement? = null, savedKeys: JsonElement? = null, )</ID>
+    <ID>LongParameterList:Keytips.kt$( label: String, enabled: Boolean, onClick: () -&gt; Unit, fixed: String? = null, preferred: String? = null, opensMenu: Boolean = false, takesFocus: Boolean = false, )</ID>
+    <ID>LongParameterList:Keytips.kt$( label: String, onClick: () -&gt; Unit, enabled: Boolean = true, fixed: String? = null, preferred: String? = null, opensMenu: Boolean = false, takesFocus: Boolean = false, badge: Alignment = Alignment.BottomCenter, content: @Composable () -&gt; Unit, )</ID>
+    <ID>LongParameterList:LaneTimeline.kt$( lanes: List&lt;TimelineLane&gt;, total: Double, playhead: Double, modifier: Modifier = Modifier, marks: List&lt;TimelineMark&gt; = emptyList(), laneHeight: Dp = 44.dp, onSeek: (Double) -&gt; Unit = {}, onTap: (TimelineLane, TimelineClip?, Double) -&gt; Unit = { _, _, _ -&gt; }, onDragClip: ((TimelineLane, TimelineClip, ClipDrag, Double, Boolean) -&gt; Unit)? = null, /** What a dragged clip's change is rounded to, in the timeline's unit (an animation's whole frames: 1). */ snap: Double = 0.0, /** The ruler's spacings to choose from, smallest first, in the timeline's unit (seconds by default; an animation's frames). */ steps: DoubleArray = SECOND_STEPS, /** What the ruler writes at a time; `fine` is true where the spacing is under one unit. */ ruler: (Double, Boolean) -&gt; String = ::rulerLabel, )</ID>
+    <ID>LongParameterList:LaneTimeline.kt$TimelineClip$(val id: Long, val start: Double, val end: Double, val label: String, val selected: Boolean = false, val dim: Boolean = false, val color: Color? = null)</ID>
+    <ID>LongParameterList:MenuSheet.kt$( sheet: MenuSheetState, tabs: List&lt;RibbonTab&gt;, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, hasIcon: (String) -&gt; Boolean, icon: @Composable (String) -&gt; Unit, onRun: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:MenuSheet.kt$( sheet: MenuSheetState, tabs: List&lt;RibbonTab&gt;, disabled: Map&lt;String, String&gt;, on: Set&lt;String&gt;, hasIcon: (String) -&gt; Boolean, icon: @Composable (String) -&gt; Unit, onRun: (String) -&gt; Unit, compact: Boolean, )</ID>
+    <ID>LongParameterList:MenuSheet.kt$(sheet: MenuSheetState, title: String, dirty: Boolean, hasFileMenu: Boolean, leading: @Composable () -&gt; Unit = {}, trailing: @Composable () -&gt; Unit = {})</ID>
+    <ID>LongParameterList:MiniToolbar.kt$( anchorTop: Float, anchorBottom: Float, anchorLeft: Float, viewportW: Float, viewportH: Float, barW: Float, barH: Float, gap: Float, inset: Float, )</ID>
+    <ID>LongParameterList:NavPane.kt$( revision: Int, pages: Int, currentPage: Int?, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onClose: () -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongParameterList:NumberChip.kt$( label: String, value: Double?, min: Double, max: Double, onChange: (Double) -&gt; Unit, unit: String = "", step: Double = 1.0, decimals: Int = 0, log: Boolean = false, enabled: Boolean = true, )</ID>
+    <ID>LongParameterList:ObjectFrameOverlay.kt$( frame: ObjectFrame, pxPerPt: Float, /** The picture's crop now, while Crop is on: then the frame shows crop handles, which trim it. */ crop: List&lt;Float&gt;? = null, /** The page's lines a floating object snaps to while it moves; null for none. */ guides: PageGuides? = null, onDropAt: (x: Float, y: Float, copy: Boolean) -&gt; Unit = { _, _, _ -&gt; }, onCommit: (String, JsonObject) -&gt; Unit, )</ID>
+    <ID>LongParameterList:ObjectFrameOverlay.kt$(f: FrameRect, h: FrameHandle, dx: Float, dy: Float, keepAspect: Boolean, min: Float = 4f)</ID>
+    <ID>LongParameterList:OptionsDialog.kt$( form: OptionsForm?, error: String?, initialPane: OptionsPane, sizeClass: SizeClass, onApply: (JsonObject) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:OwnFrame.kt$(start: Rectangle, edge: FrameEdge, dx: Int, dy: Int, minWidth: Int = 480, minHeight: Int = 320)</ID>
+    <ID>LongParameterList:PageAreaView.kt$( areaModifier: Modifier, primary: Boolean, pageFocus: FocusRequester, maxZoom: Float, previewFonts: Map&lt;String, FontFamily&gt;, host: PageAreaHost, )</ID>
+    <ID>LongParameterList:PageImages.kt$( engine: Engine, engineLock: Mutex, pages: () -&gt; DrawnPages, publish: (DrawnPages) -&gt; Unit, panes: () -&gt; List&lt;PaneWindow&gt;, gap: () -&gt; Int, /** The engine has laid the document out again since [pages] were published: a new picture is needed. */ outdated: () -&gt; Unit, /** A strip couldn't be drawn, so part of a page is blank; the argument says why, when the engine did. */ drawFailed: (Throwable?) -&gt; Unit, )</ID>
+    <ID>LongParameterList:PageMouse.kt$MousePress$(val page: Int, val pxPerPt: Float, val down: Offset, val clicks: Int, val shift: Boolean, val ctrl: Boolean, val alt: Boolean, val reachPt: Float)</ID>
+    <ID>LongParameterList:PageView.kt$PageArea$( /** The scale the pages are rendered at; a page measures its own once it is on screen. */ val scale: Float, val flat: Boolean, val gridlines: Boolean, val paper: Color, val filter: ColorFilter?, val caretColor: Color, val gridInk: Color, val inkTool: InkTool?, /** The main area: the one that follows the caret and says where its pages are on screen. */ val primary: Boolean, val focus: FocusRequester, /** Where each page sits in the area's scrolled content: its top, and its pixels per point. */ val geo: MutableMap&lt;Int, Pair&lt;Float, Float&gt;&gt;, /** Where each page of the main area sits on screen. */ val origins: MutableMap&lt;Int, Offset&gt;, )</ID>
+    <ID>LongParameterList:Panes.kt$(title: String, content: PaneContent, error: String, onAction: (PaneAction) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier = Modifier)</ID>
+    <ID>LongParameterList:Plurals.kt$(rows: Map&lt;String, List&lt;String&gt;&gt;, rules: PluralRule?, n: Long, one: String, other: String, vararg values: Pair&lt;String, Any&gt;)</ID>
+    <ID>LongParameterList:PrintDialog.kt$( preview: suspend (Int) -&gt; ImageBitmap?, totalPages: Int, currentPage: Int, hasSelection: Boolean, onPrint: (PrintOptions) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:Recovery.kt$( state: RecoveryState, onRestore: (RecoveryCopy) -&gt; Unit, onDiscard: (RecoveryCopy) -&gt; Unit, /** Why nothing can be restored just now; null when it can. */ restoreWaits: String? = null, onReclaimBackups: (() -&gt; Unit)? = null, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:Ribbon.kt$( id: String, label: String, shortcut: String, /** Why the command can't run now (greys the button and is shown in the tooltip); null when it can. */ disabledReason: String? = null, /** A toggle that is on, drawn pressed. */ checked: Boolean = false, /** Is it a toggle? Then it says whether it is on or off. */ toggleable: Boolean = false, /** A keytip of its own (the Quick Access Toolbar's numbers); null to be given one with the open tab's controls. */ keytip: String? = null, onClick: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:Ribbon.kt$( tabs: List&lt;RibbonTab&gt;, selectedIndex: Int, height: Dp, collapsed: Boolean, onCollapse: ((Boolean) -&gt; Unit)?, leading: (@Composable () -&gt; Unit)?, barColor: Color, onSelect: (Int) -&gt; Unit, )</ID>
+    <ID>LongParameterList:Ribbon.kt$( tabs: List&lt;RibbonTab&gt;, state: RibbonCommandState, onRun: (String) -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** A gallery to draw in its group (the Styles gallery); null for none. */ gallery: RibbonGallery? = null, /** The tab bar's colour; its labels are white. */ barColor: Color = MaterialTheme.colorScheme.primary, bringUp: String? = null, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, )</ID>
+    <ID>LongParameterList:Ribbon.kt$( tabs: List&lt;RibbonTab&gt;, styles: List&lt;StylePreview&gt;, onApplyStyle: (String) -&gt; Unit, onRun: (String) -&gt; Unit, state: CommandState = CommandState.EMPTY, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** The formatting at the selection, shown in the font and size boxes. */ format: FormatState = FormatState.EMPTY, /** Font families for the font box. */ fonts: List&lt;String&gt; = emptyList(), /** Runs a command with parameters (a font name, a colour). */ onRunWith: (String, JsonObject) -&gt; Unit = { _, _ -&gt; }, /** The page tool that is on (Draw Table, Eraser), and how to switch it. */ tableTool: String? = null, onTableTool: (String?) -&gt; Unit = {}, /** The structures and symbols the Equation tab offers. */ equation: EquationGallery = EquationGallery.EMPTY, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, /** Active sticky text-highlighter colour name (null when off). */ highlighterColor: String? = null, /** Clicking the Text Highlight Color face toggles sticky mode or applies to the selection. */ onHighlightFace: ((String?) -&gt; Unit)? = null, /** Picking a colour from the Text Highlight Color palette. */ onHighlightPick: ((String?) -&gt; Unit)? = null, )</ID>
+    <ID>LongParameterList:Ribbon.kt$( tabs: List&lt;RibbonTab&gt;, tab: RibbonTab, onSelect: (Int) -&gt; Unit, onCollapse: ((Boolean) -&gt; Unit)?, gallery: RibbonGallery?, onRun: (String) -&gt; Unit, state: RibbonCommandState, leading: @Composable () -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass, barColor: Color, )</ID>
+    <ID>LongParameterList:Ribbon.kt$CommandState$( override val disabled: Map&lt;String, String&gt;, override val on: Set&lt;String&gt;, val layout: LayoutState = LayoutState.EMPTY, /** The contextual tabs the selection brings up (Table Layout, Picture Format, …), in ribbon order. */ val contextual: List&lt;String&gt; = emptyList(), /** The table at the caret, or null outside a table. */ val table: TableState? = null, /** The selected picture, or null when none is. */ val picture: PictureState? = null, /** The selected picture, shape, text box or group, for the Arrange controls; null when none is. */ val arrange: ArrangeState? = null, /** The paragraph style at the caret (the default one when the paragraph names none). */ val styleParagraph: String? = null, /** The character style of the text at the caret, if it has one. */ val styleCharacter: String? = null, /** The selected SmartArt graphic's outline, or null when none is selected. */ val smartArt: List&lt;SmartArtItem&gt;? = null, /** Which document is open: the same through edits, another for each new or opened one. */ val document: Long? = null, /** Every command that is on or off, on or not: their buttons say which. */ override val toggles: Set&lt;String&gt; = emptySet(), /** Whether the open document contains ODF radio groups (which Word packages flatten to locked labels). */ val hasRadioControls: Boolean = false, /** Does the Insert key switch overtype on and off (File › Options › Advanced)? */ val insertKeyOvertype: Boolean = false, )</ID>
+    <ID>LongParameterList:Ribbon.kt$LayoutState$( val indentLeft: Float?, val indentRight: Float?, val spaceBefore: Float?, val spaceAfter: Float?, val lineSpacing: Float?, val landscape: Boolean?, val paper: String?, val margins: String?, val columns: String?, /** The first line's indent from the left indent (negative: hanging), in points. */ val firstLine: Float? = null, /** The paragraph's tab stops, in points from the text column's left edge, as the ruler shows them. */ val tabs: List&lt;TabMark&gt; = emptyList(), )</ID>
+    <ID>LongParameterList:Ribbon.kt$PictureState$( val width: Float?, val height: Float?, val crop: List&lt;Float&gt;, val alt: String, val title: String, val decorative: Boolean, /** The embedded file carried by this picture, or null for ordinary pictures and non-saveable objects. */ val embeddedFile: EmbeddedFileInfo? = null, )</ID>
+    <ID>LongParameterList:Ribbon.kt$StylePreview$( val id: String, val name: String, val sizePt: Float?, val colorHex: String?, val bold: Boolean, val italic: Boolean, val smallCaps: Boolean, )</ID>
+    <ID>LongParameterList:Ribbon.kt$TableState$( val style: String?, val look: Map&lt;String, Boolean&gt;, val rowHeight: Float?, val exact: Boolean, val columnWidth: Float?, val cellAlign: String?, val styles: List&lt;Pair&lt;String, String&gt;&gt;, /** Columns in the table's grid. */ val columns: Int = 0, /** `left`, `center` or `right`. */ val align: String = "left", /** Preferred table width in points; null is automatic. */ val width: Float? = null, val indent: Float? = null, /** Can the caret row break across pages? */ val allowBreak: Boolean = true, /** Preferred width of the caret cell in points; null is automatic. */ val cellWidth: Float? = null, /** `top`, `center` or `bottom`. */ val valign: String = "top", /** Default cell margins in points: top, left, bottom, right. */ val cellMargins: List&lt;Float&gt; = listOf(0f, 5.4f, 0f, 5.4f), val altTitle: String = "", val altText: String = "", )</ID>
+    <ID>LongParameterList:RibbonControls.kt$( iconId: String, label: String, checked: Boolean, disabledReason: String?, choices: List&lt;MenuChoice&gt;, onClick: () -&gt; Unit, onPick: (MenuChoice) -&gt; Unit, )</ID>
+    <ID>LongParameterList:RibbonControls.kt$( iconId: String, label: String, choices: List&lt;String&gt;, checked: String?, disabledReason: String?, size: ButtonSize = ButtonSize.Icon, onPick: (Int) -&gt; Unit, )</ID>
+    <ID>LongParameterList:RibbonControls.kt$( iconId: String, label: String, palette: List&lt;Swatch&gt;, initial: Swatch, noneLabel: String, disabledReason: String?, /** Adds More Colors…, for a colour that isn't in [palette]. */ custom: Boolean = false, /** Whether a sticky mode (such as Text Highlight Color) is currently active. */ checked: Boolean = false, toggleable: Boolean = false, /** Clicking the button face instead of picking from the palette; defaults to [onApply]. */ onFaceClick: ((String?) -&gt; Unit)? = null, onApply: (String?) -&gt; Unit, )</ID>
+    <ID>LongParameterList:RibbonControls.kt$( iconId: String, label: String, size: ButtonSize, shortcut: String = "", disabledReason: String? = null, checked: Boolean = false, /** Is it a toggle? Then it says whether it is on or off. */ toggleable: Boolean = false, /** Whether pressing it opens a menu, which keytips then go on into. */ opensMenu: Boolean = false, onClick: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:RibbonControls.kt$(text: String, width: Dp, options: List&lt;String&gt;, placeholder: String, previews: Map&lt;String, FontFamily&gt; = emptyMap(), onPick: (String) -&gt; Unit)</ID>
+    <ID>LongParameterList:Ruler.kt$( info: RulerInfo, layout: LayoutState, leftPx: Float, pxPerPt: Float, onRun: (String, JsonObject) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
+    <ID>LongParameterList:SaveFlow.kt$( engine: EngineClient, engineLock: Mutex, command: String, params: JsonObject, prepare: (String) -&gt; (() -&gt; Unit)?, destination: (String) -&gt; String = { it }, onHeld: () -&gt; Unit = {}, publish: (String, Boolean) -&gt; String?, )</ID>
+    <ID>LongParameterList:SaveFlow.kt$( engine: EngineClient, engineLock: Mutex, command: String, params: JsonObject, target: String?, aim: () -&gt; String?, prepare: (String) -&gt; (() -&gt; Unit)?, onHeld: () -&gt; Unit, publish: (String, Boolean) -&gt; String?, )</ID>
+    <ID>LongParameterList:SelectionHandles.kt$( end: HandleEnd, at: HandlePoint, pxPerPt: Float, onStart: (HandleEnd) -&gt; Unit, onDrag: (HandleEnd, Offset) -&gt; Unit, /** Runs when the finger lifts or the drag is cancelled. */ onEnd: () -&gt; Unit = {}, )</ID>
+    <ID>LongParameterList:SidePanes.kt$( kind: PaneKind, revision: Int, state: CommandState, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onUi: (String) -&gt; Unit, onClose: () -&gt; Unit, modifier: Modifier, )</ID>
+    <ID>LongParameterList:SidePanes.kt$( open: List&lt;PaneKind&gt;, revision: Int, state: CommandState, run: suspend (String, JsonObject) -&gt; Result&lt;JsonElement?&gt;, onUi: (String) -&gt; Unit, onClose: (PaneKind) -&gt; Unit, modifier: Modifier = Modifier, /** The selected object, for Format Shape. */ obj: com.appthere.loki.text.engine.ObjectFrame? = null, )</ID>
+    <ID>LongParameterList:StartScreen.kt$( appName: String, recents: List&lt;RecentDocument&gt;, exists: (RecentDocument) -&gt; Boolean, now: Long, recoveryCopies: List&lt;RecoveryCopy&gt;, onRestore: (RecoveryCopy) -&gt; Unit, onDiscard: (RecoveryCopy) -&gt; Unit, onNew: () -&gt; Unit, onOpen: () -&gt; Unit, onOpenRecent: (RecentDocument) -&gt; Unit, onForget: (RecentDocument) -&gt; Unit, modifier: Modifier = Modifier, newLabel: String = tr("New document"), templates: (@Composable () -&gt; Unit)? = null, )</ID>
+    <ID>LongParameterList:StylesDialog.kt$( styles: List&lt;StyleEntry&gt;, alphabetical: Boolean, onSort: (Boolean) -&gt; Unit, run: (String, JsonObject) -&gt; Unit, onModify: (StyleEntry) -&gt; Unit, onNew: (StyleEntry?) -&gt; Unit, onClose: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:StylesDialog.kt$StyleEntry$( val id: String, val name: String, /** `paragraph`, `character`, `linked` or `table`. */ val type: String, val builtIn: Boolean, val inGallery: Boolean, val hidden: Boolean, val basedOn: String?, val format: JsonObject, )</ID>
+    <ID>LongParameterList:TemplateGallery.kt$( personal: List&lt;TemplateChoice.File&gt;, onChoose: (TemplateChoice) -&gt; Unit, onBrowse: () -&gt; Unit, modifier: Modifier = Modifier, /** The built-in templates to show; the start screen shows a few and leaves the rest to the full gallery. */ limit: Int = BUILTIN_TEMPLATES.size, onMore: (() -&gt; Unit)? = null, query: String = "", )</ID>
+    <ID>LongParameterList:TransformBox.kt$TransformBox.Companion$(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean)</ID>
+    <ID>LongParameterList:ViewState.kt$ViewState$( /** `print`, `web`, `draft` or `outline`. */ val mode: String = "print", val readMode: Boolean = false, /** 1 is 100%. */ val zoom: Float = 1f, /** `pageWidth`, `onePage`, `multiplePages`, or empty when the zoom is a plain percentage. */ val fit: String = "", /** Dark pages: the page drawn light on dark. */ val darkPages: Boolean = false, val ruler: Boolean = false, val gridlines: Boolean = false, val navPane: Boolean = false, /** The engine-flagged panes that are open, in [PaneKind] order. */ val panes: List&lt;PaneKind&gt; = emptyList(), /** The Draw tab's tool while one is picked up; null when the pointer selects as usual. */ val ink: InkTool? = null, /** View › Full Screen: the window fills the screen and keeps its ribbon. */ val fullScreen: Boolean = false, /** View › Immersive › Full Screen: the pages alone, full screen, with a slim bar. */ val fullScreenView: Boolean = false, /** View › Immersive › Focus: the document alone on a dark desk, full screen, with a slim bar. */ val focusMode: Boolean = false, )</ID>
+    <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:ChangeTip.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:ColorPicker.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:CommandParams.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:KeptCustomization.kt$KeptCustomization$for</ID>
+    <ID>LoopWithTooManyJumpStatements:LaneTimeline.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:MenuBar.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:MiniToolbar.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PageImages.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:PagePlan.kt$PageStrips$for</ID>
+    <ID>LoopWithTooManyJumpStatements:PageView.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:Ruler.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Shortcuts.kt$for</ID>
+    <ID>LoopWithTooManyJumpStatements:Staging.kt$Staging$for</ID>
+    <ID>LoopWithTooManyJumpStatements:SvgPath.kt$while</ID>
+    <ID>LoopWithTooManyJumpStatements:TransformBox.kt$TransformBox$for</ID>
+    <ID>MagicNumber:Accessibility.kt$0.05f</ID>
+    <ID>MagicNumber:AndroidSpeech.kt$AndroidSpeech$0.5f</ID>
+    <ID>MagicNumber:AndroidSpeech.kt$AndroidSpeech$3f</ID>
+    <ID>MagicNumber:App.kt$0.5f</ID>
+    <ID>MagicNumber:App.kt$100</ID>
+    <ID>MagicNumber:App.kt$20f</ID>
+    <ID>MagicNumber:App.kt$4f</ID>
+    <ID>MagicNumber:ArtCanvas.kt$0.05</ID>
+    <ID>MagicNumber:ArtCanvas.kt$CanvasView$0.01f</ID>
+    <ID>MagicNumber:ArtCanvas.kt$CanvasView$64f</ID>
+    <ID>MagicNumber:BordersDialog.kt$0.25f</ID>
+    <ID>MagicNumber:BordersDialog.kt$0.5f</ID>
+    <ID>MagicNumber:BordersDialog.kt$0.75f</ID>
+    <ID>MagicNumber:BordersDialog.kt$1.5f</ID>
+    <ID>MagicNumber:BordersDialog.kt$2.25f</ID>
+    <ID>MagicNumber:BordersDialog.kt$3f</ID>
+    <ID>MagicNumber:BordersDialog.kt$4.5f</ID>
+    <ID>MagicNumber:BordersDialog.kt$6</ID>
+    <ID>MagicNumber:BordersDialog.kt$6f</ID>
+    <ID>MagicNumber:ChartData.kt$ChartTable.Companion$3</ID>
+    <ID>MagicNumber:CinteropSession.kt$CinteropSession$4</ID>
+    <ID>MagicNumber:ColorPicker.kt$0.3f</ID>
+    <ID>MagicNumber:ColorPicker.kt$0.4f</ID>
+    <ID>MagicNumber:ColorPicker.kt$0.6f</ID>
+    <ID>MagicNumber:ColorPicker.kt$0.7f</ID>
+    <ID>MagicNumber:ColorPicker.kt$0xFF000000</ID>
+    <ID>MagicNumber:ColorPicker.kt$11f</ID>
+    <ID>MagicNumber:ColorPicker.kt$12</ID>
+    <ID>MagicNumber:ColorPicker.kt$120f</ID>
+    <ID>MagicNumber:ColorPicker.kt$16</ID>
+    <ID>MagicNumber:ColorPicker.kt$180f</ID>
+    <ID>MagicNumber:ColorPicker.kt$240f</ID>
+    <ID>MagicNumber:ColorPicker.kt$255f</ID>
+    <ID>MagicNumber:ColorPicker.kt$3</ID>
+    <ID>MagicNumber:ColorPicker.kt$300f</ID>
+    <ID>MagicNumber:ColorPicker.kt$30f</ID>
+    <ID>MagicNumber:ColorPicker.kt$360f</ID>
+    <ID>MagicNumber:ColorPicker.kt$4f</ID>
+    <ID>MagicNumber:ColorPicker.kt$6</ID>
+    <ID>MagicNumber:ColorPicker.kt$60f</ID>
+    <ID>MagicNumber:ColorPicker.kt$6f</ID>
+    <ID>MagicNumber:ColorPicker.kt$RecentColors$12</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$0.01f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$0.5f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$100f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$12</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$3</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$300f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$3f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$612f</ID>
+    <ID>MagicNumber:ColumnsDialog.kt$72f</ID>
+    <ID>MagicNumber:CommandParams.kt$3</ID>
+    <ID>MagicNumber:CommandParams.kt$4</ID>
+    <ID>MagicNumber:CommandParams.kt$6</ID>
+    <ID>MagicNumber:Commands.kt$12</ID>
+    <ID>MagicNumber:CommentsPane.kt$1000</ID>
+    <ID>MagicNumber:DesktopWindows.kt$DesktopWindows.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:Dialogs.kt$16</ID>
+    <ID>MagicNumber:Dialogs.kt$6</ID>
+    <ID>MagicNumber:DropCapDialog.kt$10</ID>
+    <ID>MagicNumber:DropCapDialog.kt$1584f</ID>
+    <ID>MagicNumber:EngineMessages.kt$112</ID>
+    <ID>MagicNumber:EngineMessages.kt$13</ID>
+    <ID>MagicNumber:EngineMessages.kt$28</ID>
+    <ID>MagicNumber:EngineMessages.kt$3</ID>
+    <ID>MagicNumber:EngineMessages.kt$32</ID>
+    <ID>MagicNumber:EngineMessages.kt$33</ID>
+    <ID>MagicNumber:EngineMessages.kt$5</ID>
+    <ID>MagicNumber:ExtraControls.kt$0.5</ID>
+    <ID>MagicNumber:ExtraControls.kt$0.75</ID>
+    <ID>MagicNumber:ExtraControls.kt$1.25</ID>
+    <ID>MagicNumber:ExtraControls.kt$1.5</ID>
+    <ID>MagicNumber:ExtraControls.kt$3</ID>
+    <ID>MagicNumber:ExtraControls.kt$4</ID>
+    <ID>MagicNumber:ExtraControls.kt$5</ID>
+    <ID>MagicNumber:ExtraControls.kt$9</ID>
+    <ID>MagicNumber:FindBar.kt$1_000_000</ID>
+    <ID>MagicNumber:FontDialog.kt$100f</ID>
+    <ID>MagicNumber:FormDefaults.kt$100</ID>
+    <ID>MagicNumber:FormDefaults.kt$100.0</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF000000</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF000080</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF0000FF</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF008000</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF008080</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF00FF00</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF00FFFF</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF800000</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF800080</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF808000</ID>
+    <ID>MagicNumber:FormatState.kt$0xFF808080</ID>
+    <ID>MagicNumber:FormatState.kt$0xFFC0C0C0</ID>
+    <ID>MagicNumber:FormatState.kt$0xFFFF0000</ID>
+    <ID>MagicNumber:FormatState.kt$0xFFFF00FF</ID>
+    <ID>MagicNumber:FormatState.kt$0xFFFFFF00</ID>
+    <ID>MagicNumber:FormatState.kt$1.15f</ID>
+    <ID>MagicNumber:FormatState.kt$1.5f</ID>
+    <ID>MagicNumber:FormatState.kt$16</ID>
+    <ID>MagicNumber:FormatState.kt$2.5f</ID>
+    <ID>MagicNumber:FormatState.kt$3.0f</ID>
+    <ID>MagicNumber:I18n.kt$3</ID>
+    <ID>MagicNumber:InsertRibbon.kt$10</ID>
+    <ID>MagicNumber:InsertRibbon.kt$3</ID>
+    <ID>MagicNumber:InsertRibbon.kt$4</ID>
+    <ID>MagicNumber:InsertRibbon.kt$5</ID>
+    <ID>MagicNumber:InsertRibbon.kt$6</ID>
+    <ID>MagicNumber:InsertRibbon.kt$8</ID>
+    <ID>MagicNumber:JnaSession.kt$JnaSession$4</ID>
+    <ID>MagicNumber:KeptCustomization.kt$KeptCustomization.Companion$1000</ID>
+    <ID>MagicNumber:KeptSettings.kt$0.85f</ID>
+    <ID>MagicNumber:KeptSettings.kt$1.15f</ID>
+    <ID>MagicNumber:KeptSettings.kt$1.3f</ID>
+    <ID>MagicNumber:KeptView.kt$KeptView$100f</ID>
+    <ID>MagicNumber:KeptView.kt$KeptView.Companion$0.1f</ID>
+    <ID>MagicNumber:KeptView.kt$KeptView.Companion$5f</ID>
+    <ID>MagicNumber:Keytips.kt$26</ID>
+    <ID>MagicNumber:Keytips.kt$7</ID>
+    <ID>MagicNumber:Keytips.kt$8</ID>
+    <ID>MagicNumber:LaneTimeline.kt$0.1</ID>
+    <ID>MagicNumber:LaneTimeline.kt$0.5</ID>
+    <ID>MagicNumber:LaneTimeline.kt$10</ID>
+    <ID>MagicNumber:LaneTimeline.kt$10.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$120.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$15.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$1800.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$30.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$300.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$5.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$60</ID>
+    <ID>MagicNumber:LaneTimeline.kt$60.0</ID>
+    <ID>MagicNumber:LaneTimeline.kt$600.0</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$108f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$12f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$18f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$24f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$3</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$36f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$6f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$72f</ID>
+    <ID>MagicNumber:LayoutRibbon.kt$8f</ID>
+    <ID>MagicNumber:ListsDialog.kt$10</ID>
+    <ID>MagicNumber:ListsDialog.kt$100</ID>
+    <ID>MagicNumber:ListsDialog.kt$1000</ID>
+    <ID>MagicNumber:ListsDialog.kt$100_000</ID>
+    <ID>MagicNumber:ListsDialog.kt$11</ID>
+    <ID>MagicNumber:ListsDialog.kt$13</ID>
+    <ID>MagicNumber:ListsDialog.kt$1584f</ID>
+    <ID>MagicNumber:ListsDialog.kt$26</ID>
+    <ID>MagicNumber:ListsDialog.kt$3</ID>
+    <ID>MagicNumber:ListsDialog.kt$32_767</ID>
+    <ID>MagicNumber:ListsDialog.kt$36f</ID>
+    <ID>MagicNumber:ListsDialog.kt$3999</ID>
+    <ID>MagicNumber:ListsDialog.kt$4</ID>
+    <ID>MagicNumber:ListsDialog.kt$40</ID>
+    <ID>MagicNumber:ListsDialog.kt$400</ID>
+    <ID>MagicNumber:ListsDialog.kt$5</ID>
+    <ID>MagicNumber:ListsDialog.kt$50</ID>
+    <ID>MagicNumber:ListsDialog.kt$500</ID>
+    <ID>MagicNumber:ListsDialog.kt$8</ID>
+    <ID>MagicNumber:ListsDialog.kt$9</ID>
+    <ID>MagicNumber:ListsDialog.kt$90</ID>
+    <ID>MagicNumber:ListsDialog.kt$900</ID>
+    <ID>MagicNumber:LocalFiles.ios.kt$1000</ID>
+    <ID>MagicNumber:LocalFiles.ios.kt$Sha256$32</ID>
+    <ID>MagicNumber:LocalFiles.kt$0xff</ID>
+    <ID>MagicNumber:LocalFiles.kt$16</ID>
+    <ID>MagicNumber:Main.kt$150</ID>
+    <ID>MagicNumber:MainActivity.kt$AndroidWindowHost$29</ID>
+    <ID>MagicNumber:MenuBar.kt$MenuBridge$300</ID>
+    <ID>MagicNumber:NavPane.kt$9</ID>
+    <ID>MagicNumber:Numbers.kt$10</ID>
+    <ID>MagicNumber:Numbers.kt$9</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$0.05f</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$0xFF111111</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$0xFF5863E0</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$0xFFD6336C</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$15f</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$180f</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$360f</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$3f</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$4</ID>
+    <ID>MagicNumber:ObjectFrameOverlay.kt$90f</ID>
+    <ID>MagicNumber:PageAreaView.kt$0xFF000000</ID>
+    <ID>MagicNumber:PageAreaView.kt$0xFF12141B</ID>
+    <ID>MagicNumber:PageAreaView.kt$0xFFD1D4E3</ID>
+    <ID>MagicNumber:PageMouse.kt$3</ID>
+    <ID>MagicNumber:PageMouse.kt$ClickCounter$3</ID>
+    <ID>MagicNumber:PagePlan.kt$PageStrips$4</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$0.01f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$0.5f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$100</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$1008f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$100_000f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$100f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$1031.8f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$1190.55f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$1224f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$297f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$311.8f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$396f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$419.53f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$515.9f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$522f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$595.28f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$612f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$623.6f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$684f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$728.5f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$72f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$756f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$792f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$841.89f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$LengthUnit.Centimetres$2.54f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$LengthUnit.Centimetres$72f</ID>
+    <ID>MagicNumber:PageSetupDialog.kt$LengthUnit.Inches$72f</ID>
+    <ID>MagicNumber:PageView.kt$0x557282FF</ID>
+    <ID>MagicNumber:PageView.kt$1.5f</ID>
+    <ID>MagicNumber:PageView.kt$110</ID>
+    <ID>MagicNumber:PageView.kt$255</ID>
+    <ID>MagicNumber:PageView.kt$3f</ID>
+    <ID>MagicNumber:PageView.kt$4f</ID>
+    <ID>MagicNumber:PageView.kt$6f</ID>
+    <ID>MagicNumber:PageView.kt$9f</ID>
+    <ID>MagicNumber:ParagraphDialog.kt$0.5f</ID>
+    <ID>MagicNumber:ParagraphDialog.kt$1584f</ID>
+    <ID>MagicNumber:ParagraphDialog.kt$5f</ID>
+    <ID>MagicNumber:PenPose.android.kt$1.5</ID>
+    <ID>MagicNumber:PenPose.android.kt$180.0</ID>
+    <ID>MagicNumber:PenPose.android.kt$90f</ID>
+    <ID>MagicNumber:PictureRibbon.kt$100</ID>
+    <ID>MagicNumber:PictureRibbon.kt$100f</ID>
+    <ID>MagicNumber:PictureRibbon.kt$15</ID>
+    <ID>MagicNumber:PictureRibbon.kt$16</ID>
+    <ID>MagicNumber:PictureRibbon.kt$20</ID>
+    <ID>MagicNumber:PictureRibbon.kt$200</ID>
+    <ID>MagicNumber:PictureRibbon.kt$3</ID>
+    <ID>MagicNumber:PictureRibbon.kt$30</ID>
+    <ID>MagicNumber:PictureRibbon.kt$300</ID>
+    <ID>MagicNumber:PictureRibbon.kt$33</ID>
+    <ID>MagicNumber:PictureRibbon.kt$4</ID>
+    <ID>MagicNumber:PictureRibbon.kt$40</ID>
+    <ID>MagicNumber:PictureRibbon.kt$400</ID>
+    <ID>MagicNumber:PictureRibbon.kt$50</ID>
+    <ID>MagicNumber:PictureRibbon.kt$65</ID>
+    <ID>MagicNumber:PictureRibbon.kt$66</ID>
+    <ID>MagicNumber:PictureRibbon.kt$8</ID>
+    <ID>MagicNumber:PictureRibbon.kt$80</ID>
+    <ID>MagicNumber:PictureRibbon.kt$95</ID>
+    <ID>MagicNumber:PictureRibbon.kt$95f</ID>
+    <ID>MagicNumber:Platform.ios.kt$1000</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$0xFF</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$1000</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$16</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$24</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$3</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$4</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$60</ID>
+    <ID>MagicNumber:PlatformServices.android.kt$8</ID>
+    <ID>MagicNumber:PlatformServices.ios.kt$4</ID>
+    <ID>MagicNumber:PlatformServices.jvm.kt$4</ID>
+    <ID>MagicNumber:PlatformServices.jvm.kt$FittedPages$180</ID>
+    <ID>MagicNumber:Plurals.kt$PluralRule$100</ID>
+    <ID>MagicNumber:PosixFiles.kt$16</ID>
+    <ID>MagicNumber:PosixFiles.kt$FileInput$0xff</ID>
+    <ID>MagicNumber:PosixFiles.kt$LocalFile$4096</ID>
+    <ID>MagicNumber:PrintOptions.kt$PrintOptions$999</ID>
+    <ID>MagicNumber:Recents.kt$30</ID>
+    <ID>MagicNumber:Recents.kt$365</ID>
+    <ID>MagicNumber:Recents.kt$86_400_000L</ID>
+    <ID>MagicNumber:Ribbon.kt$0.01f</ID>
+    <ID>MagicNumber:Ribbon.kt$16</ID>
+    <ID>MagicNumber:Ribbon.kt$4</ID>
+    <ID>MagicNumber:Ribbon.kt$5.4f</ID>
+    <ID>MagicNumber:Ribbon.kt$6</ID>
+    <ID>MagicNumber:Ribbon.kt$TableState$5.4f</ID>
+    <ID>MagicNumber:RibbonControls.kt$0xFF</ID>
+    <ID>MagicNumber:RibbonControls.kt$10</ID>
+    <ID>MagicNumber:RibbonControls.kt$11</ID>
+    <ID>MagicNumber:RibbonControls.kt$12</ID>
+    <ID>MagicNumber:RibbonControls.kt$14</ID>
+    <ID>MagicNumber:RibbonControls.kt$16</ID>
+    <ID>MagicNumber:RibbonControls.kt$1638f</ID>
+    <ID>MagicNumber:RibbonControls.kt$18</ID>
+    <ID>MagicNumber:RibbonControls.kt$20</ID>
+    <ID>MagicNumber:RibbonControls.kt$22</ID>
+    <ID>MagicNumber:RibbonControls.kt$24</ID>
+    <ID>MagicNumber:RibbonControls.kt$255</ID>
+    <ID>MagicNumber:RibbonControls.kt$26</ID>
+    <ID>MagicNumber:RibbonControls.kt$28</ID>
+    <ID>MagicNumber:RibbonControls.kt$36</ID>
+    <ID>MagicNumber:RibbonControls.kt$48</ID>
+    <ID>MagicNumber:RibbonControls.kt$6</ID>
+    <ID>MagicNumber:RibbonControls.kt$72</ID>
+    <ID>MagicNumber:RibbonControls.kt$8</ID>
+    <ID>MagicNumber:RibbonControls.kt$9</ID>
+    <ID>MagicNumber:Ruler.kt$0.3f</ID>
+    <ID>MagicNumber:Ruler.kt$0.7f</ID>
+    <ID>MagicNumber:Ruler.kt$0.8f</ID>
+    <ID>MagicNumber:Ruler.kt$20_000f</ID>
+    <ID>MagicNumber:Ruler.kt$4</ID>
+    <ID>MagicNumber:Ruler.kt$4000</ID>
+    <ID>MagicNumber:Ruler.kt$8</ID>
+    <ID>MagicNumber:Ruler.kt$9f</ID>
+    <ID>MagicNumber:SafeCopy.kt$16</ID>
+    <ID>MagicNumber:SaveFlow.kt$20</ID>
+    <ID>MagicNumber:SelectionHandles.kt$0xFF5863E0</ID>
+    <ID>MagicNumber:ShapePanes.kt$0.5f</ID>
+    <ID>MagicNumber:ShapePanes.kt$100f</ID>
+    <ID>MagicNumber:ShapePanes.kt$2.25f</ID>
+    <ID>MagicNumber:ShapePanes.kt$4.5f</ID>
+    <ID>MagicNumber:ShapePanes.kt$72f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$0.25f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$0.5f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$0.75f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$1.5f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$10</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$10f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$18</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$2.25f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$2.5f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$3f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$4.5f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$5</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$5f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$6f</ID>
+    <ID>MagicNumber:ShapeRibbon.kt$72f</ID>
+    <ID>MagicNumber:Shortcuts.kt$0xFFFF</ID>
+    <ID>MagicNumber:Shortcuts.kt$12</ID>
+    <ID>MagicNumber:ShotScript.kt$0.25f</ID>
+    <ID>MagicNumber:ShotScript.kt$0.75f</ID>
+    <ID>MagicNumber:ShotScript.kt$10</ID>
+    <ID>MagicNumber:ShotScript.kt$10f</ID>
+    <ID>MagicNumber:ShotScript.kt$15</ID>
+    <ID>MagicNumber:ShotScript.kt$1500</ID>
+    <ID>MagicNumber:ShotScript.kt$20</ID>
+    <ID>MagicNumber:ShotScript.kt$20.0</ID>
+    <ID>MagicNumber:ShotScript.kt$20f</ID>
+    <ID>MagicNumber:ShotScript.kt$3</ID>
+    <ID>MagicNumber:ShotScript.kt$30</ID>
+    <ID>MagicNumber:ShotScript.kt$4</ID>
+    <ID>MagicNumber:ShotScript.kt$400</ID>
+    <ID>MagicNumber:ShotScript.kt$60</ID>
+    <ID>MagicNumber:SidePanes.kt$10</ID>
+    <ID>MagicNumber:Splash.kt$0xFFF3F5FC</ID>
+    <ID>MagicNumber:Staging.kt$Staging$13</ID>
+    <ID>MagicNumber:Staging.kt$Staging$16</ID>
+    <ID>MagicNumber:Staging.kt$Staging$8</ID>
+    <ID>MagicNumber:Staging.kt$Staging$9</ID>
+    <ID>MagicNumber:StylesDialog.kt$10</ID>
+    <ID>MagicNumber:StylesDialog.kt$10f</ID>
+    <ID>MagicNumber:StylesDialog.kt$1584f</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x100</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x10000</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x10FFFF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x17F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x20</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2010</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2027</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2070</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x209C</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x20A0</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x20C0</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2100</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x214F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2150</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2189</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2190</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x21FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2200</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x22FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2300</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x23FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2500</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x257F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x25A0</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x25FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2600</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x26FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x2701</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x27BF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x391</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x3C9</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x3FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x400</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x45F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x7F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0x9F</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xA1</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xAD</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xD800</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xDC00</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xDFFF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xF8FF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$0xFF</ID>
+    <ID>MagicNumber:SymbolDialog.kt$10</ID>
+    <ID>MagicNumber:SymbolDialog.kt$16</ID>
+    <ID>MagicNumber:SymbolDialog.kt$4</ID>
+    <ID>MagicNumber:SymbolDialog.kt$6</ID>
+    <ID>MagicNumber:TableDialogs.kt$3</ID>
+    <ID>MagicNumber:TableDialogs.kt$4</ID>
+    <ID>MagicNumber:TablePen.kt$6f</ID>
+    <ID>MagicNumber:TableRibbon.kt$0.5f</ID>
+    <ID>MagicNumber:TableRibbon.kt$1.5f</ID>
+    <ID>MagicNumber:TableRibbon.kt$10</ID>
+    <ID>MagicNumber:TableRibbon.kt$100</ID>
+    <ID>MagicNumber:TableRibbon.kt$100f</ID>
+    <ID>MagicNumber:TableRibbon.kt$2.25f</ID>
+    <ID>MagicNumber:TableRibbon.kt$3f</ID>
+    <ID>MagicNumber:TableRibbon.kt$72f</ID>
+    <ID>MagicNumber:TabsDialog.kt$0.001f</ID>
+    <ID>MagicNumber:Theme.kt$0xFF0F1016</ID>
+    <ID>MagicNumber:Theme.kt$0xFF14161D</ID>
+    <ID>MagicNumber:Theme.kt$0xFF191B23</ID>
+    <ID>MagicNumber:Theme.kt$0xFF1E212B</ID>
+    <ID>MagicNumber:Theme.kt$0xFF222534</ID>
+    <ID>MagicNumber:Theme.kt$0xFF262C60</ID>
+    <ID>MagicNumber:Theme.kt$0xFF272D50</ID>
+    <ID>MagicNumber:Theme.kt$0xFF282B38</ID>
+    <ID>MagicNumber:Theme.kt$0xFF282E48</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2C336C</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2E3192</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2F3240</ID>
+    <ID>MagicNumber:Theme.kt$0xFF343746</ID>
+    <ID>MagicNumber:Theme.kt$0xFF3A4164</ID>
+    <ID>MagicNumber:Theme.kt$0xFF3A437D</ID>
+    <ID>MagicNumber:Theme.kt$0xFF404454</ID>
+    <ID>MagicNumber:Theme.kt$0xFF4B526F</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5763C6</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5A6286</ID>
+    <ID>MagicNumber:Theme.kt$0xFF690005</ID>
+    <ID>MagicNumber:Theme.kt$0xFF7B82A1</ID>
+    <ID>MagicNumber:Theme.kt$0xFF9298AF</ID>
+    <ID>MagicNumber:Theme.kt$0xFFABB9F7</ID>
+    <ID>MagicNumber:Theme.kt$0xFFB3261E</ID>
+    <ID>MagicNumber:Theme.kt$0xFFBDC4E1</ID>
+    <ID>MagicNumber:Theme.kt$0xFFC4C8DB</ID>
+    <ID>MagicNumber:Theme.kt$0xFFC9CFEB</ID>
+    <ID>MagicNumber:Theme.kt$0xFFDCE2FB</ID>
+    <ID>MagicNumber:Theme.kt$0xFFDFE4F8</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE3E7F9</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE4E7F0</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE6EAFA</ID>
+    <ID>MagicNumber:Theme.kt$0xFFECEFFB</ID>
+    <ID>MagicNumber:Theme.kt$0xFFEEF1FD</ID>
+    <ID>MagicNumber:Theme.kt$0xFFF4F6FD</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFB4AB</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$0.75f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$1.5f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$1e-6f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$26f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$3</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$3.2f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$4</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$4.5f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$56f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$8f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox$9f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox.Companion$0.01f</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox.Companion$15.0</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox.Companion$180.0</ID>
+    <ID>MagicNumber:TransformBox.kt$TransformBox.Companion$1e-6f</ID>
+    <ID>MagicNumber:UsersFiles.ios.kt$BytesInput$0xff</ID>
+    <ID>MagicNumber:ViewState.kt$1.5f</ID>
+    <ID>MagicNumber:ViewState.kt$255</ID>
+    <ID>MagicNumber:ViewState.kt$3</ID>
+    <ID>MagicNumber:ViewState.kt$72f</ID>
+    <ID>MagicNumber:ZoomDialog.kt$100</ID>
+    <ID>MagicNumber:ZoomDialog.kt$150</ID>
+    <ID>MagicNumber:ZoomDialog.kt$200</ID>
+    <ID>MagicNumber:ZoomDialog.kt$50</ID>
+    <ID>MagicNumber:ZoomDialog.kt$75</ID>
+    <ID>MagicNumber:Zotero.kt$ZoteroQuestion$3</ID>
+    <ID>MatchingDeclarationName:About.kt$AboutInfo</ID>
+    <ID>MatchingDeclarationName:CanvasText.kt$CanvasTextEdit</ID>
+    <ID>MatchingDeclarationName:ChartData.kt$ChartTable</ID>
+    <ID>MatchingDeclarationName:DesktopTitleBar.kt$InstalledTitleBar</ID>
+    <ID>MatchingDeclarationName:ExportCopy.kt$CopyFormat</ID>
+    <ID>MatchingDeclarationName:FileMenu.kt$FileMenuItem</ID>
+    <ID>MatchingDeclarationName:FontDialog.kt$FontForm</ID>
+    <ID>MatchingDeclarationName:FormDefaults.kt$DefaultsSource</ID>
+    <ID>MatchingDeclarationName:HomeRibbon.kt$RibbonEnv</ID>
+    <ID>MatchingDeclarationName:KeyboardDialog.kt$KeyCustom</ID>
+    <ID>MatchingDeclarationName:Keys.kt$KeyCommand</ID>
+    <ID>MatchingDeclarationName:MenuSheet.kt$MenuSheetState</ID>
+    <ID>MatchingDeclarationName:PasteSpecial.kt$PasteSpecialRequest</ID>
+    <ID>MatchingDeclarationName:Plurals.kt$PluralRule</ID>
+    <ID>MatchingDeclarationName:Recents.kt$RecentDocument</ID>
+    <ID>MatchingDeclarationName:RecipientsDialog.kt$RecipientTable</ID>
+    <ID>MatchingDeclarationName:RibbonDialog.kt$RibbonNode</ID>
+    <ID>MatchingDeclarationName:SaveFlow.kt$SaveOutcome</ID>
+    <ID>MatchingDeclarationName:ShapePanes.kt$SmartArtItem</ID>
+    <ID>MatchingDeclarationName:StructuredParams.kt$ParamShape</ID>
+    <ID>MatchingDeclarationName:SymbolDialog.kt$SymbolSubset</ID>
+    <ID>MatchingDeclarationName:Updates.kt$AppPlatform</ID>
+    <ID>MemberNameEqualsClassName:LocalFiles.ios.kt$Lock$actual fun lock()</ID>
+    <ID>MemberNameEqualsClassName:LocalFiles.ios.kt$Lock$private val lock = NSRecursiveLock()</ID>
+    <ID>MemberNameEqualsClassName:LocalFiles.java.kt$Lock$actual fun lock()</ID>
+    <ID>MemberNameEqualsClassName:LocalFiles.java.kt$Lock$private val lock = ReentrantLock()</ID>
+    <ID>MemberNameEqualsClassName:LocalFiles.kt$Lock$fun lock()</ID>
+    <ID>NestedBlockDepth:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
+    <ID>NestedBlockDepth:CommandParams.kt$internal fun matchingClose(s: String, open: Int): Int</ID>
+    <ID>NestedBlockDepth:CommandParams.kt$internal fun splitTopLevel(s: String, sep: Char): List&lt;String&gt;</ID>
+    <ID>NestedBlockDepth:KeptCustomization.kt$KeptCustomization$fun customizeKeyboard(params: JsonObject): JsonObject</ID>
+    <ID>NestedBlockDepth:Keys.kt$fun keyCommand( e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes, /** File › Options › Advanced: Insert on its own switches overtype. */ insertKeyOvertype: Boolean = false, ): KeyCommand?</ID>
+    <ID>NestedBlockDepth:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
+    <ID>NestedBlockDepth:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
+    <ID>NestedBlockDepth:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
+    <ID>ReturnCount:App.kt$&lt;no name provided&gt;$override fun pageKey(e: KeyEvent): Boolean</ID>
+    <ID>ReturnCount:App.kt$&lt;no name provided&gt;$override suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean</ID>
+    <ID>ReturnCount:App.kt$suspend fun handleUiRequest(r: JsonObject)</ID>
+    <ID>ReturnCount:App.kt$suspend fun runCommandNow(command: String, params: JsonObject)</ID>
+    <ID>ReturnCount:App.kt$suspend fun saveDocument(asWord: Boolean = false): SaveOutcome?</ID>
+    <ID>ReturnCount:ChangeTip.kt$internal fun changeTipLines(answer: JsonElement?): List&lt;String&gt;?</ID>
+    <ID>ReturnCount:CinteropSession.kt$CinteropSession$override fun callRaw(method: String, paramsJson: String?): String</ID>
+    <ID>ReturnCount:Clipboard.kt$internal fun pasteParams(command: String, params: JsonObject, clip: ClipContent?, lastCopied: String?): JsonObject</ID>
+    <ID>ReturnCount:ColorPicker.kt$fun parseHex(text: String): Color?</ID>
+    <ID>ReturnCount:ColumnsDialog.kt$internal fun presetOf(f: ColumnsForm): String?</ID>
+    <ID>ReturnCount:ColumnsDialog.kt$internal fun withSpace(f: ColumnsForm, i: Int, s: Float): ColumnsForm</ID>
+    <ID>ReturnCount:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
+    <ID>ReturnCount:CommandParams.kt$fun parseParamForm(doc: String): ParamForm</ID>
+    <ID>ReturnCount:CommandParams.kt$private fun isNumberWord(word: String): Boolean</ID>
+    <ID>ReturnCount:CommandParams.kt$private fun numberValue(text: String): JsonPrimitive?</ID>
+    <ID>ReturnCount:Commands.kt$fun fitZoom(fit: String, contentW: Float, contentH: Float, viewW: Float, viewH: Float, pxPerUnitAt100: Float): Float?</ID>
+    <ID>ReturnCount:Commands.kt$fun walk(name: String, e: JsonElement, depth: Int)</ID>
+    <ID>ReturnCount:Customization.kt$fun parseRibbonLayout(r: JsonElement?): RibbonLayout?</ID>
+    <ID>ReturnCount:DesktopWindows.kt$DesktopWindows.&lt;no name provided&gt;$override fun sideBySide(other: Int, on: Boolean): String?</ID>
+    <ID>ReturnCount:DropCapDialog.kt$internal fun dropCapParams(f: DropCapForm): JsonObject?</ID>
+    <ID>ReturnCount:EngineMessages.kt$fun engineMessage(said: String, app: String = APP_NAME): String</ID>
+    <ID>ReturnCount:FindBar.kt$internal fun goParams(s: FindState): JsonObject?</ID>
+    <ID>ReturnCount:FindBar.kt$internal fun matchText(result: JsonElement?): String</ID>
+    <ID>ReturnCount:ImeBridge.kt$fun imeStep(value: TextFieldValue, wasComposing: Boolean): ImeStep</ID>
+    <ID>ReturnCount:InsertDialogs.kt$fun dialogParams(dialog: InsertDialog, values: Map&lt;String, String&gt;): JsonObject?</ID>
+    <ID>ReturnCount:Keys.kt$fun keyCommand( e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes, /** File › Options › Advanced: Insert on its own switches overtype. */ insertKeyOvertype: Boolean = false, ): KeyCommand?</ID>
+    <ID>ReturnCount:Keytips.kt$KeytipState$fun onKey(e: KeyEvent): Boolean</ID>
+    <ID>ReturnCount:Keytips.kt$KeytipState$fun type(ch: Char)</ID>
+    <ID>ReturnCount:ListsDialog.kt$internal fun numberParams(format: String, text: String, start: String): JsonObject?</ID>
+    <ID>ReturnCount:ListsDialog.kt$internal fun sampleNumber(levels: List&lt;LevelForm&gt;, k: Int): String</ID>
+    <ID>ReturnCount:ObjectFrameOverlay.kt$internal fun cropDragParams(from: FrameRect, to: FrameRect, h: FrameHandle, crop: List&lt;Float&gt;): JsonObject?</ID>
+    <ID>ReturnCount:OwnFrame.kt$fun useOwnFrame(): Boolean</ID>
+    <ID>ReturnCount:PageMouse.kt$internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel&lt;Offset&gt;)</ID>
+    <ID>ReturnCount:PenPose.android.kt$actual fun penPose(event: PointerEvent, change: PointerInputChange): PenPose?</ID>
+    <ID>ReturnCount:PictureRibbon.kt$internal fun cropParams(values: List&lt;String&gt;): JsonObject?</ID>
+    <ID>ReturnCount:PlatformServices.android.kt$actual fun clipboardContent(): ClipContent?</ID>
+    <ID>ReturnCount:PlatformServices.android.kt$actual fun clipboardText(): String?</ID>
+    <ID>ReturnCount:PlatformServices.android.kt$actual fun printPdf(path: String, jobName: String): String?</ID>
+    <ID>ReturnCount:PlatformServices.ios.kt$actual fun printPdf(path: String, jobName: String): String?</ID>
+    <ID>ReturnCount:PlatformServices.jvm.kt$actual fun printPdf(path: String, jobName: String): String?</ID>
+    <ID>ReturnCount:PlatformServices.jvm.kt$private fun openToPrint(file: File): String?</ID>
+    <ID>ReturnCount:PrintOptions.kt$internal fun parsePageList(text: String, total: Int): List&lt;Int&gt;?</ID>
+    <ID>ReturnCount:RecipientsDialog.kt$internal fun parseRecipients(r: JsonElement?): RecipientTable?</ID>
+    <ID>ReturnCount:Ribbon.kt$@OptIn(ExperimentalLayoutApi::class) @Composable fun Ribbon( tabs: List&lt;RibbonTab&gt;, state: RibbonCommandState, onRun: (String) -&gt; Unit, parts: RibbonParts, sizeClass: SizeClass = SizeClass.Expanded, /** Quick-access buttons; the full ribbon leaves them to the caller, the smaller ones put them in their row. */ leading: @Composable () -&gt; Unit = {}, /** A gallery to draw in its group (the Styles gallery); null for none. */ gallery: RibbonGallery? = null, /** The tab bar's colour; its labels are white. */ barColor: Color = MaterialTheme.colorScheme.primary, bringUp: String? = null, /** Only the tab bar shows. */ collapsed: Boolean = false, /** Collapses or expands the ribbon, from its button or by choosing a tab; null where it can't be collapsed. */ onCollapse: ((Boolean) -&gt; Unit)? = null, )</ID>
+    <ID>ReturnCount:Ribbon.kt$fun parseEmbeddedFileInfo(e: JsonElement?): EmbeddedFileInfo?</ID>
+    <ID>ReturnCount:Ruler.kt$fun parseRulerInfo(e: JsonElement?): RulerInfo?</ID>
+    <ID>ReturnCount:Ruler.kt$internal fun rulerTargetAt(g: RulerGeometry, tabs: List&lt;TabMark&gt;, x: Float, band: RulerBand, reach: Float): RulerTarget</ID>
+    <ID>ReturnCount:SafeCopy.kt$internal fun safeCopy(source: LocalFile, target: CopyTarget, backups: LocalFile): CopyFailure?</ID>
+    <ID>ReturnCount:SafeCopy.kt$private fun sameBytes(a: ByteInput, b: ByteInput): Boolean</ID>
+    <ID>ReturnCount:SaveFlow.kt$private suspend fun writeAndSend( engine: EngineClient, engineLock: Mutex, command: String, params: JsonObject, target: String?, aim: () -&gt; String?, prepare: (String) -&gt; (() -&gt; Unit)?, onHeld: () -&gt; Unit, publish: (String, Boolean) -&gt; String?, ): SaveOutcome?</ID>
+    <ID>ReturnCount:SelectionHandles.kt$fun selectionHandles(rects: List&lt;PageRect&gt;): Pair&lt;HandlePoint, HandlePoint&gt;?</ID>
+    <ID>ReturnCount:Settings.kt$Settings.Companion$fun parse(text: String?): Settings</ID>
+    <ID>ReturnCount:ShapePanes.kt$internal fun promoteItem(items: List&lt;SmartArtItem&gt;, at: Int): List&lt;SmartArtItem&gt;</ID>
+    <ID>ReturnCount:Shortcuts.kt$fun parseChord(text: String, apart: Boolean = controlApart): Chord?</ID>
+    <ID>ReturnCount:Shortcuts.kt$fun shortcutCommand(e: KeyEvent, shortcuts: Map&lt;Chord, String&gt;, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): KeyCommand?</ID>
+    <ID>ReturnCount:Shortcuts.kt$internal fun typesWithAltGr(e: KeyEvent, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes): Boolean</ID>
+    <ID>ReturnCount:Staging.kt$Staging$fun publish(path: String, document: Boolean = true, target: (String) -&gt; CopyTarget): PublishResult</ID>
+    <ID>ReturnCount:Staging.kt$Staging$private fun folderOf(path: String): LocalFile?</ID>
+    <ID>ReturnCount:StructuredParams.kt$internal fun shapeOfType(type: String, defs: Map&lt;String, String&gt;, depth: Int): ParamShape?</ID>
+    <ID>ReturnCount:StructuredParams.kt$private fun shapeOfNamedValues(t: String): ParamShape.NamedValues?</ID>
+    <ID>ReturnCount:StructuredParams.kt$private fun shapeOfTuple(t: String): ParamShape.Tuple?</ID>
+    <ID>ReturnCount:SymbolDialog.kt$internal fun codePointText(cp: Int): String?</ID>
+    <ID>ReturnCount:SymbolDialog.kt$internal fun firstCodePoint(s: String): Int?</ID>
+    <ID>ReturnCount:TableDialogs.kt$fun size(k: String, b: String, a: String, blankIsAuto: Boolean, zeroOk: Boolean = false): Pair&lt;String, Float?&gt;?</ID>
+    <ID>ReturnCount:TableDialogs.kt$internal fun marginParams(values: List&lt;String&gt;): JsonObject?</ID>
+    <ID>ReturnCount:TableDialogs.kt$internal fun splitParams(columns: String, rows: String, mergeFirst: Boolean): JsonObject?</ID>
+    <ID>ReturnCount:TemplateGallery.kt$internal fun templateOfRequest(request: String?): TemplateChoice?</ID>
+    <ID>ReturnCount:UsersFiles.android.kt$AndroidFiles$override fun available(r: RecentDocument): Boolean</ID>
+    <ID>ReturnCount:UsersFiles.android.kt$AndroidFiles$override fun currentCopy(path: String): String?</ID>
+    <ID>ReturnCount:UsersFiles.android.kt$AndroidFiles$override fun pick(save: Boolean, suggestedName: String, failed: (String) -&gt; Unit): String?</ID>
+    <ID>ReturnCount:UsersFiles.android.kt$AndroidFiles$override fun publish(path: String, document: Boolean): String?</ID>
+    <ID>ReturnCount:UsersFiles.android.kt$AndroidFiles$override fun reopen(r: RecentDocument): String?</ID>
+    <ID>ReturnCount:UsersFiles.ios.kt$BytesInput$override fun read(b: ByteArray, off: Int, len: Int): Int</ID>
+    <ID>ReturnCount:UsersFiles.ios.kt$IosFiles$private fun pickSave(suggestedName: String, failed: () -&gt; Unit): String?</ID>
+    <ID>ReturnCount:UsersFiles.ios.kt$IosFiles$private fun urlFor(source: String): NSURL?</ID>
+    <ID>ReturnCount:ViewState.kt$internal fun parseInkTool(draw: JsonElement?): InkTool?</ID>
+    <ID>ReturnCount:ZoomDialog.kt$internal fun zoomParams(f: ZoomForm, range: IntRange): JsonObject?</ID>
+    <ID>SwallowedException:PlatformServices.jvm.kt$e: PrinterAbortException</ID>
+    <ID>SwallowedException:StructuredParams.kt$e: IllegalArgumentException</ID>
+    <ID>ThrowsCount:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
+    <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:LocalFiles.kt$c: Throwable</ID>
+    <ID>TooGenericExceptionCaught:LocalFiles.kt$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:PlatformServices.android.kt$PdfPrintAdapter$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:PlatformServices.jvm.kt$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:SaveFlow.kt$e: Throwable</ID>
+    <ID>TooManyFunctions:App.kt$com.appthere.loki.text.App.kt</ID>
+    <ID>TooManyFunctions:ColumnsDialog.kt$com.appthere.loki.text.ColumnsDialog.kt</ID>
+    <ID>TooManyFunctions:CommandParams.kt$com.appthere.loki.kit.CommandParams.kt</ID>
+    <ID>TooManyFunctions:Commands.kt$com.appthere.loki.kit.Commands.kt</ID>
+    <ID>TooManyFunctions:CommentsPane.kt$com.appthere.loki.text.CommentsPane.kt</ID>
+    <ID>TooManyFunctions:Customization.kt$com.appthere.loki.kit.Customization.kt</ID>
+    <ID>TooManyFunctions:Dialogs.kt$com.appthere.loki.kit.Dialogs.kt</ID>
+    <ID>TooManyFunctions:Engine.kt$Engine : EngineClient</ID>
+    <ID>TooManyFunctions:I18n.kt$com.appthere.loki.kit.I18n.kt</ID>
+    <ID>TooManyFunctions:KeptCustomization.kt$KeptCustomization</ID>
+    <ID>TooManyFunctions:Keytips.kt$KeytipState</ID>
+    <ID>TooManyFunctions:ListsDialog.kt$com.appthere.loki.text.ListsDialog.kt</ID>
+    <ID>TooManyFunctions:LocalFiles.kt$LocalFile</ID>
+    <ID>TooManyFunctions:LocalFiles.kt$com.appthere.loki.kit.LocalFiles.kt</ID>
+    <ID>TooManyFunctions:MainActivity.kt$AndroidWindowHost : WindowHost</ID>
+    <ID>TooManyFunctions:ObjectFrameOverlay.kt$com.appthere.loki.text.ObjectFrameOverlay.kt</ID>
+    <ID>TooManyFunctions:OwnFrame.kt$com.appthere.loki.kit.OwnFrame.kt</ID>
+    <ID>TooManyFunctions:PageMouse.kt$com.appthere.loki.text.PageMouse.kt</ID>
+    <ID>TooManyFunctions:PageView.kt$PageHost</ID>
+    <ID>TooManyFunctions:PictureRibbon.kt$com.appthere.loki.text.PictureRibbon.kt</ID>
+    <ID>TooManyFunctions:PlatformServices.jvm.kt$com.appthere.loki.kit.PlatformServices.jvm.kt</ID>
+    <ID>TooManyFunctions:PosixFiles.kt$LocalFile</ID>
+    <ID>TooManyFunctions:PosixFiles.kt$com.appthere.loki.kit.PosixFiles.kt</ID>
+    <ID>TooManyFunctions:Ribbon.kt$com.appthere.loki.kit.Ribbon.kt</ID>
+    <ID>TooManyFunctions:Ribbon.kt$com.appthere.loki.text.Ribbon.kt</ID>
+    <ID>TooManyFunctions:RibbonControls.kt$com.appthere.loki.kit.RibbonControls.kt</ID>
+    <ID>TooManyFunctions:RibbonDialog.kt$com.appthere.loki.kit.RibbonDialog.kt</ID>
+    <ID>TooManyFunctions:Ruler.kt$com.appthere.loki.text.Ruler.kt</ID>
+    <ID>TooManyFunctions:SaveFlow.kt$com.appthere.loki.kit.SaveFlow.kt</ID>
+    <ID>TooManyFunctions:Staging.kt$Staging</ID>
+    <ID>TooManyFunctions:StructuredParams.kt$com.appthere.loki.kit.StructuredParams.kt</ID>
+    <ID>TooManyFunctions:StylesDialog.kt$com.appthere.loki.text.StylesDialog.kt</ID>
+    <ID>TooManyFunctions:TableDialogs.kt$com.appthere.loki.text.TableDialogs.kt</ID>
+    <ID>TooManyFunctions:TableRibbon.kt$com.appthere.loki.text.TableRibbon.kt</ID>
+    <ID>TooManyFunctions:UsersFiles.android.kt$AndroidFiles : UsersFiles</ID>
+    <ID>TooManyFunctions:UsersFiles.ios.kt$IosFiles : UsersFiles</ID>
+    <ID>TooManyFunctions:WindowHost.kt$WindowHost</ID>
+    <ID>UnusedParameter:TransformBox.kt$TransformBox.Companion$start: Offset</ID>
+    <ID>UnusedPrivateProperty:LocalFiles.kt$LocalFile$child: String</ID>
+    <ID>UnusedPrivateProperty:LocalFiles.kt$LocalFile$parent: LocalFile</ID>
+    <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("$label: needs a colour like 1F4E79")</ID>
+    <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("${fieldLabel(f.name)} is needed")</ID>
+  </CurrentIssues>
+</SmellBaseline>

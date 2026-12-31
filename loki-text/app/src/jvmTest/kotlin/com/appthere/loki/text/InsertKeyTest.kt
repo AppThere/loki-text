@@ -15,14 +15,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescriptionExactly
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
@@ -56,7 +54,7 @@ class InsertKeyTest {
     private fun ComposeUiTest.pressInsertOnThePage() {
         onNode(hasContentDescriptionExactly("Page 1"), useUnmergedTree = true).performMouseInput { click(Offset(200f, 200f)) }
         waitForIdle()
-        onAllNodes(isFocused()).onFirst().performKeyInput { pressKey(Key.Insert) }
+        keysToFocused { pressKey(Key.Insert) }
         waitForIdle()
     }
 

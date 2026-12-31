@@ -1,0 +1,18 @@
+# Where Loki Text departs from detekt's default rules, which apply otherwise (buildUponDefaultConfig, build.gradle.kts).
+# Each change follows a convention the code keeps on purpose (#230).
+
+naming:
+  FunctionNaming:
+    # Composable functions are named like the things they draw (AboutDialog), as Compose names its own.
+    ignoreAnnotated: ['Composable']
+
+style:
+  MaxLineLength:
+    # The project has no line-length rule.
+    active: false
+  MagicNumber:
+    # Composable functions give their sizes, weights and colours in place.
+    ignoreAnnotated: ['Composable']
+  WildcardImport:
+    # The app takes the whole kit, its own library, in one import.
+    excludeImports: ['java.util.*', 'com.appthere.loki.kit.*']
