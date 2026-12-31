@@ -44,6 +44,19 @@ import kotlinx.serialization.json.put
 /** The most levels a list has. */
 internal const val LIST_LEVELS = 9
 
+/** A level's indent when the list doesn't say: half an inch, in points, and the number a quarter inch in. */
+private const val LEVEL_INDENT = 36f
+private const val FIRST_NUMBER_AT = 18f
+
+/** The highest number a level can start at, as Word keeps it. */
+private const val MAX_LEVEL_START = 32_767
+
+/** The farthest a level's number or text can sit from the margin: 22 inches, in points. */
+private const val MAX_LEVEL_POSITION = 1584f
+
+/** The highest start or value the Define New Number Format and Set Numbering Value dialogs take. */
+private const val MAX_NUMBERING_VALUE = 100_000
+
 /** Number styles a level can have: the OOXML name and a sample. */
 internal val NUMBER_STYLES = listOf(
     "decimal" to "1, 2, 3, …", "lowerLetter" to "a, b, c, …", "upperLetter" to "A, B, C, …",
@@ -80,13 +93,13 @@ private fun JsonElement?.f(): Float? = (this as? JsonPrimitive)?.takeIf { !it.is
 internal fun levelFrom(i: Int, v: JsonElement?): LevelForm {
     val o = v as? JsonObject ?: return LevelForm(text = "%${i + 1}.")
     val restartAfter = (o["restartAfter"] as? JsonPrimitive)?.intOrNull
-    val indent = o["indentAt"].f() ?: 36f
+    val indent = o["indentAt"].f() ?: LEVEL_INDENT
     return LevelForm(
         text = o["text"].s(),
         format = o["format"].s().ifEmpty { "decimal" },
-        start = ((o["start"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(0, 32_767),
+        start = ((o["start"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(0, MAX_LEVEL_START),
         restart = restartAfter != 0,
-        restartAfter = (restartAfter?.takeIf { it > 0 } ?: i).coerceIn(1, 8),
+        restartAfter = (restartAfter?.takeIf { it > 0 } ?: i).coerceIn(1, LIST_LEVELS - 1),
         style = o["style"].s(),
         align = o["align"].s().ifEmpty { "left" },
         alignedAt = o["alignedAt"].f() ?: 0f,
@@ -106,18 +119,18 @@ internal fun levelsFrom(get: JsonElement?): List<LevelForm> {
     val arr = (get as? JsonObject)?.get("levels") as? JsonArray
     if (arr == null) {
         val fmts = listOf("decimal", "lowerLetter", "lowerRoman")
-        return List(LIST_LEVELS) { i -> LevelForm(text = "%${i + 1}.", format = fmts[i % 3], alignedAt = 18f + 36f * i, indentAt = 36f + 36f * i, tabAt = 36f + 36f * i) }
+        return List(LIST_LEVELS) { i -> LevelForm(text = "%${i + 1}.", format = fmts[i % fmts.size], alignedAt = FIRST_NUMBER_AT + LEVEL_INDENT * i, indentAt = LEVEL_INDENT * (i + 1), tabAt = LEVEL_INDENT * (i + 1)) }
     }
     return List(LIST_LEVELS) { i -> levelFrom(i, arr.getOrNull(i)) }
 }
 
-private fun pt(x: Float) = if (x.isFinite()) x.coerceIn(-1584f, 1584f) else 0f
+private fun pt(x: Float) = if (x.isFinite()) x.coerceIn(-MAX_LEVEL_POSITION, MAX_LEVEL_POSITION) else 0f
 
 /** One level as `list.define` takes it. */
 internal fun levelParams(l: LevelForm, i: Int): JsonObject = buildJsonObject {
     put("format", l.format)
     put("text", l.text)
-    put("start", l.start.coerceIn(0, 32_767))
+    put("start", l.start.coerceIn(0, MAX_LEVEL_START))
     when {
         !l.restart -> put("restartAfter", 0)
         i > 0 && l.restartAfter < i -> put("restartAfter", l.restartAfter)
@@ -142,32 +155,54 @@ internal fun listParams(levels: List<LevelForm>): JsonObject = buildJsonObject {
 
 private val ONES = listOf("Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty")
 
+private const val ALPHABET = 26
+
 private fun letters(n: Int, upper: Boolean): String {
     if (n < 1) return n.toString()
     // Word repeats the letter: a … z, aa … zz, aaa …
-    val c = (if (upper) 'A' else 'a') + (n - 1) % 26
-    return c.toString().repeat((n - 1) / 26 + 1)
+    val c = (if (upper) 'A' else 'a') + (n - 1) % ALPHABET
+    return c.toString().repeat((n - 1) / ALPHABET + 1)
 }
 
+/** Roman numerals' values, largest first, with the subtractive pairs (cm, xc, iv) among them. */
+private val ROMAN_NUMERALS = listOf(
+    1000 to "m", 900 to "cm", 500 to "d", 400 to "cd", 100 to "c", 90 to "xc",
+    50 to "l", 40 to "xl", 10 to "x", 9 to "ix", 5 to "v", 4 to "iv", 1 to "i",
+)
+
+/** The largest number Roman numerals write without a bar over them. */
+private const val MAX_ROMAN = 3999
+
 private fun roman(n: Int, upper: Boolean): String {
-    if (n !in 1..3999) return n.toString()
+    if (n !in 1..MAX_ROMAN) return n.toString()
     var k = n
     val sb = StringBuilder()
-    for ((v, r) in listOf(1000 to "m", 900 to "cm", 500 to "d", 400 to "cd", 100 to "c", 90 to "xc", 50 to "l", 40 to "xl", 10 to "x", 9 to "ix", 5 to "v", 4 to "iv", 1 to "i")) {
+    for ((v, r) in ROMAN_NUMERALS) {
         while (k >= v) { sb.append(r); k -= v }
     }
     return if (upper) sb.toString().uppercase() else sb.toString()
 }
 
+private const val TEN = 10
+
+/** 11th, 12th and 13th, which don't take st, nd and rd. */
+private val TEENS = 11..13
+
+/** The ending for 0 to 3 in the ones place; the rest take th. */
+private val ORDINAL_ENDINGS = listOf("th", "st", "nd", "rd")
+
+private fun ordinal(n: Int): String =
+    n.toString() + if (n % (TEN * TEN) in TEENS) "th" else ORDINAL_ENDINGS.getOrNull(n % TEN) ?: "th"
+
 /** [n] written in the number style [format] (the preview's sample). */
 internal fun formatNumber(format: String, n: Int): String = when (format) {
     "decimal" -> n.toString()
-    "decimalZero" -> if (n in 0..9) "0$n" else n.toString()
+    "decimalZero" -> if (n in 0 until TEN) "0$n" else n.toString()
     "lowerLetter" -> letters(n, false)
     "upperLetter" -> letters(n, true)
     "lowerRoman" -> roman(n, false)
     "upperRoman" -> roman(n, true)
-    "ordinal" -> n.toString() + if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+    "ordinal" -> ordinal(n)
     "cardinalText" -> ONES.getOrNull(n) ?: n.toString()
     else -> n.toString()
 }
@@ -272,7 +307,7 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        l.start.toString(), { t -> t.trim().toIntOrNull()?.let { v -> update { it.copy(start = v.coerceIn(0, 32_767)) } } },
+                        l.start.toString(), { t -> t.trim().toIntOrNull()?.let { v -> update { it.copy(start = v.coerceIn(0, MAX_LEVEL_START)) } } },
                         label = { Text(tr("Start at")) }, singleLine = true, modifier = Modifier.weight(1f),
                     )
                     if (level > 0) Row(Modifier.weight(2f).clickable { update { it.copy(restart = !it.restart) } }, verticalAlignment = Alignment.CenterVertically) {
@@ -327,7 +362,7 @@ internal fun bulletParams(symbol: String): JsonObject? = firstSymbol(symbol)?.le
 
 /** `para.defineNumber` params; null when the text is blank or the start isn't a number from 0 to 100000. */
 internal fun numberParams(format: String, text: String, start: String): JsonObject? {
-    val n = start.trim().toIntOrNull()?.takeIf { it in 0..100_000 } ?: return null
+    val n = start.trim().toIntOrNull()?.takeIf { it in 0..MAX_NUMBERING_VALUE } ?: return null
     if (text.isBlank()) return null
     return buildJsonObject { put("format", format); put("text", text); put("start", n) }
 }
@@ -376,7 +411,7 @@ internal fun DefineNumberDialog(onApply: (JsonObject) -> Unit, onDismiss: () -> 
 
 /** `para.setNumberingValue` params; null unless [value] is a whole number from 0 to 100000. */
 internal fun numberingValueParams(value: String): JsonObject? =
-    value.trim().toIntOrNull()?.takeIf { it in 0..100_000 }?.let { buildJsonObject { put("value", it) } }
+    value.trim().toIntOrNull()?.takeIf { it in 0..MAX_NUMBERING_VALUE }?.let { buildJsonObject { put("value", it) } }
 
 /** Set Numbering Value: the number this item and the ones after it continue from. */
 @Composable

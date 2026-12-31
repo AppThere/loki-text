@@ -30,10 +30,31 @@ import kotlinx.serialization.json.put
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** Points in an inch, and centimetres in an inch. */
+private const val POINTS_PER_INCH = 72f
+private const val CM_PER_INCH = 2.54f
+
 /** A measurement unit for the dialog's lengths; the engine always works in points. */
 internal enum class LengthUnit(val label: String, val pt: Float) {
-    Inches("in", 72f), Centimetres("cm", 72f / 2.54f), Points("pt", 1f)
+    Inches("in", POINTS_PER_INCH), Centimetres("cm", POINTS_PER_INCH / CM_PER_INCH), Points("pt", 1f)
 }
+
+/** A new document's page: US Letter, 8.5 by 11 inches, with inch margins, in points. */
+private const val LETTER_WIDTH = 612f
+private const val LETTER_HEIGHT = 792f
+private const val DEFAULT_MARGIN = POINTS_PER_INCH
+
+/** How near a size must be to a standard one to take its name, in points. */
+private const val PAPER_MATCH = 0.5f
+
+/** The smallest change in a length that counts, in points. */
+private const val LENGTH_CHANGE = 0.01f
+
+/** The longest length the dialog takes, in its unit. */
+private const val MAX_LENGTH = 100_000f
+
+/** Lengths are typed with at most two decimals. */
+private const val HUNDREDTHS = 100
 
 /** Standard paper sizes, portrait, in points (the engine's own table). */
 internal val PAPER_SIZES = listOf(
@@ -45,20 +66,20 @@ internal val PAPER_SIZES = listOf(
 
 /** The standard size these dimensions match in either orientation (within half a point), or null for a custom one. */
 internal fun paperName(w: Float, h: Float): String? = PAPER_SIZES.firstOrNull { (_, pw, ph) ->
-    (abs(pw - w) < 0.5f && abs(ph - h) < 0.5f) || (abs(pw - h) < 0.5f && abs(ph - w) < 0.5f)
+    (abs(pw - w) < PAPER_MATCH && abs(ph - h) < PAPER_MATCH) || (abs(pw - h) < PAPER_MATCH && abs(ph - w) < PAPER_MATCH)
 }?.first
 
 internal val VERTICAL_ALIGNS = listOf("top" to "Top", "center" to "Center", "justify" to "Justified", "bottom" to "Bottom")
 
 /** The section as the dialog shows it: lengths in points, so conversion to the shown unit stays in one place. */
 internal data class PageForm(
-    val width: Float = 612f,
-    val height: Float = 792f,
+    val width: Float = LETTER_WIDTH,
+    val height: Float = LETTER_HEIGHT,
     val landscape: Boolean = false,
-    val top: Float = 72f,
-    val bottom: Float = 72f,
-    val left: Float = 72f,
-    val right: Float = 72f,
+    val top: Float = DEFAULT_MARGIN,
+    val bottom: Float = DEFAULT_MARGIN,
+    val left: Float = DEFAULT_MARGIN,
+    val right: Float = DEFAULT_MARGIN,
     val gutter: Float = 0f,
     val valign: String = "top",
 )
@@ -67,20 +88,20 @@ private fun JsonObject.pt(key: String, fallback: Float) = (this[key] as? JsonPri
 
 /** From `layout.section`. */
 internal fun pageFormFrom(section: JsonObject): PageForm = PageForm(
-    width = section.pt("pageW", 612f),
-    height = section.pt("pageH", 792f),
+    width = section.pt("pageW", LETTER_WIDTH),
+    height = section.pt("pageH", LETTER_HEIGHT),
     landscape = (section["landscape"] as? JsonPrimitive)?.booleanOrNull == true,
-    top = section.pt("marginTop", 72f),
-    bottom = section.pt("marginBottom", 72f),
-    left = section.pt("marginLeft", 72f),
-    right = section.pt("marginRight", 72f),
+    top = section.pt("marginTop", DEFAULT_MARGIN),
+    bottom = section.pt("marginBottom", DEFAULT_MARGIN),
+    left = section.pt("marginLeft", DEFAULT_MARGIN),
+    right = section.pt("marginRight", DEFAULT_MARGIN),
     gutter = section.pt("gutter", 0f),
     valign = (section["valign"] as? JsonPrimitive)?.contentOrNull ?: "top",
 )
 
 /** A length in [unit] as it is typed: at most two decimals, no trailing zeros. */
 internal fun lengthText(pt: Float, unit: LengthUnit): String {
-    val v = (pt / unit.pt * 100).roundToInt() / 100f
+    val v = (pt / unit.pt * HUNDREDTHS).roundToInt() / HUNDREDTHS.toFloat()
     return if (v == v.toInt().toFloat()) v.toInt().toString() else v.toString()
 }
 
@@ -101,7 +122,7 @@ internal fun PageForm.turned(landscape: Boolean): PageForm {
 
 /** Points from text typed in [unit]; null when it isn't a finite, non-negative number. */
 internal fun parseLength(text: String, unit: LengthUnit): Float? =
-    text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f && it <= 100_000f }?.times(unit.pt)
+    text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it >= 0f && it <= MAX_LENGTH }?.times(unit.pt)
 
 /** The `layout.pageLayout` params for what changed; null when nothing did. A turned page's margins are measured
  *  against the start turned the same way, as the engine turns the margins it is not sent; an exact (negative) margin
@@ -109,9 +130,9 @@ internal fun parseLength(text: String, unit: LengthUnit): Float? =
 internal fun pageChanges(start: PageForm, now: PageForm): JsonObject? {
     val base = start.turned(now.landscape)
     val o = buildJsonObject {
-        if (abs(start.width - now.width) >= 0.01f || abs(start.height - now.height) >= 0.01f) { put("width", now.width); put("height", now.height) }
+        if (abs(start.width - now.width) >= LENGTH_CHANGE || abs(start.height - now.height) >= LENGTH_CHANGE) { put("width", now.width); put("height", now.height) }
         if (start.landscape != now.landscape) put("landscape", now.landscape)
-        fun m(key: String, a: Float, b: Float) { if (abs(a - b) >= 0.01f && abs(abs(a) - b) >= 0.01f) put(key, b) }
+        fun m(key: String, a: Float, b: Float) { if (abs(a - b) >= LENGTH_CHANGE && abs(abs(a) - b) >= LENGTH_CHANGE) put(key, b) }
         m("top", base.top, now.top); m("bottom", base.bottom, now.bottom)
         m("left", base.left, now.left); m("right", base.right, now.right); m("gutter", start.gutter, now.gutter)
         if (start.valign != now.valign) put("valign", now.valign)

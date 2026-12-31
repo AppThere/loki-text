@@ -44,13 +44,51 @@ fun ModifierChips() {
     }
 }
 
+// The corners in a box's list, clockwise from the top left.
+private const val TOP_LEFT = 0
+private const val TOP_RIGHT = 1
+private const val BOTTOM_RIGHT = 2
+private const val BOTTOM_LEFT = 3
+private const val CORNERS = 4
+
+/** The corners the turning knob tries, in order: the top right first, then the others that may have room. */
+private val KNOB_CORNERS = listOf(TOP_RIGHT, TOP_LEFT, BOTTOM_RIGHT, BOTTOM_LEFT)
+
+/** How far from a handle a press still grabs it, and how far out the turning knob sits, in screen pixels (read as the platform is now). */
+private val handleReach get() = if (isTouchPlatform) 26f else 9f
+private val knobDistance get() = if (isTouchPlatform) 56f else 26f
+
+/** Half a square handle's side, in screen pixels: bigger for a finger. */
+private val handleHalf get() = if (isTouchPlatform) 8f else 4.5f
+
+/** The turning knob is a little bigger than the square handles. */
+private const val KNOB_EXTRA = 1.5f
+
+private const val OUTLINE_WIDTH = 1.5f
+private const val KNOB_LINE_ALPHA = 0.6f
+
+/** A length below which a box or a drag counts as none, so nothing divides by zero. */
+private const val TINY = 1e-6f
+
+/** How much of its reach the knob keeps clear of the canvas's edge. */
+private const val KNOB_EDGE_MARGIN = 0.75f
+
+/** A side's middle handle shows only when the side is this many reaches long on screen. */
+private const val SIDE_HANDLE_MIN = 3.2f
+
+/** The least a drag scales a box by, so it never collapses to nothing. */
+private const val MIN_SCALE = 0.01f
+
+/** Shift turns in steps of this many degrees. */
+private const val SNAP_DEGREES = 15.0
+private const val HALF_TURN_DEGREES = 180.0
 
 /**
  * The handles of a box whose corners are [corners] (document space: top-left, top-right,
  * bottom-right, bottom-left of the box itself, so a turned box works). [hit] and [knob] are in
  * screen pixels.
  */
-class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatform) 26f else 9f, val knob: Float = if (isTouchPlatform) 56f else 26f) {
+class TransformBox(val corners: List<Offset>, val hit: Float = handleReach, val knob: Float = knobDistance) {
     private val center get() = Offset(corners.map { it.x }.average().toFloat(), corners.map { it.y }.average().toFloat())
 
     /**
@@ -59,11 +97,11 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
      */
     private fun knobCorner(view: CanvasView): Int {
         val v = view.viewport
-        for (i in listOf(1, 0, 2, 3)) {
+        for (i in KNOB_CORNERS) {
             val d = corners[i] - center
-            val len = hypot(d.x, d.y).takeIf { it > 1e-6f } ?: continue
-            val k = view.toScreen((corners[i].x + d.x * knob / view.zoom.coerceAtLeast(1e-6f) / len).toDouble(), (corners[i].y + d.y * knob / view.zoom.coerceAtLeast(1e-6f) / len).toDouble())
-            val m = hit * 0.75f
+            val len = hypot(d.x, d.y).takeIf { it > TINY } ?: continue
+            val k = view.toScreen((corners[i].x + d.x * knob / view.zoom.coerceAtLeast(TINY) / len).toDouble(), (corners[i].y + d.y * knob / view.zoom.coerceAtLeast(TINY) / len).toDouble())
+            val m = hit * KNOB_EDGE_MARGIN
             if (v.width <= 0f || (k.x in m..(v.width - m) && k.y in m..(v.height - m))) return i
         }
         return -1
@@ -71,17 +109,19 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
 
     /** The knob straight out from the top side's middle: where a box that fills the view has room for it. */
     private fun aboveTop(distance: Float): Offset {
-        val m = mid(0, 1)
+        val m = mid(TOP_LEFT, TOP_RIGHT)
         val d = m - center
-        val len = hypot(d.x, d.y).takeIf { it > 1e-6f } ?: return m
+        val len = hypot(d.x, d.y).takeIf { it > TINY } ?: return m
         return m + d * (distance / len)
     }
 
     /** Where [g]'s handle is, in document space. */
     fun point(g: BoxGrab, view: CanvasView): Offset = when (g) {
-        BoxGrab.TopLeft -> corners[0]; BoxGrab.TopRight -> corners[1]; BoxGrab.BottomRight -> corners[2]; BoxGrab.BottomLeft -> corners[3]
-        BoxGrab.Top -> mid(0, 1); BoxGrab.Right -> mid(1, 2); BoxGrab.Bottom -> mid(2, 3); BoxGrab.Left -> mid(3, 0)
-        BoxGrab.Rotate -> knobCorner(view).let { if (it < 0) aboveTop(knob / view.zoom.coerceAtLeast(1e-6f)) else outward(it, knob / view.zoom.coerceAtLeast(1e-6f)) }
+        BoxGrab.TopLeft -> corners[TOP_LEFT]; BoxGrab.TopRight -> corners[TOP_RIGHT]
+        BoxGrab.BottomRight -> corners[BOTTOM_RIGHT]; BoxGrab.BottomLeft -> corners[BOTTOM_LEFT]
+        BoxGrab.Top -> mid(TOP_LEFT, TOP_RIGHT); BoxGrab.Right -> mid(TOP_RIGHT, BOTTOM_RIGHT)
+        BoxGrab.Bottom -> mid(BOTTOM_RIGHT, BOTTOM_LEFT); BoxGrab.Left -> mid(BOTTOM_LEFT, TOP_LEFT)
+        BoxGrab.Rotate -> knobCorner(view).let { if (it < 0) aboveTop(knob / view.zoom.coerceAtLeast(TINY)) else outward(it, knob / view.zoom.coerceAtLeast(TINY)) }
     }
 
     /**
@@ -90,14 +130,14 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
      * engine's rotate zone. A press by finger is sent here, and the drag carries the finger's offset from it.
      */
     fun enginePoint(g: BoxGrab, view: CanvasView): Offset =
-        if (g == BoxGrab.Rotate) knobCorner(view).let { outward(it.takeIf { c -> c >= 0 } ?: 1, ENGINE_ROTATE_ZONE / view.zoom.coerceAtLeast(1e-6f)) } else point(g, view)
+        if (g == BoxGrab.Rotate) knobCorner(view).let { outward(it.takeIf { c -> c >= 0 } ?: TOP_RIGHT, ENGINE_ROTATE_ZONE / view.zoom.coerceAtLeast(TINY)) } else point(g, view)
 
     private fun mid(a: Int, b: Int) = (corners[a] + corners[b]) / 2f
 
     /** The point [distance] (document units) beyond corner [i], straight away from the box's centre. */
     private fun outward(i: Int, distance: Float): Offset {
         val d = corners[i] - center
-        val len = hypot(d.x, d.y).takeIf { it > 1e-6f } ?: return corners[i]
+        val len = hypot(d.x, d.y).takeIf { it > TINY } ?: return corners[i]
         return corners[i] + d * (distance / len)
     }
 
@@ -112,14 +152,17 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
         for (g in order) {
             val s = screen(g)
             if (hypot(s.x - at.x, s.y - at.y) > hit) continue
-            if (g in EDGES && sideScreenLength(g, view) < hit * 3.2f) continue
+            if (g in EDGES && sideScreenLength(g, view) < hit * SIDE_HANDLE_MIN) continue
             return g
         }
         return null
     }
 
     private fun sideScreenLength(g: BoxGrab, view: CanvasView): Float {
-        val (a, b) = when (g) { BoxGrab.Top -> 0 to 1; BoxGrab.Right -> 1 to 2; BoxGrab.Bottom -> 2 to 3; else -> 3 to 0 }
+        val (a, b) = when (g) {
+            BoxGrab.Top -> TOP_LEFT to TOP_RIGHT; BoxGrab.Right -> TOP_RIGHT to BOTTOM_RIGHT
+            BoxGrab.Bottom -> BOTTOM_RIGHT to BOTTOM_LEFT; else -> BOTTOM_LEFT to TOP_LEFT
+        }
         val pa = view.toScreen(corners[a].x.toDouble(), corners[a].y.toDouble()); val pb = view.toScreen(corners[b].x.toDouble(), corners[b].y.toDouble())
         return hypot(pa.x - pb.x, pa.y - pb.y)
     }
@@ -127,21 +170,21 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
     /** The box and its handles, in screen space. */
     fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null) {
         val s = corners.map { view.toScreen(it.x.toDouble(), it.y.toDouble()) }
-        for (i in 0 until 4) drawLine(accent, s[i], s[(i + 1) % 4], strokeWidth = 1.5f)
-        val half = if (isTouchPlatform) 8f else 4.5f
+        for (i in 0 until CORNERS) drawLine(accent, s[i], s[(i + 1) % CORNERS], strokeWidth = OUTLINE_WIDTH)
+        val half = handleHalf
         fun square(c: Offset, on: Boolean) {
             drawRect(if (on) accent else Color.White, c - Offset(half, half), Size(half * 2, half * 2))
-            drawRect(accent, c - Offset(half, half), Size(half * 2, half * 2), style = Stroke(1.5f))
+            drawRect(accent, c - Offset(half, half), Size(half * 2, half * 2), style = Stroke(OUTLINE_WIDTH))
         }
         for (g in BoxGrab.entries) {
             if (g == BoxGrab.Rotate) continue
-            if (g in EDGES && sideScreenLength(g, view) < hit * 3.2f) continue
+            if (g in EDGES && sideScreenLength(g, view) < hit * SIDE_HANDLE_MIN) continue
             square(point(g, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) }, g == active)
         }
         val k = point(BoxGrab.Rotate, view).let { view.toScreen(it.x.toDouble(), it.y.toDouble()) }
-        drawLine(accent.copy(alpha = 0.6f), knobCorner(view).let { if (it < 0) (s[0] + s[1]) / 2f else s[it] }, k, strokeWidth = 1f)
-        drawCircle(if (active == BoxGrab.Rotate) accent else Color.White, half + 1.5f, k)
-        drawCircle(accent, half + 1.5f, k, style = Stroke(1.5f))
+        drawLine(accent.copy(alpha = KNOB_LINE_ALPHA), knobCorner(view).let { if (it < 0) (s[TOP_LEFT] + s[TOP_RIGHT]) / 2f else s[it] }, k, strokeWidth = 1f)
+        drawCircle(if (active == BoxGrab.Rotate) accent else Color.White, half + KNOB_EXTRA, k)
+        drawCircle(accent, half + KNOB_EXTRA, k, style = Stroke(OUTLINE_WIDTH))
     }
 
     companion object {
@@ -155,7 +198,7 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
          * [fromCenter] (Alt); [keepAspect] (Shift) scales both ways together. Never degenerate.
          */
         fun scaled(c: List<Offset>, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List<Offset> {
-            val x0 = c[0].x; val y0 = c[0].y; val x1 = c[2].x; val y1 = c[2].y
+            val x0 = c[TOP_LEFT].x; val y0 = c[TOP_LEFT].y; val x1 = c[BOTTOM_RIGHT].x; val y1 = c[BOTTOM_RIGHT].y
             val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
             val ax = when (g) { BoxGrab.TopLeft, BoxGrab.BottomLeft, BoxGrab.Left -> -1; BoxGrab.TopRight, BoxGrab.BottomRight, BoxGrab.Right -> 1; else -> 0 }
             val ay = when (g) { BoxGrab.TopLeft, BoxGrab.TopRight, BoxGrab.Top -> -1; BoxGrab.BottomLeft, BoxGrab.BottomRight, BoxGrab.Bottom -> 1; else -> 0 }
@@ -164,7 +207,7 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
             val oy = if (fromCenter || ay == 0) cy else if (ay < 0) y1 else y0
             val sx0 = (if (ax < 0) x0 else if (ax > 0) x1 else cx) - ox
             val sy0 = (if (ay < 0) y0 else if (ay > 0) y1 else cy) - oy
-            fun factor(startD: Float, nowD: Float) = if (abs(startD) < 1e-6f) 1f else (nowD / startD).let { if (abs(it) < 0.01f) 0.01f * (if (it < 0) -1f else 1f) else it }
+            fun factor(startD: Float, nowD: Float) = if (abs(startD) < TINY) 1f else (nowD / startD).let { if (abs(it) < MIN_SCALE) MIN_SCALE * (if (it < 0) -1f else 1f) else it }
             var kx = if (ax == 0) 1f else factor(sx0, now.x - ox)
             var ky = if (ay == 0) 1f else factor(sy0, now.y - oy)
             if (keepAspect) {
@@ -179,7 +222,7 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
         fun rotated(c: List<Offset>, start: Offset, now: Offset, snap: Boolean): List<Offset> {
             val cx = c.map { it.x }.average().toFloat(); val cy = c.map { it.y }.average().toFloat()
             var a = atan2(now.y - cy, now.x - cx) - atan2(start.y - cy, start.x - cx)
-            if (snap) { val step = (15.0 * PI / 180.0).toFloat(); a = round(a / step) * step }
+            if (snap) { val step = (SNAP_DEGREES * PI / HALF_TURN_DEGREES).toFloat(); a = round(a / step) * step }
             val co = cos(a); val si = sin(a)
             return c.map { Offset(cx + (it.x - cx) * co - (it.y - cy) * si, cy + (it.x - cx) * si + (it.y - cy) * co) }
         }
