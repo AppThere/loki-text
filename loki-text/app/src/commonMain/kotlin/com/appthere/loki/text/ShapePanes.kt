@@ -79,7 +79,7 @@ internal fun smartArtItemsParams(items: List<SmartArtItem>): JsonObject = buildJ
 internal fun demoteItem(items: List<SmartArtItem>, at: Int): List<SmartArtItem> {
     if (at <= 0 || at >= items.size) return items
     val most = (items[at - 1].level + 1).coerceAtMost(MAX_LEVEL)
-    return items.mapIndexed { i, it -> if (i == at) it.copy(level = (it.level + 1).coerceAtMost(most)) else it }
+    return items.mapIndexed { i, one -> if (i == at) one.copy(level = (one.level + 1).coerceAtMost(most)) else one }
 }
 
 /** The outline with item [at] one level further out, and the items under it with it so they stay under it. */
@@ -88,7 +88,7 @@ internal fun promoteItem(items: List<SmartArtItem>, at: Int): List<SmartArtItem>
     if (item.level == 0) return items
     var end = at + 1
     while (end < items.size && items[end].level > item.level) end++
-    return items.mapIndexed { i, it -> if (i in at until end) it.copy(level = (it.level - 1).coerceAtLeast(0)) else it }
+    return items.mapIndexed { i, one -> if (i in at until end) one.copy(level = (one.level - 1).coerceAtLeast(0)) else one }
 }
 
 /** The outline with a new empty item after [at], at its level. */
@@ -133,7 +133,7 @@ internal fun SmartArtTextPane(items: List<SmartArtItem>?, run: suspend (String, 
             // The text across the pane, indented by level; its buttons under it, so a narrow pane still shows the words.
             Column(Modifier.padding(start = (item.level * 16).dp)) {
                 OutlinedTextField(
-                    item.text, { t -> draft = draft.mapIndexed { j, it -> if (j == i) it.copy(text = t) else it } },
+                    item.text, { t -> draft = draft.mapIndexed { j, one -> if (j == i) one.copy(text = t) else one } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                         .semantics { contentDescription = trf("Item {n}, level {level}", "n" to i + 1, "level" to item.level + 1) }

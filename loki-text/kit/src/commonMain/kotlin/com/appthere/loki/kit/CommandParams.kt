@@ -310,10 +310,10 @@ fun fieldValue(field: ParamField, raw: String): JsonElement? {
             "false", "no", "off" -> JsonPrimitive(false)
             else -> throw IllegalArgumentException("$label: choose yes or no")
         }
-        FieldKind.Number -> numberValue(text) ?: throw IllegalArgumentException("$label: needs a number")
+        FieldKind.Number -> requireNotNull(numberValue(text)) { "$label: needs a number" }
         FieldKind.Color -> {
             val hex = text.removePrefix("#").uppercase()
-            if (hex.length != 6 || hex.any { it !in "0123456789ABCDEF" }) throw IllegalArgumentException("$label: needs a colour like 1F4E79")
+            require(hex.length == 6 && hex.all { it in "0123456789ABCDEF" }) { "$label: needs a colour like 1F4E79" }
             JsonPrimitive(hex)
         }
         // A field that also takes a list or an object (a colour as "#C00000" or {theme, tint}, a paper as A4) gets a bare
@@ -358,7 +358,7 @@ fun buildParams(form: ParamForm, values: Map<String, String>, rawJson: String = 
     for (f in form.fields) {
         val v = fieldValue(f, values[f.name].orEmpty())
         if (v == null) {
-            if (!f.optional && !form.alternatives) throw IllegalArgumentException("${fieldLabel(f.name)} is needed")
+            require(f.optional || form.alternatives) { "${fieldLabel(f.name)} is needed" }
             continue
         }
         out[f.name] = v

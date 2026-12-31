@@ -41,7 +41,7 @@ internal actual class Sha256 actual constructor() {
 }
 
 actual class Lock actual constructor() {
-    private val lock = ReentrantLock()
-    actual fun lock() = lock.lock()
-    actual fun unlock() = lock.unlock()
+    private val inner = ReentrantLock()
+    actual fun acquire() = inner.lock()
+    actual fun release() = inner.unlock()
 }
