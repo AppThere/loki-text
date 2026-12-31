@@ -60,7 +60,7 @@ kotlin {
             implementation(libs.graphics.core)
             // The document pickers' activity results (UsersFiles.android.kt).
             implementation(libs.androidx.activity.compose)
-            implementation("${libs.jna.android.get()}@aar")
+            implementation("${libs.jna.get()}@aar")
         }
     }
 }
@@ -69,11 +69,10 @@ android {
     namespace = "com.appthere.loki.kit"
     compileSdk = 36
     defaultConfig { minSdk = 26 }
-    // Android Lint runs in scripts/check.sh (#230). The baseline holds the findings it had when it was added, to be
-    // worked down; any new one, warnings included, fails the check. Dependency-version checks are off: they ask the
-    // network what is newest, so their findings change from day to day without any change here.
+    // Android Lint runs in scripts/check.sh (#230): any finding, warnings included, fails the check. Dependency-version
+    // checks are off: they ask the network what is newest, so their findings change from day to day without any change
+    // here.
     lint {
-        baseline = file("lint-baseline.xml")
         warningsAsErrors = true
         disable += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
     }

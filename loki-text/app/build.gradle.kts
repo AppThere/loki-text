@@ -58,7 +58,7 @@ kotlin {
         androidMain {
             dependencies {
                 implementation(libs.androidx.activity.compose)
-                implementation("${libs.jna.android.get()}@aar")
+                implementation("${libs.jna.get()}@aar")
             }
         }
     }
@@ -75,9 +75,10 @@ if (uploadKeystore == null && env("LOKI_REQUIRE_UPLOAD_KEY") == "1") {
 
 android {
     namespace = "com.appthere.loki.text"
-    // Android Lint runs in scripts/check.sh (#230). The baseline holds the findings it had when it was added, to be
-    // worked down; any new one, warnings included, fails the check. Dependency-version checks are off: they ask the
-    // network what is newest, so their findings change from day to day without any change here.
+    // Android Lint runs in scripts/check.sh (#230). The baseline holds the one finding left, RestrictedApi on
+    // MainActivity.dispatchKeyEvent (see there); any other, warnings included, fails the check. Dependency-version
+    // checks are off: they ask the network what is newest, so their findings change from day to day without any change
+    // here.
     lint {
         baseline = file("lint-baseline.xml")
         warningsAsErrors = true
