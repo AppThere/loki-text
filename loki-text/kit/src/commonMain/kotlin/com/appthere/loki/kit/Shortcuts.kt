@@ -88,14 +88,18 @@ fun parseChord(text: String, apart: Boolean = controlApart): Chord? {
  */
 fun parseShortcuts(commands: JsonElement, foreignPrefix: String = "ui.", apart: Boolean = controlApart): Map<Chord, String> {
     val out = LinkedHashMap<Chord, String>()
-    for (c in (commands as? JsonArray).orEmpty()) {
-        val o = c as? JsonObject ?: continue
-        val id = o["id"]?.jsonPrimitive?.contentOrNull ?: continue
-        if (id.isEmpty() || (foreignPrefix.isNotEmpty() && id.startsWith(foreignPrefix))) continue
-        val shortcut = o["shortcut"]?.jsonPrimitive?.contentOrNull ?: continue
+    for ((id, shortcut) in (commands as? JsonArray).orEmpty().mapNotNull { commandShortcut(it, foreignPrefix) }) {
         for (part in shortcut.split(" / ")) parseChord(part, apart)?.let { out.getOrPut(it) { id } }
     }
     return out
+}
+
+/** A command's id and shortcut field, or null for one with neither or one that is [foreignPrefix]'s. */
+private fun commandShortcut(c: JsonElement, foreignPrefix: String): Pair<String, String>? {
+    val o = c as? JsonObject ?: return null
+    val id = o["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() } ?: return null
+    if (foreignPrefix.isNotEmpty() && id.startsWith(foreignPrefix)) return null
+    return o["shortcut"]?.jsonPrimitive?.contentOrNull?.let { id to it }
 }
 
 /** The chord of a key press, or null for anything but a press. */

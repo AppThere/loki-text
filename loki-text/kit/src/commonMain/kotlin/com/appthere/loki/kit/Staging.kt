@@ -180,13 +180,15 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     /** Takes up the writes a run ended without sending: those the engine did make (rule 3). Leaves [except]'s alone. */
     private fun takeUpWrites(folder: LocalFile, except: String? = null) {
         val copies = LocalFile(folder, WORK).children().orEmpty().sortedBy { it.getName() }
-        for (copy in copies) {
-            if (copy.getName() == except) continue
-            val record = runCatching { LocalFile(copy, WRITING).takeIf { it.isFile() }?.readLines() }.getOrNull() ?: continue
-            val file = LocalFile(copy, record.getOrNull(0) ?: continue)
-            // Unchanged, it was never written, or is being written now: the record stays.
-            if (file.isFile() && hash(file) != record.getOrNull(1)) take(folder, file)
-        }
+        for (copy in copies) if (copy.getName() != except) takeUpWrite(folder, copy)
+    }
+
+    /** Takes up the write recorded in the working copy [copy], if the engine made it. */
+    private fun takeUpWrite(folder: LocalFile, copy: LocalFile) {
+        val record = runCatching { LocalFile(copy, WRITING).takeIf { it.isFile() }?.readLines() }.getOrNull() ?: return
+        val file = LocalFile(copy, record.getOrNull(0) ?: return)
+        // Unchanged, it was never written, or is being written now: the record stays.
+        if (file.isFile() && hash(file) != record.getOrNull(1)) take(folder, file)
     }
 
     private fun newCopy(folder: LocalFile, name: String): LocalFile {
@@ -321,6 +323,16 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     private class Send(val file: LocalFile, val version: LocalFile?)
 
     /**
+     * After [send] got to the file: the unsent version there was is done with. After an export it is set aside first, and
+     * stays unsent if that can't be done. Either way the export got there.
+     */
+    private fun sent(folder: LocalFile, send: Send, document: Boolean) {
+        val now = unsent(folder) ?: return
+        if (now.file != send.version) return
+        if (document || runCatching { setAside(folder, now) }.isSuccess) forget(folder, now)
+    }
+
+    /**
      * Sends what the engine wrote at [path] to the user's file, which [target] gives for its link (rules 4 to 6). A
      * [document] is the unsent version until it has got there; anything else is an export, which is not kept if it doesn't.
      */
@@ -342,17 +354,9 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
             if (send == null) return untouched
             val failure = safeCopy(send.file, target(source), good(source))
             lock.held {
-                val now = unsent(folder)
-                if (failure == null) {
-                    // Gone to the file, the version there was is done with; after an export it is set aside first, and
-                    // stays unsent if that can't be done. Either way the export got there.
-                    if (now != null && now.file == send.version && (document || runCatching { setAside(folder, now) }.isSuccess)) {
-                        forget(folder, now)
-                    }
-                } else if (document && now == null) {
-                    // Given up from another opening while on its way: it never got there, so it is kept after all.
-                    keep(folder, send.file, idOf(path))
-                }
+                if (failure == null) sent(folder, send, document)
+                // Given up from another opening while on its way: it never got there, so it is kept after all.
+                else if (document && unsent(folder) == null) keep(folder, send.file, idOf(path))
             }
             return when (failure) {
                 null -> PublishResult.Done

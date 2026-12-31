@@ -30,25 +30,20 @@ data class MenuKey(val key: Key, val meta: Boolean = false, val ctrl: Boolean = 
  * chords the system keeps for itself (Hide, Hide Others, Quit, Minimize, switching apps and windows,
  * Spotlight) are skipped, so the next binding shows, or none.
  */
-fun menuKey(shortcut: String, mac: Boolean): MenuKey? {
-    for (part in shortcut.split(" / ")) {
-        val names = part.trim().split('+').map { it.trim() }
-        if (names.size < 2 && names.firstOrNull()?.startsWith("F") != true) continue
-        if (names.any { it.isEmpty() }) continue
-        val mods = names.dropLast(1)
-        if (mods.any { it !in setOf("Mod", "Cmd", "Ctrl", "Alt", "Shift") }) continue
-        val key = keyNamed(names.last()) ?: continue
-        val k = MenuKey(
-            key,
-            meta = mac && ("Mod" in mods || "Cmd" in mods),
-            ctrl = "Ctrl" in mods || (!mac && ("Mod" in mods || "Cmd" in mods)),
-            alt = "Alt" in mods,
-            shift = "Shift" in mods,
-        )
-        if (mac && k.isMacReserved()) continue
-        return k
-    }
-    return null
+fun menuKey(shortcut: String, mac: Boolean): MenuKey? =
+    shortcut.split(" / ").firstNotNullOfOrNull { part -> chordKey(part, mac)?.takeUnless { mac && it.isMacReserved() } }
+
+private val MENU_MODIFIERS = setOf("Mod", "Cmd", "Ctrl", "Alt", "Shift")
+
+/** One chord (`Mod+Shift+K`, `F7`) as a menu key, or null when a menu can't show it. */
+private fun chordKey(part: String, mac: Boolean): MenuKey? {
+    val names = part.trim().split('+').map { it.trim() }
+    val single = names.size < 2 && names.firstOrNull()?.startsWith("F") != true
+    val mods = names.dropLast(1)
+    if (single || names.any { it.isEmpty() } || mods.any { it !in MENU_MODIFIERS }) return null
+    val key = keyNamed(names.last()) ?: return null
+    val command = "Mod" in mods || "Cmd" in mods
+    return MenuKey(key, meta = mac && command, ctrl = "Ctrl" in mods || (!mac && command), alt = "Alt" in mods, shift = "Shift" in mods)
 }
 
 private fun MenuKey.isMacReserved(): Boolean =
@@ -73,26 +68,36 @@ private fun isAppId(id: String) = id.startsWith("app.")
  * engine's ([menuKey]); `key` in the layout only stands in for a command the app runs itself.
  */
 fun buildMenus(layout: List<Pair<String, List<MenuSpec>>>, catalog: Map<String, CommandInfo>, mac: Boolean): List<BarMenu> {
+    val builder = MenuBuilder(catalog, mac)
+    return layout.mapNotNull { (title, specs) -> builder.build(specs).takeIf { it.isNotEmpty() }?.let { BarMenu(title, it) } }
+}
+
+private class MenuBuilder(private val catalog: Map<String, CommandInfo>, private val mac: Boolean) {
     // A key equivalent may belong to one entry only: the first one in the bar keeps it.
-    val taken = mutableSetOf<MenuKey>()
+    private val taken = mutableSetOf<MenuKey>()
+
     fun build(specs: List<MenuSpec>): List<BarEntry> {
         val out = mutableListOf<BarEntry>()
         for (s in specs) when (s) {
             MenuSep -> if (out.isNotEmpty() && out.last() != MenuSeparator) out.add(MenuSeparator)
             is MenuSub -> build(s.entries).takeIf { it.isNotEmpty() }?.let { out.add(SubMenu(s.label, it)) }
-            is MenuCmd -> {
-                val c = catalog[s.id]
-                if (c == null && !isAppId(s.id)) continue
-                val base = s.label ?: c?.label ?: continue
-                val label = if (c != null && c.needsInput && s.label == null && !base.endsWith("…")) "$base…" else base
-                val key = menuKey(c?.shortcut?.takeIf { it.isNotBlank() } ?: s.key, mac)?.takeIf { taken.add(it) }
-                out.add(MenuCommand(s.id, label, key, s.check))
-            }
+            is MenuCmd -> command(s)?.let(out::add)
         }
         if (out.lastOrNull() == MenuSeparator) out.removeAt(out.lastIndex)
         return out
     }
-    return layout.mapNotNull { (title, specs) -> build(specs).takeIf { it.isNotEmpty() }?.let { BarMenu(title, it) } }
+
+    /** The entry for [s], or null when the engine doesn't have its command. */
+    private fun command(s: MenuCmd): MenuCommand? {
+        val c = catalog[s.id]
+        if (c == null && !isAppId(s.id)) return null
+        val label = s.label ?: c?.let(::engineLabel) ?: return null
+        val key = menuKey(c?.shortcut?.takeIf { it.isNotBlank() } ?: s.key, mac)?.takeIf { taken.add(it) }
+        return MenuCommand(s.id, label, key, s.check)
+    }
+
+    /** The engine's label, ending in "…" when the command asks for values. */
+    private fun engineLabel(c: CommandInfo) = if (c.needsInput && !c.label.endsWith("…")) "${c.label}…" else c.label
 }
 
 /** A press that reaches both the window and the menu arrives twice within this many milliseconds. */

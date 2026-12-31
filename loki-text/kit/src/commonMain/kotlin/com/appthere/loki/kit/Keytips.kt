@@ -170,7 +170,10 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     val tabCodes: Map<String, String> get() = tabKeytips(tabs, tabLetters)
 
     /** The letters typed of a legacy sequence so far, for the hint under the tabs; empty otherwise. */
-    val legacyPending: String get() = if (phase == KeytipPhase.Tabs && legacy.keys.any { it.startsWith(typed) } && typed.isNotEmpty() && typed !in tabCodes.values) typed else ""
+    val legacyPending: String get() = typed.takeIf { phase == KeytipPhase.Tabs && it.isNotEmpty() && startsLegacy(it) } ?: ""
+
+    /** Whether [t] is the start of a legacy sequence and not a tab's own letters. */
+    private fun startsLegacy(t: String) = legacy.keys.any { it.startsWith(t) } && t !in tabCodes.values
 
     fun off() { phase = KeytipPhase.Off; typed = "" }
 
@@ -206,7 +209,8 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
         val from = phase
         // A menu may stay open after a choice (a border's style, before its sides), so it keeps its keytips until it
         // closes or hands them to a menu of its own.
-        if (menu != null && !(c.enabled && (c.opensMenu || c.takesFocus))) typed = "" else off()
+        val handsOn = c.enabled && (c.opensMenu || c.takesFocus)
+        if (menu != null && !handsOn) typed = "" else off()
         if (!c.enabled) return
         if (c.takesFocus) gaveFocus = true
         if (c.opensMenu) menuFrom = from
