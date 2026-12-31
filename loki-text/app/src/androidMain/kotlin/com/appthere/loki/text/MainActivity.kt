@@ -50,9 +50,12 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
 
     private val tasks get() = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
 
-    @Suppress("DEPRECATION")
     private fun idOf(t: android.app.ActivityManager.AppTask): Int =
-        if (android.os.Build.VERSION.SDK_INT >= 29) t.taskInfo.taskId else t.taskInfo.persistentId
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) t.taskInfo.taskId else legacyIdOf(t.taskInfo)
+
+    // Android 9 and earlier have no RecentTaskInfo.taskId; persistentId is the only id there.
+    @Suppress("DEPRECATION")
+    private fun legacyIdOf(info: android.app.ActivityManager.RecentTaskInfo): Int = info.persistentId
 
     override fun setFullScreen(on: Boolean) {
         val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
@@ -71,8 +74,16 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
 
     override fun focus(id: Int) { runCatching { tasks.firstOrNull { idOf(it) == id }?.moveToFront() } }
 
+    override fun setTitle(title: String) { runCatching { activity.setTaskDescription(taskDescription(title)) } }
+
+    private fun taskDescription(title: String): android.app.ActivityManager.TaskDescription =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            android.app.ActivityManager.TaskDescription.Builder().setLabel(title).build()
+        } else legacyTaskDescription(title)
+
+    // Android 12L and earlier have no TaskDescription.Builder; this constructor is the only way to set the label there.
     @Suppress("DEPRECATION")
-    override fun setTitle(title: String) { runCatching { activity.setTaskDescription(android.app.ActivityManager.TaskDescription(title)) } }
+    private fun legacyTaskDescription(title: String) = android.app.ActivityManager.TaskDescription(title)
 
     override fun arrangeAll(): String = tr("Android arranges the windows: use its split screen or Recents")
 
