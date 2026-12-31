@@ -57,7 +57,8 @@ kit from its egui front end.
 Still in Loki Text, to be moved when a second app shows where the seam is:
 
 * **The app shell**: the engine lock, the snapshot, `perform`, `handleUiRequest`, the size classes
-  and the status bar (`App.kt`).
+  and the status bar (`App.kt`, `DocumentWindow.kt`, `CommandRunning.kt`, `MenuCommands.kt` and
+  `WindowLayout.kt`).
 * **The FFI crate's shape** (`../ffi`): the six functions and their hostile-argument tests.
 
 ## Using it from an app
