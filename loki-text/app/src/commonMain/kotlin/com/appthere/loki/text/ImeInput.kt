@@ -43,7 +43,7 @@ internal fun imeCommands(prev: String, next: String): List<KeyCommand> {
     var s = 0
     while (s < max - p && prev[prev.length - 1 - s] == next[next.length - 1 - s]) s++
     // Never split a surrogate pair: back up so the edit covers both halves.
-    if (p > 0 && p < prev.length && prev[p].isLowSurrogate() && prev[p - 1].isHighSurrogate()) p--
+    if (splitsPair(prev, p)) p--
     val removed = prev.substring(p, prev.length - s)
     val added = next.substring(p, next.length - s)
     val out = ArrayList<KeyCommand>()
@@ -61,6 +61,9 @@ internal fun imeCommands(prev: String, next: String): List<KeyCommand> {
     flush()
     return out
 }
+
+/** Whether [p] falls between the two halves of a surrogate pair in [s]. */
+private fun splitsPair(s: String, p: Int) = p in 1 until s.length && s[p].isLowSurrogate() && s[p - 1].isHighSurrogate()
 
 private fun codePoints(s: String): Int = s.count { !it.isLowSurrogate() }
 

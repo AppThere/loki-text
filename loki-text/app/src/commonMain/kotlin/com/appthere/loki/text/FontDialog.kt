@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -88,6 +89,15 @@ internal fun fontFormFrom(state: JsonObject): FontForm = FontForm(
 /** The most the space between characters may grow or shrink, in points. */
 private const val MAX_CHAR_SPACING = 100f
 
+/** Puts [key] as [now] when it isn't [was]. */
+private fun JsonObjectBuilder.putIfChanged(key: String, was: Boolean, now: Boolean) { if (now != was) put(key, now) }
+
+/** Puts `color` as `Auto` or the colour the hex [c] names; nothing for one that reads as neither. */
+internal fun JsonObjectBuilder.putColor(c: String) {
+    if (c.equals("auto", ignoreCase = true)) put("color", "Auto")
+    else parseHexColor(c)?.let { (r, g, b) -> put("color", buildJsonObject { put("Rgb", JsonArray(listOf(JsonPrimitive(r), JsonPrimitive(g), JsonPrimitive(b)))) }) }
+}
+
 /**
  * The `format.set` props for what the user changed between [start] and [now]. Only changed fields
  * are sent, so formatting the dialog can't show (a mixed selection) is left as it is. A size,
@@ -96,22 +106,18 @@ private const val MAX_CHAR_SPACING = 100f
 internal fun fontChanges(start: FontForm, now: FontForm): JsonObject = buildJsonObject {
     if (now.font.trim().isNotEmpty() && now.font.trim() != start.font.trim()) put("font", now.font.trim())
     if (now.size.trim() != start.size.trim()) parseFontSize(now.size)?.let { put("size", it) }
-    if (now.bold != start.bold) put("bold", now.bold)
-    if (now.italic != start.italic) put("italic", now.italic)
+    putIfChanged("bold", start.bold, now.bold)
+    putIfChanged("italic", start.italic, now.italic)
     if (now.underline != start.underline) put("underline", if (now.underline) "single" else "none")
-    if (now.strike != start.strike) put("strike", now.strike)
+    putIfChanged("strike", start.strike, now.strike)
     if (now.superscript != start.superscript || now.subscript != start.subscript) {
         put("vertAlign", if (now.superscript) "superscript" else if (now.subscript) "subscript" else "baseline")
     }
-    if (now.smallCaps != start.smallCaps) put("smallCaps", now.smallCaps)
-    if (now.caps != start.caps) put("caps", now.caps)
-    if (now.hidden != start.hidden) put("hidden", now.hidden)
+    putIfChanged("smallCaps", start.smallCaps, now.smallCaps)
+    putIfChanged("caps", start.caps, now.caps)
+    putIfChanged("hidden", start.hidden, now.hidden)
     if (now.spacing.trim() != start.spacing.trim()) now.spacing.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put("spacing", it.coerceIn(-MAX_CHAR_SPACING, MAX_CHAR_SPACING)) }
-    if (now.color.trim().lowercase() != start.color.trim().lowercase()) {
-        val c = now.color.trim()
-        if (c.equals("auto", ignoreCase = true)) put("color", "Auto")
-        else parseHexColor(c)?.let { (r, g, b) -> put("color", buildJsonObject { put("Rgb", JsonArray(listOf(JsonPrimitive(r), JsonPrimitive(g), JsonPrimitive(b)))) }) }
-    }
+    if (now.color.trim().lowercase() != start.color.trim().lowercase()) putColor(now.color.trim())
 }
 
 /** The Font dialog: font list, size, effects, colour and spacing, with a sample. OK hands back the changes. */

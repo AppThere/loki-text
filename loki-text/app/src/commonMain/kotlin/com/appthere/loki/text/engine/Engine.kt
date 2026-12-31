@@ -70,23 +70,26 @@ fun parseSelectionGeometry(r: JsonObject): SelectionGeometry {
     )
     val caret = (r["caret"] as? JsonObject)?.let { box(it, "width", "height") }
     val rects = (r["rects"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { o -> box(o, "w", "h") } } ?: emptyList()
-    val obj = (r["object"] as? JsonObject)?.let { o ->
-        fun f(k: String) = o[k]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }
-        val (x, y, w, h) = listOf(f("x"), f("y"), f("w"), f("h"))
-        if (x == null || y == null || w == null || h == null || w <= 0f || h <= 0f) null
-        else ObjectFrame(
-            PageRect(o["page"]?.jsonPrimitive?.intOrNull ?: 0, x, y, w, h), f("rotation") ?: 0f,
-            o["floating"]?.jsonPrimitive?.booleanOrNull ?: false, o["kind"]?.jsonPrimitive?.contentOrNull ?: "object",
-            ((o["ends"] as? JsonArray)?.mapNotNull { e ->
-                val eo = e as? JsonObject
-                val ex = eo?.get("x")?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }
-                val ey = eo?.get("y")?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }
-                if (ex != null && ey != null) ex to ey else null
-            })?.takeIf { it.size == 2 },
-        )
-    }
+    val obj = (r["object"] as? JsonObject)?.let(::parseObjectFrame)
     val hf = r["hf"]?.jsonPrimitive?.contentOrNull?.takeIf { it == "header" || it == "footer" }
     return SelectionGeometry(caret, rects, obj, hf)
+}
+
+/** A finite number at [k], or null. */
+private fun JsonObject.finite(k: String) = this[k]?.jsonPrimitive?.floatOrNull?.takeIf { it.isFinite() }
+
+/** The selected object's frame; null when its box isn't usable numbers with a size. */
+private fun parseObjectFrame(o: JsonObject): ObjectFrame? {
+    val x = o.finite("x") ?: return null
+    val y = o.finite("y") ?: return null
+    val w = o.finite("w")?.takeIf { it > 0f } ?: return null
+    val h = o.finite("h")?.takeIf { it > 0f } ?: return null
+    return ObjectFrame(
+        PageRect(o["page"]?.jsonPrimitive?.intOrNull ?: 0, x, y, w, h), o.finite("rotation") ?: 0f,
+        o["floating"]?.jsonPrimitive?.booleanOrNull ?: false, o["kind"]?.jsonPrimitive?.contentOrNull ?: "object",
+        (o["ends"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { eo -> eo.finite("x")?.let { ex -> eo.finite("y")?.let { ex to it } } } }
+            ?.takeIf { it.size == 2 },
+    )
 }
 
 /** The engine's refusal, as the shared kit raises it. */

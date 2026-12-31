@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -88,6 +89,11 @@ private const val MAX_LINE_MULTIPLE = 5f
 
 private fun length(text: String, min: Float, max: Float): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max)
 
+/** Puts [key] as the length [now] (from [min] to [MAX_INDENT]) when it was changed from [was] and reads as one. */
+private fun JsonObjectBuilder.putLength(key: String, was: String, now: String, min: Float) {
+    if (now != was) length(now, min, MAX_INDENT)?.let { put(key, it) }
+}
+
 /**
  * The `para.set` params for what changed between [start] and [now]: `props` for the paragraph
  * properties and `onPage` for alignment and indents as seen on the page. Null when nothing changed.
@@ -96,13 +102,13 @@ private fun length(text: String, min: Float, max: Float): Float? = text.trim().t
 internal fun paraChanges(start: ParaForm, now: ParaForm): JsonObject? {
     val onPage = buildJsonObject {
         if (now.align != null && now.align != start.align) put("align", now.align)
-        if (now.left != start.left) length(now.left, -MAX_INDENT, MAX_INDENT)?.let { put("left", it) }
-        if (now.right != start.right) length(now.right, -MAX_INDENT, MAX_INDENT)?.let { put("right", it) }
+        putLength("left", start.left, now.left, -MAX_INDENT)
+        putLength("right", start.right, now.right, -MAX_INDENT)
     }
     val props = buildJsonObject {
-        if (now.first != start.first) length(now.first, -MAX_INDENT, MAX_INDENT)?.let { put("indentFirst", it) }
-        if (now.before != start.before) length(now.before, 0f, MAX_INDENT)?.let { put("spaceBefore", it) }
-        if (now.after != start.after) length(now.after, 0f, MAX_INDENT)?.let { put("spaceAfter", it) }
+        putLength("indentFirst", start.first, now.first, -MAX_INDENT)
+        putLength("spaceBefore", start.before, now.before, 0f)
+        putLength("spaceAfter", start.after, now.after, 0f)
         if (now.line != start.line) length(now.line, MIN_LINE_MULTIPLE, MAX_LINE_MULTIPLE)?.let { m ->
             put("lineSpacing", buildJsonObject { put("rule", "multiple"); put("value", m) })
         }

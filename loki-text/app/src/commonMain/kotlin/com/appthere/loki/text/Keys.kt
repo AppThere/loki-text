@@ -42,9 +42,12 @@ fun keyCommand(
         ?: if (mod) modKey(e, apple, extend) else (paragraphArrow(e, apple) ?: altKey(e, apple, extend) ?: plainKey(e, extend, insertKeyOvertype))
 }
 
+/** Control held without Command or Option. */
+private fun KeyEvent.onlyCtrl() = isCtrlPressed && !isMetaPressed && !isAltPressed
+
 /** The system's own text keys on an Apple keyboard: Control+A and Control+E go to the start and end of the line. */
 private fun appleLineKey(e: KeyEvent, apple: Boolean, extend: JsonObject): KeyCommand? =
-    if (apple && e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) {
+    if (apple && e.onlyCtrl()) {
         when (e.key) {
             Key.A -> KeyCommand("caret.home", extend)
             Key.E -> KeyCommand("caret.end", extend)

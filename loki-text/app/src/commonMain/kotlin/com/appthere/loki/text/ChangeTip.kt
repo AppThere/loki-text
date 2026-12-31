@@ -79,8 +79,8 @@ internal fun Modifier.changeTipsOnHover(tips: ChangeTips, page: Int, pxPerPt: Fl
             val e = awaitPointerEvent()
             val c = e.changes.firstOrNull() ?: continue
             tips.hide()
-            if ((e.type != PointerEventType.Move && e.type != PointerEventType.Enter) || c.type == PointerType.Touch || c.pressed) continue
-            tips.restAt(page, c.position, pxPerPt)
+            val moved = e.type == PointerEventType.Move || e.type == PointerEventType.Enter
+            if (moved && c.type != PointerType.Touch && !c.pressed) tips.restAt(page, c.position, pxPerPt)
         }
     }
 }

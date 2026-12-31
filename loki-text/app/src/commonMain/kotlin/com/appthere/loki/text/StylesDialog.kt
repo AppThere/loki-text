@@ -116,22 +116,21 @@ internal fun styleFormFrom(s: StyleEntry): StyleForm = StyleForm(
     after = sizeText(s.format["spaceAfter"].num()),
 )
 
+/** The character formatting changed between [start] and [now]: font, size, bold, italic, colour. */
+private fun charChanges(start: StyleForm, now: StyleForm): JsonObject = buildJsonObject {
+    if (now.font.isNotBlank() && now.font.trim() != start.font.trim()) put("font", now.font.trim())
+    if (now.size.trim() != start.size.trim()) parseFontSize(now.size)?.let { put("size", it) }
+    if (now.bold != null && now.bold != start.bold) put("bold", now.bold)
+    if (now.italic != null && now.italic != start.italic) put("italic", now.italic)
+    if (now.color.isNotBlank() && !now.color.trim().equals(start.color.trim(), ignoreCase = true)) putColor(now.color.trim())
+}
+
 /**
  * `styles.modify` params for what changed between [start] and [now], or null for no change. A
  * field cleared back to blank is left alone (the engine overlays; it can't un-set a value).
  */
 internal fun styleChanges(id: String, start: StyleForm, now: StyleForm): JsonObject? {
-    val chr = buildJsonObject {
-        if (now.font.isNotBlank() && now.font.trim() != start.font.trim()) put("font", now.font.trim())
-        if (now.size.trim() != start.size.trim()) parseFontSize(now.size)?.let { put("size", it) }
-        if (now.bold != null && now.bold != start.bold) put("bold", now.bold)
-        if (now.italic != null && now.italic != start.italic) put("italic", now.italic)
-        if (now.color.isNotBlank() && !now.color.trim().equals(start.color.trim(), ignoreCase = true)) {
-            val c = now.color.trim()
-            if (c.equals("auto", ignoreCase = true)) put("color", "Auto")
-            else parseHexColor(c)?.let { (r, g, b) -> put("color", buildJsonObject { put("Rgb", JsonArray(listOf(JsonPrimitive(r), JsonPrimitive(g), JsonPrimitive(b)))) }) }
-        }
-    }
+    val chr = charChanges(start, now)
     val para = buildJsonObject {
         fun space(key: String, a: String, b: String) {
             if (b.trim() != a.trim()) b.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put(key, it.coerceIn(0f, MAX_INDENT)) }

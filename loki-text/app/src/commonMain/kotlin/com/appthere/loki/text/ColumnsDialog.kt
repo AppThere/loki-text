@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.appthere.loki.kit.tr
 import com.appthere.loki.kit.trf
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -90,17 +91,22 @@ internal data class ColumnsForm(
 
 private fun JsonObject.f(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() }
 
+/** A column's `[width, space after]`, or null when it has no width. */
+private fun columnWidth(e: JsonElement): Pair<Float, Float>? {
+    val pair = e as? JsonArray ?: return null
+    val w = (pair.getOrNull(0) as? JsonPrimitive)?.floatOrNull ?: return null
+    return w to ((pair.getOrNull(1) as? JsonPrimitive)?.floatOrNull ?: 0f)
+}
+
+/** The width between the section's margins. */
+private fun textWidth(section: JsonObject) = (section.f("pageW") ?: LETTER_WIDTH) - (section.f("marginLeft") ?: DEFAULT_MARGIN) -
+    (section.f("marginRight") ?: DEFAULT_MARGIN) - (section.f("gutter") ?: 0f)
+
 /** From `layout.section`; [selected] is whether text is selected, which makes Selected text the place the columns go. */
 internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsForm {
     val c = section["columns"] as? JsonObject ?: JsonObject(emptyMap())
     val count = ((c["count"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, MAX_COLUMNS)
-    val widths = (c["widths"] as? JsonArray).orEmpty().mapNotNull { e ->
-        val pair = e as? JsonArray ?: return@mapNotNull null
-        val w = (pair.getOrNull(0) as? JsonPrimitive)?.floatOrNull ?: return@mapNotNull null
-        w to ((pair.getOrNull(1) as? JsonPrimitive)?.floatOrNull ?: 0f)
-    }
-    val tw = (section.f("pageW") ?: LETTER_WIDTH) - (section.f("marginLeft") ?: DEFAULT_MARGIN) -
-        (section.f("marginRight") ?: DEFAULT_MARGIN) - (section.f("gutter") ?: 0f)
+    val widths = (c["widths"] as? JsonArray).orEmpty().mapNotNull(::columnWidth)
     return ColumnsForm(
         count = count,
         equal = widths.size != count || count == 1,
@@ -108,7 +114,7 @@ internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsFor
         widths = if (widths.size == count && count > 1) widths else emptyList(),
         separator = (c["separator"] as? JsonPrimitive)?.booleanOrNull == true,
         apply = if (selected) "selection" else "section",
-        textWidth = tw.coerceAtLeast(MIN_COLUMN),
+        textWidth = textWidth(section).coerceAtLeast(MIN_COLUMN),
     )
 }
 

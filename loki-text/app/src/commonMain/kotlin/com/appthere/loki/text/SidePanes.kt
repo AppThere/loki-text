@@ -77,77 +77,89 @@ private const val DATE_CHARS = 10
 
 /** [kind]'s pane from the answer of its [paneSource]; a malformed answer is an empty pane. */
 fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
-    PaneKind.Styles -> PaneContent(
-        objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
-            val id = o.text("id").ifEmpty { return@mapNotNull null }
-            PaneRow(o.text("name").ifEmpty { id }, tr(fieldLabel(o.text("kind"))), tap = PaneAction(tr("Apply"), listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
-        },
-        tr("This document has no styles."),
-        listOf(PaneAction(tr("New Style…"), ui = "styles.create"), PaneAction(tr("Manage Styles…"), ui = "styles.manage")),
-    )
-    PaneKind.Clipboard -> PaneContent(
-        objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
-            val index = o.int("index") ?: return@mapNotNull null
-            val at = buildJsonObject { put("index", index) }
-            val objectsIn = o.int("objects") ?: 0
-            val detail = listOfNotNull(trn(o.int("chars") ?: 0, "{n} character", "{n} characters"), if (objectsIn > 0) trn(objectsIn, "{n} object", "{n} objects") else null).joinToString(" · ")
-            PaneRow(
-                o.text("preview").ifBlank { tr("(no text)") }, detail,
-                tap = PaneAction(tr("Paste"), listOf(PaneStep("edit.pasteClipboardItem", at))),
-                actions = listOf(PaneAction(tr("Delete"), listOf(PaneStep("edit.deleteClipboardItem", at)))),
-            )
-        },
-        tr("Nothing has been copied yet."),
-        listOf(PaneAction(tr("Clear All"), listOf(PaneStep("edit.clearClipboard")))),
-    )
-    PaneKind.Reviewing -> PaneContent(
-        objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
-            val start = o["start"] as? JsonObject ?: return@mapNotNull null
-            val end = o["end"] as? JsonObject ?: return@mapNotNull null
-            // Accept and Reject act on the change the selection is in, so each goes there first.
-            val go = PaneStep("select.range", buildJsonObject { put("anchor", start); put("focus", end) })
-            PaneRow(
-                "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { tr("(formatting)") }}",
-                listOf(o.text("author"), o.text("date").take(DATE_CHARS)).filter { it.isNotEmpty() }.joinToString(" · "),
-                tap = PaneAction(tr("Go to"), listOf(go)),
-                actions = listOf(PaneAction(tr("Accept"), listOf(go, PaneStep("review.accept"))), PaneAction(tr("Reject"), listOf(go, PaneStep("review.reject")))),
-            )
-        },
-        tr("There are no tracked changes."),
-        listOf(PaneAction(tr("Accept All"), listOf(PaneStep("review.acceptAll"))), PaneAction(tr("Reject All"), listOf(PaneStep("review.rejectAll")))),
-    )
-    PaneKind.Accessibility -> PaneContent(
-        objects((result as? JsonObject)?.get("issues")).take(MAX_PANE_ROWS).map { o ->
-            PaneRow(o.text("issue").ifEmpty { tr("Issue", "accessibility") }, listOf(tr(fieldLabel(o.text("kind"))), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
-        },
-        tr("No accessibility issues found."),
-    )
-    PaneKind.StyleInspector -> {
-        val o = result as? JsonObject
-        fun level(key: String, name: String): List<PaneRow> {
-            val part = o?.get(key) as? JsonObject ?: return emptyList()
-            val direct = (part["direct"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            fun clear(what: String) = listOf(PaneAction(tr("Clear"), listOf(PaneStep("styles.inspectorClear", buildJsonObject { put("level", what) }))))
-            return listOf(
-                PaneRow(trf("{name} style", "name" to tr(name)), part.text("styleName").ifEmpty { tr("None") }, actions = clear("${key}Style")),
-                PaneRow(trf("{name} formatting", "name" to tr(name)), direct.joinToString(", ").ifEmpty { tr("None") }, actions = clear("${key}Formatting")),
-            )
-        }
-        PaneContent(level("paragraph", "Paragraph") + level("character", "Character"), tr("Nothing to inspect here."))
-    }
-    PaneKind.Selection -> PaneContent(
-        objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
-            val index = o.int("index") ?: return@mapNotNull null
-            val hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true
-            PaneRow(
-                o.text("name").ifEmpty { trf("Object {n}", "n" to index + 1) }, tr(fieldLabel(o.text("kind"))) + if (hidden) " · " + tr("hidden") else "",
-                tap = PaneAction(tr("Select"), listOf(PaneStep("select.objects", buildJsonObject { put("index", index) }))),
-            )
-        },
-        tr("This document has no pictures, shapes or text boxes."),
-    )
+    PaneKind.Styles -> stylesPane(result)
+    PaneKind.Clipboard -> clipboardPane(result)
+    PaneKind.Reviewing -> reviewingPane(result)
+    PaneKind.Accessibility -> accessibilityPane(result)
+    PaneKind.StyleInspector -> inspectorPane(result)
+    PaneKind.Selection -> selectionPane(result)
     PaneKind.Comments, PaneKind.AltText, PaneKind.SmartArtText, PaneKind.FormatShape -> PaneContent(emptyList(), "")
 }
+
+private fun stylesPane(result: JsonElement?): PaneContent = PaneContent(
+    objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
+        val id = o.text("id").ifEmpty { return@mapNotNull null }
+        PaneRow(o.text("name").ifEmpty { id }, tr(fieldLabel(o.text("kind"))), tap = PaneAction(tr("Apply"), listOf(PaneStep("styles.apply", buildJsonObject { put("style", id) }))))
+    },
+    tr("This document has no styles."),
+    listOf(PaneAction(tr("New Style…"), ui = "styles.create"), PaneAction(tr("Manage Styles…"), ui = "styles.manage")),
+)
+
+private fun clipboardPane(result: JsonElement?): PaneContent = PaneContent(
+    objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
+        val index = o.int("index") ?: return@mapNotNull null
+        val at = buildJsonObject { put("index", index) }
+        val objectsIn = o.int("objects") ?: 0
+        val detail = listOfNotNull(trn(o.int("chars") ?: 0, "{n} character", "{n} characters"), if (objectsIn > 0) trn(objectsIn, "{n} object", "{n} objects") else null).joinToString(" · ")
+        PaneRow(
+            o.text("preview").ifBlank { tr("(no text)") }, detail,
+            tap = PaneAction(tr("Paste"), listOf(PaneStep("edit.pasteClipboardItem", at))),
+            actions = listOf(PaneAction(tr("Delete"), listOf(PaneStep("edit.deleteClipboardItem", at)))),
+        )
+    },
+    tr("Nothing has been copied yet."),
+    listOf(PaneAction(tr("Clear All"), listOf(PaneStep("edit.clearClipboard")))),
+)
+
+private fun reviewingPane(result: JsonElement?): PaneContent = PaneContent(
+    objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
+        val start = o["start"] as? JsonObject ?: return@mapNotNull null
+        val end = o["end"] as? JsonObject ?: return@mapNotNull null
+        // Accept and Reject act on the change the selection is in, so each goes there first.
+        val go = PaneStep("select.range", buildJsonObject { put("anchor", start); put("focus", end) })
+        PaneRow(
+            "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { tr("(formatting)") }}",
+            listOf(o.text("author"), o.text("date").take(DATE_CHARS)).filter { it.isNotEmpty() }.joinToString(" · "),
+            tap = PaneAction(tr("Go to"), listOf(go)),
+            actions = listOf(PaneAction(tr("Accept"), listOf(go, PaneStep("review.accept"))), PaneAction(tr("Reject"), listOf(go, PaneStep("review.reject")))),
+        )
+    },
+    tr("There are no tracked changes."),
+    listOf(PaneAction(tr("Accept All"), listOf(PaneStep("review.acceptAll"))), PaneAction(tr("Reject All"), listOf(PaneStep("review.rejectAll")))),
+)
+
+private fun accessibilityPane(result: JsonElement?): PaneContent = PaneContent(
+    objects((result as? JsonObject)?.get("issues")).take(MAX_PANE_ROWS).map { o ->
+        PaneRow(o.text("issue").ifEmpty { tr("Issue", "accessibility") }, listOf(tr(fieldLabel(o.text("kind"))), o.text("fix")).filter { it.isNotEmpty() }.joinToString(" · "))
+    },
+    tr("No accessibility issues found."),
+)
+
+private fun inspectorPane(result: JsonElement?): PaneContent {
+    val o = result as? JsonObject
+    fun level(key: String, name: String): List<PaneRow> {
+        val part = o?.get(key) as? JsonObject ?: return emptyList()
+        val direct = (part["direct"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        fun clear(what: String) = listOf(PaneAction(tr("Clear"), listOf(PaneStep("styles.inspectorClear", buildJsonObject { put("level", what) }))))
+        return listOf(
+            PaneRow(trf("{name} style", "name" to tr(name)), part.text("styleName").ifEmpty { tr("None") }, actions = clear("${key}Style")),
+            PaneRow(trf("{name} formatting", "name" to tr(name)), direct.joinToString(", ").ifEmpty { tr("None") }, actions = clear("${key}Formatting")),
+        )
+    }
+    return PaneContent(level("paragraph", "Paragraph") + level("character", "Character"), tr("Nothing to inspect here."))
+}
+
+private fun selectionPane(result: JsonElement?): PaneContent = PaneContent(
+    objects(result).take(MAX_PANE_ROWS).mapNotNull { o ->
+        val index = o.int("index") ?: return@mapNotNull null
+        val hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true
+        PaneRow(
+            o.text("name").ifEmpty { trf("Object {n}", "n" to index + 1) }, tr(fieldLabel(o.text("kind"))) + if (hidden) " · " + tr("hidden") else "",
+            tap = PaneAction(tr("Select"), listOf(PaneStep("select.objects", buildJsonObject { put("index", index) }))),
+        )
+    },
+    tr("This document has no pictures, shapes or text boxes."),
+)
 
 /** The Alt Text pane: what the selected object says, and the way to change it. */
 internal fun altTextPane(picture: PictureState?, disabled: String?): PaneContent {
