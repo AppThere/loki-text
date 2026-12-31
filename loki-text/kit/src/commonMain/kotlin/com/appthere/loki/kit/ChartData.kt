@@ -66,7 +66,10 @@ data class ChartTable(val categories: List<String>, val series: List<String>, va
         fun from(data: JsonObject?): ChartTable {
             val cats = (data?.get("categories") as? JsonArray)?.map { textOf(it) }
             val series = (data?.get("series") as? JsonArray)?.mapNotNull { it as? JsonObject }
-            if (cats == null && series == null) return ChartTable(listOf("Category 1", "Category 2", "Category 3"), listOf("Series 1"), List(3) { listOf("") })
+            if (cats == null && series == null) {
+                val starter = listOf("Category 1", "Category 2", "Category 3")
+                return ChartTable(starter, listOf("Series 1"), starter.map { listOf("") })
+            }
             val names = series.orEmpty().map { textOf(it["name"]) }
             val rows = (cats ?: emptyList()).indices.map { r -> series.orEmpty().map { s -> textOf((s["values"] as? JsonArray)?.getOrNull(r)) } }
             return ChartTable(cats ?: emptyList(), names, rows)

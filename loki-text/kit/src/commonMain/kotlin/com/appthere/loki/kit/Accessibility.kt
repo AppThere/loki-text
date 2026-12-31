@@ -18,11 +18,14 @@ import kotlin.math.min
  * test and puts [announces] on the messages that appear away from focus.
  */
 
+/** What WCAG adds to each luminance for the light around a screen. */
+private const val FLARE = 0.05f
+
 /** WCAG contrast ratio of two opaque colours, 1 to 21 (the lighter's luminance + 0.05 over the darker's + 0.05). */
 fun contrastRatio(a: Color, b: Color): Float {
     val la = a.luminance()
     val lb = b.luminance()
-    return (max(la, lb) + 0.05f) / (min(la, lb) + 0.05f)
+    return (max(la, lb) + FLARE) / (min(la, lb) + FLARE)
 }
 
 /** Text needs at least this much contrast against its background (WCAG 1.4.3, level AA). */

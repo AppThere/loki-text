@@ -17,8 +17,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/** An `rgba` pixel's bytes, in order. */
-private const val RGBA_BYTES = 4
+/** The alpha byte's place in an `rgba` pixel ([RGBA_BYTES] long). */
 private const val ALPHA_BYTE = 3
 
 /** How long a print job's file is kept, in milliseconds: an hour. */

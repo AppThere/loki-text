@@ -53,7 +53,7 @@ class CinteropSession : NativeSession {
         val ht = alloc<UIntVar>()
         val n = alloc<UIntVar>()
         val p = render(h, w.ptr, ht.ptr, n.ptr) ?: return null
-        val len = w.value.toInt() * ht.value.toInt() * 4
+        val len = w.value.toInt() * ht.value.toInt() * RGBA_BYTES
         try {
             PageBitmap(w.value.toInt(), ht.value.toInt(), n.value.toInt(), p.readBytes(len))
         } finally {

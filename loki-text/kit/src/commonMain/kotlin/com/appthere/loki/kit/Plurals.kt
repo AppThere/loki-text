@@ -1,12 +1,15 @@
 package com.appthere.loki.kit
 
+/** From 100 on, a count's form goes by its last two digits: the table's second hundred. */
+private const val LAST_TWO_DIGITS = 100
+
 /**
  * Which form of an `@plural` row a count takes in the language in use: [table] is `loki.pluralTable`'s, the form of
  * each count from 0 to 199. The rules for whole numbers go by the last two digits from there on.
  */
 class PluralRule(private val table: IntArray) {
     fun form(n: Long): Int? {
-        val i = if (n < table.size) n else 100 + n % 100
+        val i = if (n < table.size) n else LAST_TWO_DIGITS + n % LAST_TWO_DIGITS
         return table.getOrNull(i.toInt())
     }
 }

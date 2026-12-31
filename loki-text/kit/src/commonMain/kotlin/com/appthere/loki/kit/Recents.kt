@@ -47,16 +47,22 @@ fun parseRecents(e: JsonElement?, max: Int): List<RecentDocument> =
         )
     }.distinctBy { it.key }.take(max)
 
+private const val MILLIS_PER_DAY = 86_400_000L
+
+/** Months and years as the start screen counts them: 30 and 365 days. */
+private const val DAYS_PER_MONTH = 30
+private const val DAYS_PER_YEAR = 365
+
 /** A recent document's age as the start screen words it: "Today", "Yesterday", "3 days ago", or "" when it has no date. */
 fun ageLabel(openedAt: Long, now: Long): String {
     if (openedAt <= 0L) return ""
-    val days = ((now - openedAt) / 86_400_000L).toInt()
+    val days = ((now - openedAt) / MILLIS_PER_DAY).toInt()
     return when {
         days < 1 -> tr("Today")
         days == 1 -> tr("Yesterday")
         // craft-i18n words these for its other apps in the same English, so a catalog row copied for this one fits.
-        days < 30 -> trn(days, "{n} day ago", "{n} days ago")
-        days < 365 -> trn(days / 30, "{n} month ago", "{n} months ago")
-        else -> trn(days / 365, "{n} year ago", "{n} years ago")
+        days < DAYS_PER_MONTH -> trn(days, "{n} day ago", "{n} days ago")
+        days < DAYS_PER_YEAR -> trn(days / DAYS_PER_MONTH, "{n} month ago", "{n} months ago")
+        else -> trn(days / DAYS_PER_YEAR, "{n} year ago", "{n} years ago")
     }
 }

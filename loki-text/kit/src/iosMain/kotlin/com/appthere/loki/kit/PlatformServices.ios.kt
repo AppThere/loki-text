@@ -20,7 +20,7 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap =
-    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
+    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * RGBA_BYTES).toComposeImageBitmap()
 
 /** A new file per job: the print sheet reads it after printPdf returns, so a later job must not overwrite it. */
 actual fun printJobPath(): String = (stagingDir("print") ?: NSTemporaryDirectory().trimEnd('/')) + "/job.pdf"

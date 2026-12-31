@@ -172,7 +172,7 @@ private fun classify(name: String, optionalKey: Boolean, typeText: String): Para
     }
     // Values written bare (`left|center|right`): a choice, each sent as a string. Kinds of value (`id|name`) are not,
     // though a word that can be either (`list`) is a value when the words beside it are.
-    fun bare(w: String) = BARE_VALUE.matches(w) && !RANGE.matches(w) && (w.firstOrNull()?.isUpperCase() != true || w.length <= 4 && w.all { c -> c.isUpperCase() || c.isDigit() })
+    fun bare(w: String) = BARE_VALUE.matches(w) && !RANGE.matches(w) && (w.firstOrNull()?.isUpperCase() != true || w.length <= MAX_ABBREVIATION && w.all { c -> c.isUpperCase() || c.isDigit() })
     val values = words.count { bare(it) && it.lowercase() !in TYPE_WORDS }
     if (words.isNotEmpty() && words.all(::bare) && words.size + options.size >= 2 && (values == words.size || values >= 2)) {
         words.forEach { options += ParamOption(it, true) }
@@ -202,6 +202,9 @@ private fun classify(name: String, optionalKey: Boolean, typeText: String): Para
     return ParamField(name, optional, kind, if (kind == FieldKind.Bool || example != null) emptyList() else named, hint, core)
 }
 
+/** Upper-case words this short or shorter, like `RGB`, are values written bare, not kinds of value. */
+private const val MAX_ABBREVIATION = 4
+
 /** A key as the docs write one: `"name"` or `name`, then `?` when optional, then `: type` when the doc gives one. */
 private val KEY = Regex("^\\s*(?:\"([^\"]+)\"|([A-Za-z_][\\w.-]*))\\s*(\\?)?\\s*(?::\\s*(.*))?$", RegexOption.DOT_MATCHES_ALL)
 private val KEY_GROUP = Regex("^\\s*((?:\"\\w+\"\\s*\\|\\s*)+\"\\w+\")\\s*(\\?)?\\s*:\\s*(.*)$", RegexOption.DOT_MATCHES_ALL)
@@ -229,8 +232,9 @@ fun parseParamForm(doc: String): ParamForm {
         val group = KEY_GROUP.find(segment)
         if (group != null) {
             // "a"|"b"|"c"?: bool — several keys of one type.
-            val names = Regex("\"(\\w+)\"").findAll(group.groupValues[1]).map { it.groupValues[1] }.toList()
-            for (n in names) fields += classify(n, true, group.groupValues[3])
+            val (keys, _, groupType) = group.destructured
+            val names = Regex("\"(\\w+)\"").findAll(keys).map { it.groupValues[1] }.toList()
+            for (n in names) fields += classify(n, true, groupType)
             continue
         }
         val bareGroup = BARE_KEY_GROUP.find(segment)
@@ -240,9 +244,10 @@ fun parseParamForm(doc: String): ParamForm {
             continue
         }
         val m = KEY.find(segment) ?: continue
-        val name = m.groupValues[1].ifEmpty { m.groupValues[2] }
-        var type = m.groupValues[4]
-        var optional = m.groupValues[3] == "?"
+        val (quoted, bare, mark, valueType) = m.destructured
+        val name = quoted.ifEmpty { bare }
+        var type = valueType
+        var optional = mark == "?"
         // `"delta": pt | "percent": number` — one of several keys; none is required on its own.
         val more = ArrayList<Pair<String, String>>()
         // Only at the top level: `{"top"|"right": {…}}` inside a value is that value's own shape.
@@ -256,7 +261,8 @@ fun parseParamForm(doc: String): ParamForm {
                 val m2 = NEXT_KEY.find(parts[at]) ?: break
                 var end = at + 1
                 while (end < parts.size && !NEXT_KEY.matches(parts[end])) end++
-                more += m2.groupValues[1] to (listOf(m2.groupValues[3]) + parts.subList(at + 1, end)).joinToString("|")
+                val (nextName, _, nextType) = m2.destructured
+                more += nextName to (listOf(nextType) + parts.subList(at + 1, end)).joinToString("|")
                 at = end
             }
         }
@@ -305,7 +311,7 @@ fun fieldValue(field: ParamField, raw: String): JsonElement? {
         FieldKind.Number -> requireNotNull(numberValue(text)) { "$label: needs a number" }
         FieldKind.Color -> {
             val hex = text.removePrefix("#").uppercase()
-            require(hex.length == 6 && hex.all { it in "0123456789ABCDEF" }) { "$label: needs a colour like 1F4E79" }
+            require(hex.length == HEX_DIGITS && hex.all { it in "0123456789ABCDEF" }) { "$label: needs a colour like 1F4E79" }
             JsonPrimitive(hex)
         }
         // A field that also takes a list or an object (a colour as "#C00000" or {theme, tint}, a paper as A4) gets a bare

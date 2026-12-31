@@ -82,9 +82,15 @@ inline fun <T> Lock.held(block: () -> T): T {
 internal inline fun <T> ByteInput.useInput(block: (ByteInput) -> T): T = AutoCloseable { close() }.use { block(this) }
 internal inline fun <T> ByteOutput.useOutput(block: (ByteOutput) -> T): T = AutoCloseable { close() }.use { block(this) }
 
+/** Bytes read at a time when copying or hashing a file. */
+internal const val COPY_BUFFER = 1 shl 16
+
+/** A byte's bits, as an unsigned number. */
+internal const val BYTE_MASK = 0xff
+
 /** Copies all of [this] to [out]. */
 internal fun ByteInput.copyInto(out: ByteOutput) {
-    val buffer = ByteArray(1 shl 16)
+    val buffer = ByteArray(COPY_BUFFER)
     while (true) {
         val n = read(buffer, 0, buffer.size)
         if (n < 0) return
@@ -93,4 +99,4 @@ internal fun ByteInput.copyInto(out: ByteOutput) {
 }
 
 /** Lower-case hexadecimal, two digits a byte. */
-internal fun ByteArray.hex(): String = joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+internal fun ByteArray.hex(): String = joinToString("") { (it.toInt() and BYTE_MASK).toString(HEX).padStart(2, '0') }

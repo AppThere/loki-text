@@ -49,11 +49,16 @@ class TimelineLane(val id: Long, val label: String, val clips: List<TimelineClip
 /** A named point on the ruler. */
 class TimelineMark(val at: Double, val label: String)
 
+private const val SECONDS_PER_MINUTE = 60
+
+/** Below this many seconds, the seconds take a leading zero. */
+private const val TEN_SECONDS = 10
+
 /** Seconds as m:ss, or with tenths below a second's spacing. */
 fun rulerLabel(seconds: Double, fine: Boolean): String {
     val s = seconds.coerceAtLeast(0.0)
-    val m = (s / 60).toInt(); val rest = s - m * 60
-    return if (fine) "$m:" + (if (rest < 10) "0" else "") + fixed(rest, 1) else "$m:" + rest.toInt().toString().padStart(2, '0')
+    val m = (s / SECONDS_PER_MINUTE).toInt(); val rest = s - m * SECONDS_PER_MINUTE
+    return if (fine) "$m:" + (if (rest < TEN_SECONDS) "0" else "") + fixed(rest, 1) else "$m:" + rest.toInt().toString().padStart(2, '0')
 }
 
 /** What a drag on a clip does: move the whole clip, or move its end (making it longer or shorter). */

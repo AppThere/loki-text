@@ -124,6 +124,9 @@ internal fun contextKey(context: String, en: String) = "$context\u0000$en"
 /** One row of a catalog, its escapes read. */
 internal data class CatalogRow(val context: String, val english: String, val translation: String)
 
+/** A catalog row's columns: context, English and translation. */
+private const val CATALOG_COLUMNS = 3
+
 /**
  * A craft-i18n catalog's rows: lines of context, English and translation, separated by tabs (`\n`, `\t` and `\\`
  * escaped), with `#` comments, blank lines and rows with an empty column skipped.
@@ -131,8 +134,9 @@ internal data class CatalogRow(val context: String, val english: String, val tra
 internal fun catalogRows(text: String): List<CatalogRow> = text.lineSequence().mapNotNull { line ->
     if (line.isBlank() || line.startsWith("#")) return@mapNotNull null
     val cols = line.split('\t')
-    if (cols.size < 3) return@mapNotNull null
-    CatalogRow(cols[0], unescape(cols[1]), unescape(cols[2])).takeIf { it.english.isNotEmpty() && it.translation.isNotEmpty() }
+    if (cols.size < CATALOG_COLUMNS) return@mapNotNull null
+    val (context, english, translation) = cols
+    CatalogRow(context, unescape(english), unescape(translation)).takeIf { it.english.isNotEmpty() && it.translation.isNotEmpty() }
 }.toList()
 
 /** The catalog's plain and context rows, for [tr]; the counted ones are [parsePlurals]'. */

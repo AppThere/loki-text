@@ -95,6 +95,9 @@ fun buildMenus(layout: List<Pair<String, List<MenuSpec>>>, catalog: Map<String, 
     return layout.mapNotNull { (title, specs) -> build(specs).takeIf { it.isNotEmpty() }?.let { BarMenu(title, it) } }
 }
 
+/** A press that reaches both the window and the menu arrives twice within this many milliseconds. */
+private const val SAME_PRESS_MS = 300
+
 /**
  * What a window shares with its platform menu bar: the engine's commands and their state, for the
  * menus to show, and the way back in to run one. [App] fills it; the platform draws the bar.
@@ -119,7 +122,8 @@ class MenuBridge {
     fun allow(id: String, fromMenu: Boolean): Boolean {
         val prev = last
         last = Triple(id, fromMenu, clock.markNow())
-        return !(prev != null && prev.first == id && prev.second != fromMenu && prev.third.elapsedNow().inWholeMilliseconds < 300)
+        if (prev == null || prev.first != id || prev.second == fromMenu) return true
+        return prev.third.elapsedNow().inWholeMilliseconds >= SAME_PRESS_MS
     }
 
     /** Runs the menu entry [id] in its window. */

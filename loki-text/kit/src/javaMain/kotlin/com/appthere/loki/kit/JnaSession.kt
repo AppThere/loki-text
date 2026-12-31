@@ -59,7 +59,7 @@ class JnaSession(library: String, pathProperty: String = "loki.lib") : NativeSes
         val ht = IntByReference()
         val n = IntByReference()
         val p = render(h, w, ht, n) ?: return@withLockDo null
-        val len = w.value.toLong() * ht.value * 4
+        val len = w.value.toLong() * ht.value * RGBA_BYTES
         try {
             PageBitmap(w.value, ht.value, n.value, p.getByteArray(0, len.toInt()))
         } finally {

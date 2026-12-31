@@ -8,6 +8,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 
+/** Tilt as the pen reports it, in radians from upright, is read up to this: tan() grows without end near a right angle. */
+private const val MAX_TILT = 1.5
+private const val RIGHT_ANGLE = 90f
+
 /**
  * A pen's tilt and side button from the MotionEvent behind [event] (an S Pen, a USI pen on a
  * Chromebook). Android gives the tilt as an angle from the perpendicular (AXIS_TILT) and the
@@ -25,9 +29,8 @@ actual fun penPose(event: PointerEvent, change: PointerInputChange): PenPose? {
     val orientation = m.getAxisValue(MotionEvent.AXIS_ORIENTATION, i).toDouble()
     val barrel = (m.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY)) != 0
     if (!tilt.isFinite() || !orientation.isFinite()) return PenPose(null, null, null, barrel)
-    val t = tan(tilt.coerceIn(0.0, 1.5))
-    val deg = 180.0 / Math.PI
-    val tiltX = (atan(t * sin(orientation)) * deg).toFloat().coerceIn(-90f, 90f)
-    val tiltY = (atan(-t * cos(orientation)) * deg).toFloat().coerceIn(-90f, 90f)
+    val t = tan(tilt.coerceIn(0.0, MAX_TILT))
+    val tiltX = Math.toDegrees(atan(t * sin(orientation))).toFloat().coerceIn(-RIGHT_ANGLE, RIGHT_ANGLE)
+    val tiltY = Math.toDegrees(atan(-t * cos(orientation))).toFloat().coerceIn(-RIGHT_ANGLE, RIGHT_ANGLE)
     return PenPose(tiltX, tiltY, null, barrel)
 }

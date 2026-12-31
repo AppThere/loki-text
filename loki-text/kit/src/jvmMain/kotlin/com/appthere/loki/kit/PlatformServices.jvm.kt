@@ -33,8 +33,11 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 
+/** Degrees a page turns to swap its width and height. */
+private const val HALF_TURN = 180
+
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap =
-    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * 4).toComposeImageBitmap()
+    Image.makeRaster(ImageInfo(width, height, ColorType.RGBA_8888, ColorAlphaType.UNPREMUL), rgba, width * RGBA_BYTES).toComposeImageBitmap()
 
 actual fun printJobPath(): String = java.nio.file.Files.createTempFile("loki-print-", ".pdf").toFile().apply { deleteOnExit() }.path
 
@@ -84,7 +87,7 @@ private class FittedPages(private val document: PDDocument, private val paper: P
     override fun getPageFormat(pageIndex: Int): PageFormat {
         val page = document.getPage(pageIndex)
         val box = page.cropBox
-        val turned = page.rotation % 180 != 0
+        val turned = page.rotation % HALF_TURN != 0
         val wide = if (turned) box.height > box.width else box.width > box.height
         return PageFormat().also { format ->
             val whole = paper.clone() as Paper

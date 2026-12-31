@@ -1,5 +1,7 @@
 package com.appthere.loki.kit
 
+internal const val MILLIS_PER_SECOND = 1000
+
 /** Milliseconds since 1970. */
 expect fun nowMillis(): Long
 
