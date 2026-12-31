@@ -7,5 +7,6 @@ import androidx.compose.ui.Modifier
 @Composable
 actual fun rememberInkLayer(): InkLayer = NoInkLayer
 
+// With NoInkLayer there is no front buffer to show.
 @Composable
-actual fun InkSurface(layer: InkLayer, modifier: Modifier) {}
+actual fun InkSurface(layer: InkLayer, modifier: Modifier) = Unit

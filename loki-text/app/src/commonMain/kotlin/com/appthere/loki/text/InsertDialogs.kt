@@ -51,7 +51,10 @@ fun dialogParams(dialog: InsertDialog, values: Map<String, String>): JsonObject?
     val out = buildJsonObject {
         for (f in dialog.fields) {
             val v = values[f.key].orEmpty().trim()
-            if (v.isEmpty()) { if (f.required) return null; continue }
+            if (v.isEmpty()) {
+                if (f.required) return null
+                continue
+            }
             if (f.key in NUMERIC_KEYS) {
                 val n = v.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f } ?: return null
                 put(f.key, n)

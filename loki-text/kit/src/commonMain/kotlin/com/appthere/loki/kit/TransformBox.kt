@@ -151,10 +151,10 @@ class TransformBox(val corners: List<Offset>, val hit: Float = if (isTouchPlatfo
 
         /**
          * The corners of an axis-aligned box (top-left, top-right, bottom-right, bottom-left) after
-         * dragging handle [g] from [start] to [now]: the opposite handle stays put, or the centre with
+         * dragging handle [g] to [now]: the opposite handle stays put, or the centre with
          * [fromCenter] (Alt); [keepAspect] (Shift) scales both ways together. Never degenerate.
          */
-        fun scaled(c: List<Offset>, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List<Offset> {
+        fun scaled(c: List<Offset>, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List<Offset> {
             val x0 = c[0].x; val y0 = c[0].y; val x1 = c[2].x; val y1 = c[2].y
             val cx = (x0 + x1) / 2; val cy = (y0 + y1) / 2
             val ax = when (g) { BoxGrab.TopLeft, BoxGrab.BottomLeft, BoxGrab.Left -> -1; BoxGrab.TopRight, BoxGrab.BottomRight, BoxGrab.Right -> 1; else -> 0 }

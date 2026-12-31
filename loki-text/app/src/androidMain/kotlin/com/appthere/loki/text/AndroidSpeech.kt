@@ -23,7 +23,8 @@ private class AndroidSpeech(context: android.content.Context) : Speech {
     // A named class: in an object expression, Kotlin 2.2 still warns that onError overrides a deprecated method though
     // it is marked deprecated (#229).
     private inner class Progress : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) {}
+        // Only the end of an utterance matters here.
+        override fun onStart(utteranceId: String?) = Unit
         override fun onDone(utteranceId: String?) {
             val w = waiting ?: return
             if (w.first == utteranceId) { waiting = null; w.second() }

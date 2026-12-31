@@ -5,6 +5,9 @@ package com.appthere.loki.kit
  * it: only what they use. On the JVM (Android and the desktop) it is `java.io.File` itself; iOS has its own.
  */
 expect class LocalFile(pathname: String) {
+    // detekt reads an expect constructor's parameters as unused properties, but it has no body to use them in: each
+    // platform's actual constructor does (`java.io.File` on the JVM, PosixFiles.kt on iOS).
+    @Suppress("UnusedPrivateProperty")
     constructor(parent: LocalFile, child: String)
 
     fun getName(): String

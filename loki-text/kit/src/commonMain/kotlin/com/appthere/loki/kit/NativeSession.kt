@@ -54,6 +54,7 @@ fun EngineTransport.borrowed(): EngineTransport {
     return object : EngineTransport {
         override fun callRaw(method: String, paramsJson: String?): String = owner.callRaw(method, paramsJson)
 
-        override fun close() {}
+        // Borrowed: the owner closes it.
+        override fun close() = Unit
     }
 }

@@ -12,32 +12,32 @@ class TransformBoxTest {
 
     @Test
     fun aCornerScalesAboutTheOppositeOne() {
-        val r = TransformBox.scaled(box, BoxGrab.BottomRight, Offset(300f, 200f), Offset(500f, 300f), keepAspect = false, fromCenter = false)
+        val r = TransformBox.scaled(box, BoxGrab.BottomRight, Offset(500f, 300f), keepAspect = false, fromCenter = false)
         assertTrue(near(r[0], Offset(100f, 100f)) && near(r[2], Offset(500f, 300f)), "$r")
     }
 
     @Test
     fun anEdgeScalesOneWayOnly() {
-        val r = TransformBox.scaled(box, BoxGrab.Right, Offset(300f, 150f), Offset(500f, 190f), keepAspect = false, fromCenter = false)
+        val r = TransformBox.scaled(box, BoxGrab.Right, Offset(500f, 190f), keepAspect = false, fromCenter = false)
         assertTrue(near(r[1], Offset(500f, 100f)) && near(r[2], Offset(500f, 200f)), "height must not change: $r")
     }
 
     @Test
     fun shiftKeepsTheAspectAndAltScalesFromTheCentre() {
-        val s = TransformBox.scaled(box, BoxGrab.BottomRight, Offset(300f, 200f), Offset(500f, 210f), keepAspect = true, fromCenter = false)
+        val s = TransformBox.scaled(box, BoxGrab.BottomRight, Offset(500f, 210f), keepAspect = true, fromCenter = false)
         assertEquals(2f, (s[1].x - s[0].x) / 200f, 1e-3f)
         assertEquals(2f, (s[2].y - s[1].y) / 100f, 1e-3f)
-        val a = TransformBox.scaled(box, BoxGrab.Right, Offset(300f, 150f), Offset(400f, 150f), keepAspect = false, fromCenter = true)
+        val a = TransformBox.scaled(box, BoxGrab.Right, Offset(400f, 150f), keepAspect = false, fromCenter = true)
         assertTrue(near(a[0], Offset(0f, 100f)) && near(a[1], Offset(400f, 100f)), "centre stays at x=200: $a")
     }
 
     @Test
     fun draggingPastTheOppositeSideFlipsInsteadOfBreaking() {
-        val r = TransformBox.scaled(box, BoxGrab.Right, Offset(300f, 150f), Offset(50f, 150f), keepAspect = false, fromCenter = false)
+        val r = TransformBox.scaled(box, BoxGrab.Right, Offset(50f, 150f), keepAspect = false, fromCenter = false)
         assertTrue(r.all { it.x.isFinite() && it.y.isFinite() }, "$r")
         assertTrue(r[1].x < r[0].x, "flipped: $r")
         // A degenerate drag (the handle on its own fixed side) stays finite.
-        val d = TransformBox.scaled(box, BoxGrab.Right, Offset(300f, 150f), Offset(100f, 150f), keepAspect = false, fromCenter = false)
+        val d = TransformBox.scaled(box, BoxGrab.Right, Offset(100f, 150f), keepAspect = false, fromCenter = false)
         assertTrue(d.all { it.x.isFinite() }, "$d")
     }
 

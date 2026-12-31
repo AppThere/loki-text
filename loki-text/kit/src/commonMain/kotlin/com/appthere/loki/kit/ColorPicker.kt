@@ -125,7 +125,10 @@ fun ColorPickerDialog(title: String, initial: Color?, onPick: (Color?) -> Unit, 
         sat = hsv[1]; value = hsv[2]
         if (!keepHex) hex = hexOf(c)
     }
-    fun done(c: Color?) { if (c != null) RecentColors.add(c); onPick(c) }
+    fun done(c: Color?) {
+        if (c != null) RecentColors.add(c)
+        onPick(c)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
