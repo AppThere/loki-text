@@ -182,8 +182,11 @@ fun parseLayoutState(e: JsonElement?): LayoutState {
     )
 }
 
+/** How far apart two numbers may be and still count as the same after the engine's rounding. */
+private const val ROUNDING_SLACK = 0.01f
+
 /** Is [value] (in points or a multiple) the one the engine reports, give or take rounding? */
-fun sameNumber(a: Float?, b: Float): Boolean = a != null && abs(a - b) < 0.01f
+fun sameNumber(a: Float?, b: Float): Boolean = a != null && abs(a - b) < ROUNDING_SLACK
 
 fun parseCommandState(state: JsonElement): CommandState {
     val o = state as? JsonObject ?: return CommandState.EMPTY
@@ -200,6 +203,12 @@ fun parseCommandState(state: JsonElement): CommandState {
         insertKeyOvertype = (o["insertKeyOvertype"] as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull == true,
     )
 }
+
+/** A cell's sides, in the order its margins are given: top, left, bottom, right. */
+private const val CELL_SIDES = 4
+
+/** A new table's cell margins, in points: none above and below, 0.075 inch at the sides. */
+private val DEFAULT_CELL_MARGINS = listOf(0f, 5.4f, 0f, 5.4f)
 
 /**
  * The table at the caret, as the Table Design and Table Layout tabs show it: its style, the Table
@@ -229,7 +238,7 @@ data class TableState(
     /** `top`, `center` or `bottom`. */
     val valign: String = "top",
     /** Default cell margins in points: top, left, bottom, right. */
-    val cellMargins: List<Float> = listOf(0f, 5.4f, 0f, 5.4f),
+    val cellMargins: List<Float> = DEFAULT_CELL_MARGINS,
     val altTitle: String = "",
     val altText: String = "",
 )
@@ -259,7 +268,7 @@ fun parseTableState(e: JsonElement?): TableState? {
         cellWidth = p("cellWidth")?.floatOrNull?.takeIf { it.isFinite() },
         valign = p("valign")?.contentOrNull ?: "top",
         cellMargins = (o["cellMargins"] as? JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.floatOrNull?.takeIf { f -> f.isFinite() } }
-            ?.takeIf { it.size == 4 } ?: listOf(0f, 5.4f, 0f, 5.4f),
+            ?.takeIf { it.size == CELL_SIDES } ?: DEFAULT_CELL_MARGINS,
         altTitle = p("altTitle")?.contentOrNull.orEmpty(),
         altText = p("altText")?.contentOrNull.orEmpty(),
     )
@@ -351,8 +360,13 @@ fun parseStyles(manage: JsonElement): List<StylePreview> = (manage as? JsonArray
     )
 }
 
+/** `RRGGBB`: six hexadecimal digits, read as an opaque colour. */
+private const val HEX_DIGITS = 6
+private const val HEX = 16
+private const val OPAQUE = 0xFF000000.toInt()
+
 /** `RRGGBB` as a colour, or null when it isn't one. */
-private fun hexColor(hex: String?): Color? = hex?.takeIf { it.length == 6 }?.toIntOrNull(16)?.let { Color(0xFF000000.toInt() or it) }
+private fun hexColor(hex: String?): Color? = hex?.takeIf { it.length == HEX_DIGITS }?.toIntOrNull(HEX)?.let { Color(OPAQUE or it) }
 
 /** One style, drawn the way it looks, with its name; click applies it. */
 @Composable
@@ -516,7 +530,7 @@ fun parsePictureState(e: JsonElement?): PictureState? {
     return PictureState(
         width = p("width")?.floatOrNull?.takeIf { it.isFinite() && it > 0f },
         height = p("height")?.floatOrNull?.takeIf { it.isFinite() && it > 0f },
-        crop = crop?.takeIf { it.size == 4 } ?: listOf(0f, 0f, 0f, 0f),
+        crop = crop?.takeIf { it.size == CROP_SIDES } ?: listOf(0f, 0f, 0f, 0f),
         alt = p("alt")?.contentOrNull.orEmpty(),
         title = p("title")?.contentOrNull.orEmpty(),
         decorative = p("decorative")?.booleanOrNull == true,

@@ -31,7 +31,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Points in an inch, and centimetres in an inch. */
-private const val POINTS_PER_INCH = 72f
+internal const val POINTS_PER_INCH = 72f
 private const val CM_PER_INCH = 2.54f
 
 /** A measurement unit for the dialog's lengths; the engine always works in points. */
@@ -40,15 +40,15 @@ internal enum class LengthUnit(val label: String, val pt: Float) {
 }
 
 /** A new document's page: US Letter, 8.5 by 11 inches, with inch margins, in points. */
-private const val LETTER_WIDTH = 612f
+internal const val LETTER_WIDTH = 612f
 private const val LETTER_HEIGHT = 792f
-private const val DEFAULT_MARGIN = POINTS_PER_INCH
+internal const val DEFAULT_MARGIN = POINTS_PER_INCH
 
 /** How near a size must be to a standard one to take its name, in points. */
 private const val PAPER_MATCH = 0.5f
 
 /** The smallest change in a length that counts, in points. */
-private const val LENGTH_CHANGE = 0.01f
+internal const val LENGTH_CHANGE = 0.01f
 
 /** The longest length the dialog takes, in its unit. */
 private const val MAX_LENGTH = 100_000f

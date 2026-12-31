@@ -62,7 +62,19 @@ class FrameRect(val x: Float, val y: Float, val w: Float, val h: Float, val rota
 
 internal fun ObjectFrame.rect() = FrameRect(x, y, w, h, rotation)
 
-private fun rad(deg: Float) = deg * (PI.toFloat() / 180f)
+/** Degrees in a half turn and a full turn, and a quarter turn: atan2 counts from the right, a frame's turn from straight up. */
+private const val HALF_TURN = 180f
+private const val FULL_TURN = 360f
+private const val QUARTER_TURN = 90f
+
+/** A turn snaps to the nearest multiple of [ROTATION_SNAP] degrees when it is within [ROTATION_SNAP_REACH] of it. */
+private const val ROTATION_SNAP = 15f
+private const val ROTATION_SNAP_REACH = 3f
+
+private fun rad(deg: Float) = deg * (PI.toFloat() / HALF_TURN)
+
+/** [deg] as a turn from 0 up to 360. */
+private fun wrapDegrees(deg: Float) = ((deg % FULL_TURN) + FULL_TURN) % FULL_TURN
 
 /** [v] turned clockwise by [deg] (y points down on a page, so that is a standard rotation). */
 internal fun rotateVec(v: Offset, deg: Float): Offset {
@@ -109,10 +121,9 @@ internal fun resizeFrame(f: FrameRect, h: FrameHandle, dx: Float, dy: Float, kee
  */
 internal fun rotationFor(f: FrameRect, px: Float, py: Float): Float {
     if (!px.isFinite() || !py.isFinite()) return f.rotation
-    var deg = atan2(py - f.cy, px - f.cx) * (180f / PI.toFloat()) + 90f
-    deg = ((deg % 360f) + 360f) % 360f
-    val snapped = (deg / 15f).roundToInt() * 15f
-    return (if (kotlin.math.abs(snapped - deg) <= 3f) snapped else deg).let { ((it % 360f) + 360f) % 360f }
+    val deg = wrapDegrees(atan2(py - f.cy, px - f.cx) * (HALF_TURN / PI.toFloat()) + QUARTER_TURN)
+    val snapped = (deg / ROTATION_SNAP).roundToInt() * ROTATION_SNAP
+    return wrapDegrees(if (kotlin.math.abs(snapped - deg) <= ROTATION_SNAP_REACH) snapped else deg)
 }
 
 /** The id the Crop button runs: crop handles on the selected picture, on or off. */
@@ -121,6 +132,12 @@ internal const val CROP_MODE = "app.cropMode"
 /** The most of one axis a crop may take: the two sides keep at least 5% of the picture between them. */
 private const val MAX_CROP_AXIS = 0.95f
 
+/** The least of each axis a crop leaves showing. */
+private const val MIN_SHOWN = 1f - MAX_CROP_AXIS
+
+/** A crop's sides: left, top, right and bottom. */
+internal const val CROP_SIDES = 4
+
 /**
  * `picture.crop` for a crop handle [h] dragged from the picture's frame [from] to [to] (the visible part, as
  * [resizeFrame] moves the dragged side), given its crop now ([crop]: left, top, right, bottom as fractions of the
@@ -128,10 +145,10 @@ private const val MAX_CROP_AXIS = 0.95f
  * gives back what was cropped, never more. The new display size keeps the picture's scale. Null when nothing changed.
  */
 internal fun cropDragParams(from: FrameRect, to: FrameRect, h: FrameHandle, crop: List<Float>): JsonObject? {
-    if (crop.size != 4 || from.w <= 0f || from.h <= 0f) return null
+    if (crop.size != CROP_SIDES || from.w <= 0f || from.h <= 0f) return null
     val (l, t, r, b) = crop
-    val shownX = (1f - l - r).coerceAtLeast(0.05f)
-    val shownY = (1f - t - b).coerceAtLeast(0.05f)
+    val shownX = (1f - l - r).coerceAtLeast(MIN_SHOWN)
+    val shownY = (1f - t - b).coerceAtLeast(MIN_SHOWN)
     // Points trimmed (positive) or given back (negative) on each side.
     val trimX = from.w - to.w
     val trimY = from.h - to.h

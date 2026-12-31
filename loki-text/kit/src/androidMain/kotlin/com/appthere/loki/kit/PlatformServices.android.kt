@@ -17,14 +17,21 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
+/** An `rgba` pixel's bytes, in order. */
+private const val RGBA_BYTES = 4
+private const val ALPHA_BYTE = 3
+
+/** How long a print job's file is kept, in milliseconds: an hour. */
+private const val PRINT_FILE_KEEP_MS = 60L * 60 * 1000
+
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
     val px = IntArray(width * height) { i ->
-        val o = i * 4
-        val r = rgba[o].toInt() and 0xFF
-        val g = rgba[o + 1].toInt() and 0xFF
-        val b = rgba[o + 2].toInt() and 0xFF
-        val a = rgba[o + 3].toInt() and 0xFF
-        (a shl 24) or (r shl 16) or (g shl 8) or b
+        val o = i * RGBA_BYTES
+        val r = rgba[o].toInt() and CHANNEL_MASK
+        val g = rgba[o + 1].toInt() and CHANNEL_MASK
+        val b = rgba[o + 2].toInt() and CHANNEL_MASK
+        val a = rgba[o + ALPHA_BYTE].toInt() and CHANNEL_MASK
+        (a shl ALPHA_SHIFT) or (r shl RED_SHIFT) or (g shl GREEN_SHIFT) or b
     }
     return Bitmap.createBitmap(px, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
@@ -33,7 +40,7 @@ actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBit
 actual fun printJobPath(): String {
     val dir = File((HostActivity.current?.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: ".")), "print").apply { mkdirs() }
     // Spooled jobs are done with their file long before an hour has passed.
-    val stale = System.currentTimeMillis() - 60 * 60 * 1000
+    val stale = System.currentTimeMillis() - PRINT_FILE_KEEP_MS
     dir.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
     return File(dir, "job-${System.nanoTime()}.pdf").path
 }
