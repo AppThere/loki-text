@@ -46,6 +46,7 @@ style:
   MagicNumber:
     # Composable functions give their sizes, weights and colours in place.
     ignoreAnnotated: ['Composable']
+    ignorePropertyDeclaration: true
   WildcardImport:
     # The app takes the whole kit, its own library, in one import.
     excludeImports: ['java.util.*', 'com.appthere.loki.kit.*']

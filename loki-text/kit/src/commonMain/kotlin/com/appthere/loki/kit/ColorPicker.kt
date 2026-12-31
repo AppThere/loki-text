@@ -50,50 +50,80 @@ import kotlin.math.roundToInt
 // colour's hex to type or paste, a palette to start from and the colours picked lately. The same on
 // a phone, a tablet and a desktop; everything is drawn in code.
 
+/** Degrees round the colour wheel. */
+private const val FULL_TURN = 360f
+
+/** The wheel in six sixty-degree parts: red to yellow, yellow to green, and on round to magenta and red. */
+private const val SEXTANTS = 6
+private const val SEXTANT = FULL_TURN / SEXTANTS
+
+/** Where green and blue sit on the wheel, in sextants from red. */
+private const val GREEN_AT = 2f
+private const val BLUE_AT = 4f
+
 /** [c] as hue (0..360), saturation and value (0..1). A grey keeps hue 0. */
 fun hsvOf(c: Color): FloatArray {
     val r = c.red; val g = c.green; val b = c.blue
     val max = maxOf(r, g, b); val min = minOf(r, g, b); val d = max - min
-    val h = when {
+    val sextant = when {
         d == 0f -> 0f
-        max == r -> 60f * (((g - b) / d) % 6f)
-        max == g -> 60f * ((b - r) / d + 2f)
-        else -> 60f * ((r - g) / d + 4f)
+        max == r -> ((g - b) / d) % SEXTANTS
+        max == g -> (b - r) / d + GREEN_AT
+        else -> (r - g) / d + BLUE_AT
     }
-    return floatArrayOf(if (h < 0f) h + 360f else h, if (max == 0f) 0f else d / max, max)
+    val h = SEXTANT * sextant
+    return floatArrayOf(if (h < 0f) h + FULL_TURN else h, if (max == 0f) 0f else d / max, max)
 }
 
 /** The opaque colour of hue [h] (degrees), saturation [s] and value [v] (0..1). */
 fun colorOfHsv(h: Float, s: Float, v: Float): Color {
-    val hh = ((h % 360f) + 360f) % 360f
+    val hh = ((h % FULL_TURN) + FULL_TURN) % FULL_TURN
     val sc = s.coerceIn(0f, 1f); val vc = v.coerceIn(0f, 1f)
-    val c = vc * sc; val x = c * (1f - abs((hh / 60f) % 2f - 1f)); val m = vc - c
-    val (r, g, b) = when {
-        hh < 60f -> Triple(c, x, 0f); hh < 120f -> Triple(x, c, 0f); hh < 180f -> Triple(0f, c, x)
-        hh < 240f -> Triple(0f, x, c); hh < 300f -> Triple(x, 0f, c); else -> Triple(c, 0f, x)
-    }
+    val c = vc * sc; val x = c * (1f - abs((hh / SEXTANT) % 2f - 1f)); val m = vc - c
+    // Each sextant has one channel full (c), one rising or falling (x) and one off.
+    val parts = listOf(Triple(c, x, 0f), Triple(x, c, 0f), Triple(0f, c, x), Triple(0f, x, c), Triple(x, 0f, c), Triple(c, 0f, x))
+    val (r, g, b) = parts[(hh / SEXTANT).toInt().coerceIn(0, SEXTANTS - 1)]
     return Color(r + m, g + m, b + m)
 }
 
+/** A channel's largest value in `#rrggbb`. */
+private const val CHANNEL_MAX = 255f
+
+private const val HEX = 16
+
+/** `rrggbb` and its short form `rgb`, which doubles each digit. */
+private const val HEX_DIGITS = 6
+private const val SHORT_HEX_DIGITS = 3
+
+private const val OPAQUE = 0xFF000000
+
 /** `#rrggbb` of [c] (its alpha is left out). */
 fun hexOf(c: Color): String {
-    fun h(v: Float) = (v.coerceIn(0f, 1f) * 255f).roundToInt().toString(16).padStart(2, '0')
+    fun h(v: Float) = (v.coerceIn(0f, 1f) * CHANNEL_MAX).roundToInt().toString(HEX).padStart(2, '0')
     return "#" + h(c.red) + h(c.green) + h(c.blue)
 }
 
 /** A colour from `rrggbb` or `rgb`, with or without the `#`; null for anything else. */
 fun parseHex(text: String): Color? {
     val h = text.trim().removePrefix("#")
-    val full = when (h.length) { 6 -> h; 3 -> h.map { "$it$it" }.joinToString(""); else -> return null }
+    val full = when (h.length) { HEX_DIGITS -> h; SHORT_HEX_DIGITS -> h.map { "$it$it" }.joinToString(""); else -> return null }
     if (!full.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
-    return Color(0xFF000000 or full.toLong(16))
+    return Color(OPAQUE or full.toLong(HEX))
 }
+
+/** Colours in a row of the palette: greys from white to black, or twelve hues round the wheel. */
+private const val PALETTE_COLUMNS = 12
 
 /** The starting palette: a row of greys, then twelve hues in five tones, light to dark. */
 val PALETTE: List<List<Color>> = buildList {
-    add(List(12) { i -> val v = 1f - i / 11f; Color(v, v, v) })
-    for ((s, v) in listOf(0.3f to 1f, 0.6f to 1f, 1f to 1f, 1f to 0.7f, 1f to 0.4f)) add(List(12) { i -> colorOfHsv(i * 30f, s, v) })
+    add(List(PALETTE_COLUMNS) { i -> val v = 1f - i / (PALETTE_COLUMNS - 1f); Color(v, v, v) })
+    for ((s, v) in listOf(0.3f to 1f, 0.6f to 1f, 1f to 1f, 1f to 0.7f, 1f to 0.4f)) {
+        add(List(PALETTE_COLUMNS) { i -> colorOfHsv(i * FULL_TURN / PALETTE_COLUMNS, s, v) })
+    }
 }
+
+/** How many colours picked lately the dialog keeps: one row of the palette. */
+private const val RECENT_COLORS = PALETTE_COLUMNS
 
 /** The colours picked lately, newest first, for this run of the app. */
 object RecentColors {
@@ -102,7 +132,7 @@ object RecentColors {
         val opaque = c.copy(alpha = 1f)
         colors.removeAll { hexOf(it) == hexOf(opaque) }
         colors.add(0, opaque)
-        while (colors.size > 12) colors.removeAt(colors.lastIndex)
+        while (colors.size > RECENT_COLORS) colors.removeAt(colors.lastIndex)
     }
 }
 

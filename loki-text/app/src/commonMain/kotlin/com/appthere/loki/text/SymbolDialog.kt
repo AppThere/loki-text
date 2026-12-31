@@ -62,31 +62,68 @@ internal val SYMBOL_SUBSETS = listOf(
     SymbolSubset("Dingbats", 0x2701, 0x27BF),
 )
 
+/** The first code point above the Basic Multilingual Plane, which takes a surrogate pair. */
+private const val FIRST_SUPPLEMENTARY = 0x10000
+
+/** The last code point Unicode has. */
+private const val LAST_CODE_POINT = 0x10FFFF
+
+/** Bits a surrogate pair's high half carries; the low half carries the rest. */
+private const val LOW_SURROGATE_BITS = 10
+
+/** The bits of a supplementary code point that go in the low surrogate. */
+private const val LOW_SURROGATE_MASK = 0x3FF
+
+/** The longest code a person types for a character (six hex digits reach [LAST_CODE_POINT]). */
+private const val MAX_CODE_DIGITS = 6
+
+/** Code labels have at least four hex digits, as `U+00A9`. */
+private const val LABEL_DIGITS = 4
+
+private const val HEX = 16
+
+/** The soft hyphen, which shows as nothing. */
+private const val SOFT_HYPHEN = 0xAD
+
+/** Control characters: C0 below the space, then delete and C1. */
+private const val FIRST_PRINTABLE = 0x20
+private val C1_CONTROLS = 0x7F..0x9F
+
+private val SURROGATES = Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code
+
+/** The surrogates and then the private-use area, which a symbol grid leaves out. */
+private val NOT_LISTED = Char.MIN_SURROGATE.code..0xF8FF
+
 /** The code points of [s] that are characters (the surrogate and private-use areas are not listed). */
-internal fun subsetCodePoints(s: SymbolSubset): List<Int> = (s.first..s.last).filter { it !in 0xD800..0xF8FF && it != 0xAD }
+internal fun subsetCodePoints(s: SymbolSubset): List<Int> = (s.first..s.last).filter { it !in NOT_LISTED && it != SOFT_HYPHEN }
 
 /** [cp] as a string, with a surrogate pair above the Basic Multilingual Plane; null for what is not a character. */
 internal fun codePointText(cp: Int): String? {
-    if (cp < 0x20 || cp in 0x7F..0x9F || cp in 0xD800..0xDFFF || cp > 0x10FFFF) return null
-    if (cp < 0x10000) return cp.toChar().toString()
-    val v = cp - 0x10000
-    return charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
+    if (cp !in FIRST_PRINTABLE..LAST_CODE_POINT || cp in C1_CONTROLS || cp in SURROGATES) return null
+    if (cp < FIRST_SUPPLEMENTARY) return cp.toChar().toString()
+    val v = cp - FIRST_SUPPLEMENTARY
+    val high = Char.MIN_HIGH_SURROGATE.code + (v shr LOW_SURROGATE_BITS)
+    val low = Char.MIN_LOW_SURROGATE.code + (v and LOW_SURROGATE_MASK)
+    return charArrayOf(high.toChar(), low.toChar()).concatToString()
 }
 
 /** A character code as typed (`00A9`, `U+00A9`, `0x2014`) to its code point; null for one that is not a character. */
 internal fun parseCharCode(text: String): Int? {
     val t = text.trim().uppercase().removePrefix("U+").removePrefix("0X")
-    if (t.isEmpty() || t.length > 6) return null
-    return t.toIntOrNull(16)?.takeIf { codePointText(it) != null }
+    if (t.isEmpty() || t.length > MAX_CODE_DIGITS) return null
+    return t.toIntOrNull(HEX)?.takeIf { codePointText(it) != null }
 }
 
 /** `U+00A9` for a code point. */
-internal fun charCodeLabel(cp: Int): String = "U+" + cp.toString(16).uppercase().padStart(4, '0')
+internal fun charCodeLabel(cp: Int): String = "U+" + cp.toString(HEX).uppercase().padStart(LABEL_DIGITS, '0')
 
 /** The first code point of [s], which is one character. */
 internal fun firstCodePoint(s: String): Int? {
     val c = s.firstOrNull() ?: return null
-    if (c.isHighSurrogate() && s.length > 1 && s[1].isLowSurrogate()) return 0x10000 + ((c.code - 0xD800) shl 10) + (s[1].code - 0xDC00)
+    if (c.isHighSurrogate() && s.length > 1 && s[1].isLowSurrogate()) {
+        val high = c.code - Char.MIN_HIGH_SURROGATE.code
+        return FIRST_SUPPLEMENTARY + (high shl LOW_SURROGATE_BITS) + (s[1].code - Char.MIN_LOW_SURROGATE.code)
+    }
     return c.code
 }
 

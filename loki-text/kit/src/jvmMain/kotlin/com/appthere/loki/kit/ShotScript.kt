@@ -13,6 +13,28 @@ import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 
+/** How long one frame takes while the scene runs on its own, in milliseconds. */
+private const val FRAME_MS = 30L
+
+/** `wait` with no time, and the pause after a key, click or drag for the app to settle, in milliseconds. */
+private const val DEFAULT_WAIT_MS = 1500L
+private const val SETTLE_MS = 400L
+
+/** How long a click holds the button down, in milliseconds. */
+private const val CLICK_HOLD_MS = 60L
+
+/** The moves a drag makes, and the moves and the pause between them of a pen or finger stroke. */
+private const val DRAG_STEPS = 10
+private const val STROKE_STEPS = 20
+private const val STROKE_STEP_MS = 15L
+
+/** A stroke's pressure: light at touch-down and lift, firmer by this much through the middle. */
+private const val LIGHT_PRESSURE = 0.25f
+private const val PRESSURE_RISE = 0.75f
+
+/** `pen=x0,y0,x1,y1,eraser`: the field after the two points that turns the pen over. */
+private const val POINT_FIELDS = 4
+
 /**
  * Draws an app off screen and saves PNGs into [dir], so its layout can be looked at with no
  * display, device or emulator. [script] is steps separated by `;`:
@@ -40,7 +62,7 @@ fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
         val end = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < end) {
             s.render(System.nanoTime())
-            Thread.sleep(30)
+            Thread.sleep(FRAME_MS)
         }
     }
     try {
@@ -54,7 +76,7 @@ fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
                     density = arg.substringAfter('@', "1").toFloat()
                     scene = ImageComposeScene((w * density).toInt(), (h * density).toInt(), Density(density)) { content() }
                 }
-                "wait" -> pump(arg.toLongOrNull() ?: 1500)
+                "wait" -> pump(arg.toLongOrNull() ?: DEFAULT_WAIT_MS)
                 "shot" -> scene?.let { s ->
                     val png = s.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG) ?: error("no image for $arg")
                     File(dir, arg).writeBytes(png.bytes)
@@ -65,46 +87,47 @@ fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
                     for (type in listOf(androidx.compose.ui.input.key.KeyEventType.KeyDown, androidx.compose.ui.input.key.KeyEventType.KeyUp)) {
                         s.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(c.key, type, isCtrlPressed = c.ctrl || c.mod && !controlApart, isMetaPressed = c.mod && controlApart, isAltPressed = c.alt, isShiftPressed = c.shift))
                     }
-                    pump(400)
+                    pump(SETTLE_MS)
                 }
                 "click" -> scene?.let { s ->
                     val (x, y) = arg.split(',').map { it.trim().toFloat() * density }
                     s.sendPointerEvent(PointerEventType.Move, Offset(x, y))
                     s.sendPointerEvent(PointerEventType.Press, Offset(x, y))
-                    pump(60)
+                    pump(CLICK_HOLD_MS)
                     s.sendPointerEvent(PointerEventType.Release, Offset(x, y))
-                    pump(400)
+                    pump(SETTLE_MS)
                 }
                 "drag" -> scene?.let { s ->
-                    val v = arg.split(',').map { it.trim().toFloat() * density }
+                    val (x0, y0, x1, y1) = arg.split(',').map { it.trim().toFloat() * density }
                     val held = PointerButtons(isPrimaryPressed = true)
-                    s.sendPointerEvent(PointerEventType.Move, Offset(v[0], v[1]))
-                    s.sendPointerEvent(PointerEventType.Press, Offset(v[0], v[1]), buttons = held)
-                    for (i in 1..10) {
-                        s.sendPointerEvent(PointerEventType.Move, Offset(v[0] + (v[2] - v[0]) * i / 10f, v[1] + (v[3] - v[1]) * i / 10f), buttons = held)
-                        pump(30)
+                    s.sendPointerEvent(PointerEventType.Move, Offset(x0, y0))
+                    s.sendPointerEvent(PointerEventType.Press, Offset(x0, y0), buttons = held)
+                    for (i in 1..DRAG_STEPS) {
+                        val f = i.toFloat() / DRAG_STEPS
+                        s.sendPointerEvent(PointerEventType.Move, Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), buttons = held)
+                        pump(FRAME_MS)
                     }
-                    s.sendPointerEvent(PointerEventType.Release, Offset(v[2], v[3]))
-                    pump(400)
+                    s.sendPointerEvent(PointerEventType.Release, Offset(x1, y1))
+                    pump(SETTLE_MS)
                 }
                 "pen", "finger" -> scene?.let { s ->
                     val parts = arg.split(',').map { it.trim() }
-                    val v = parts.take(4).map { it.toFloat() * density }
+                    val (x0, y0, x1, y1) = parts.take(POINT_FIELDS).map { it.toFloat() * density }
                     val type = when {
                         name == "finger" -> PointerType.Touch
-                        parts.getOrNull(4) == "eraser" -> PointerType.Eraser
+                        parts.getOrNull(POINT_FIELDS) == "eraser" -> PointerType.Eraser
                         else -> PointerType.Stylus
                     }
                     val id = PointerId(1)
-                    fun at(i: Int) = Offset(v[0] + (v[2] - v[0]) * i / 20f, v[1] + (v[3] - v[1]) * i / 20f)
+                    fun at(i: Int) = (i.toFloat() / STROKE_STEPS).let { f -> Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) }
                     // A light touch-down, firmer through the middle, lighter again at the lift.
-                    fun pressure(i: Int) = 0.25f + 0.75f * kotlin.math.sin(Math.PI * i / 20.0).toFloat()
+                    fun pressure(i: Int) = LIGHT_PRESSURE + PRESSURE_RISE * kotlin.math.sin(Math.PI * i / STROKE_STEPS).toFloat()
                     fun send(t: PointerEventType, i: Int, pressed: Boolean) =
                         s.sendPointerEvent(t, listOf(ComposeScenePointer(id, at(i), pressed, type, pressure(i))))
                     send(PointerEventType.Press, 0, true)
-                    for (i in 1..20) { send(PointerEventType.Move, i, true); pump(15) }
-                    send(PointerEventType.Release, 20, false)
-                    pump(400)
+                    for (i in 1..STROKE_STEPS) { send(PointerEventType.Move, i, true); pump(STROKE_STEP_MS) }
+                    send(PointerEventType.Release, STROKE_STEPS, false)
+                    pump(SETTLE_MS)
                 }
                 else -> error("unknown step `$step`")
             }
