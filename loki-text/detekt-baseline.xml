@@ -7,16 +7,12 @@
     <ID>ComplexCondition:App.kt$initialPath != null &amp;&amp; templateOfRequest(initialPath) == null &amp;&amp; placeholder == null &amp;&amp; document != null</ID>
     <ID>ComplexCondition:App.kt$restoredWindow &amp;&amp; !opening &amp;&amp; !telling &amp;&amp; !recoveryOffered &amp;&amp; recovery.copies.isNotEmpty()</ID>
     <ID>ComplexCondition:App.kt$untitledNumber == null &amp;&amp; document != null &amp;&amp; document != placeholder &amp;&amp; !start &amp;&amp; viewRestored &amp;&amp; !opening</ID>
-    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$!zoom.isFinite() || zoom &lt;= 0f || !pan.x.isFinite() || !pan.y.isFinite()</ID>
-    <ID>ComplexCondition:ArtCanvas.kt$CanvasView$viewport.width &lt;= 0f || viewport.height &lt;= 0f || page.width &lt;= 0f || page.height &lt;= 0f</ID>
     <ID>ComplexCondition:ArtCanvas.kt$page != null &amp;&amp; view.viewport.width &gt; 0f &amp;&amp; (view.fittedTo == null || view.fittedTo?.size != page.size)</ID>
     <ID>ComplexCondition:ArtCanvas.kt$stroke == null &amp;&amp; (panning != null || (panner != null &amp;&amp; panner.previousPressed.not()))</ID>
     <ID>ComplexCondition:ChangeTip.kt$(e.type != PointerEventType.Move &amp;&amp; e.type != PointerEventType.Enter) || c.type == PointerType.Touch || c.pressed</ID>
     <ID>ComplexCondition:Engine.kt$x == null || y == null || w == null || h == null || w &lt;= 0f || h &lt;= 0f</ID>
-    <ID>ComplexCondition:ImeBridge.kt$comp != null &amp;&amp; comp.start &gt;= a &amp;&amp; comp.end &lt;= t.length &amp;&amp; !comp.collapsed</ID>
     <ID>ComplexCondition:ImeInput.kt$p &gt; 0 &amp;&amp; p &lt; prev.length &amp;&amp; prev[p].isLowSurrogate() &amp;&amp; prev[p - 1].isHighSurrogate()</ID>
     <ID>ComplexCondition:Keys.kt$apple &amp;&amp; e.isCtrlPressed &amp;&amp; !e.isMetaPressed &amp;&amp; !e.isAltPressed</ID>
-    <ID>ComplexCondition:LaneTimeline.kt$at.x &lt; 0f || at.y &lt; 0f || width &lt; 4f || size.height - at.y &lt; 4f</ID>
     <ID>ComplexCondition:MiniToolbar.kt$!(r.left.isFinite() &amp;&amp; r.top.isFinite() &amp;&amp; r.right.isFinite() &amp;&amp; r.bottom.isFinite())</ID>
     <ID>ComplexCondition:MiniToolbar.kt$!viewport.left.isFinite() || !viewport.top.isFinite() || viewport.width &lt;= 0f || viewport.height &lt;= 0f</ID>
     <ID>ComplexCondition:MiniToolbar.kt$nums.any { !it.isFinite() } || viewportW &lt;= 0f || viewportH &lt;= 0f || barW &lt;= 0f || barH &lt;= 0f</ID>
@@ -67,12 +63,9 @@
     <ID>CyclomaticComplexMethod:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:SidePanes.kt$fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent</ID>
     <ID>CyclomaticComplexMethod:StylesDialog.kt$internal fun styleChanges(id: String, start: StyleForm, now: StyleForm): JsonObject?</ID>
-    <ID>CyclomaticComplexMethod:SvgPath.kt$fun svgPath(d: String, map: (Double, Double) -&gt; Offset, maxPoints: Int = 200_000): Path</ID>
     <ID>CyclomaticComplexMethod:TableDialogs.kt$internal fun propertiesParams(before: TablePropsForm, after: TablePropsForm): JsonObject?</ID>
     <ID>CyclomaticComplexMethod:TableRibbon.kt$@Composable fun TableLayoutGroup(group: String, items: List&lt;RibbonItem&gt;, env: RibbonEnv)</ID>
     <ID>CyclomaticComplexMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
-    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox$fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null)</ID>
-    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>LongMethod:AllCommandsDialog.kt$@Composable fun AllCommandsDialog( commands: List&lt;CommandInfo&gt;, profile: CommandProfile, initialSection: String?, /** Commands that can't run now, with the reason shown under each. */ disabled: Map&lt;String, String&gt;, /** Toggles that are on, shown ticked. */ on: Set&lt;String&gt;, /** Draws a command's icon, or nothing when it has none. */ icon: @Composable (id: String) -&gt; Unit, /** The order of a section's groups, as a rank per group name; groups it gives the same rank keep the engine's order. */ groupRank: (section: String, group: String) -&gt; Int = { _, _ -&gt; 0 }, onRun: (String) -&gt; Unit, onOptions: (String) -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
     <ID>LongMethod:App.kt$@Composable private fun AppContent( closeRequest: Int = 0, onClose: () -&gt; Unit = {}, /** A document to open at start (a new window opened for a file). */ initialPath: String? = null, /** Opens a document (a path, or null for a new one) in a new window; null where the platform has only one. */ onNewWindow: ((String?) -&gt; Unit)? = null, /** Set when the app draws the window's title bar (desktop on a JetBrains Runtime); null for a native one. */ titleBar: TitleBarConfig? = null, /** Set where the platform has a menu bar (macOS): it shows this window's commands, so the in-window menu button goes. */ menuBridge: MenuBridge? = null, /** Show the start screen (recent documents, New, Open) first; false for a window opened for a document or a new one. */ startScreen: Boolean = false, /** What the platform does with windows (full screen, switching, arranging); null where it does none of it. */ windowHost: WindowHost? = null, /** The screen's own density, which the pages are drawn at whatever the interface size. */ pageDensity: Density, restoredWindow: Boolean, pickFailure: MutableState&lt;String?&gt;, )</ID>
     <ID>LongMethod:ArtCanvas.kt$@Composable fun ArtCanvas( page: Rect?, image: ImageBitmap?, view: CanvasView, onInput: (CanvasInput) -&gt; Unit, modifier: Modifier = Modifier, panTool: Boolean = false, /** * Whether a finger pressed at this document point belongs to the tool even after a pen has been * seen (the handles of a selection's box): such a finger drags the handle instead of panning. */ claimsTouch: (x: Double, y: Double) -&gt; Boolean = { _, _ -&gt; false }, overlay: DrawScope.(CanvasView) -&gt; Unit = {}, )</ID>
@@ -99,18 +92,14 @@
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:ChangeTip.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:ColorPicker.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:LaneTimeline.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:MiniToolbar.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:PageImages.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:PagePlan.kt$PageStrips$for</ID>
     <ID>LoopWithTooManyJumpStatements:PageView.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:Ruler.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:SvgPath.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:TransformBox.kt$TransformBox$for</ID>
     <ID>NestedBlockDepth:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
     <ID>NestedBlockDepth:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
-    <ID>NestedBlockDepth:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
   </CurrentIssues>
 </SmellBaseline>

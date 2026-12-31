@@ -45,8 +45,8 @@ fun imeStep(value: TextFieldValue, wasComposing: Boolean): ImeStep {
     val t = value.text
     val a = IME_ANCHOR.length
     if (t.length < a) return ImeStep(listOf(ImeAction.Backspace(a - t.length)), anchored())
-    val comp = value.composition
-    if (comp != null && comp.start >= a && comp.end <= t.length && !comp.collapsed) {
+    val comp = value.composition?.takeIf { it.start >= a && it.end <= t.length && !it.collapsed }
+    if (comp != null) {
         val prefix = t.substring(a, comp.start)
         val composing = t.substring(comp.start, comp.end)
         val cursor = (value.selection.end - comp.start).coerceIn(0, composing.length)
