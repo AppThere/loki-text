@@ -123,49 +123,60 @@ internal fun textUnit(clicks: Int, ctrl: Boolean, shift: Boolean): String? = whe
  * selecting drag at its first move.
  */
 internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel<Offset>) {
-    val k = p.pxPerPt
     val probe = probe(p)
     val spot = probe.spot
     when (spot.kind) {
-        "resize" -> {
-            if (p.clicks >= 2) { exec("table.fitColumn", clickAtParams(p)); moves.awaitRelease(); return }
-            // The columns take their new widths as the border moves; the drag's own command, on release, is the one undo step.
-            val to = dragLive(p, moves) { m -> preview("table.resizeDrag", resizeDragParams(p, m.x / k, m.y / k)) } ?: return
-            exec("table.resizeDrag", resizeDragParams(p, to.x / k, to.y / k))
-        }
-        "handle" -> {
-            // A movable table goes where the pointer is as it moves; it is placed for good on release.
-            val to = if (spot.movable) dragLive(p, moves) { m -> preview("table.moveDrag", moveDragParams(p, m.x / k, m.y / k)) } else dragLine(p, moves)
-            if (to != null && spot.movable) exec("table.moveDrag", moveDragParams(p, to.x / k, to.y / k)) else exec("table.selectAt", selectAtParams(p))
-        }
+        "resize" -> resizeGesture(p, moves)
+        "handle" -> handleGesture(p, spot.movable, moves)
         "insertRow", "insertColumn" -> { exec("table.insertAt", clickAtParams(p)); moves.awaitRelease() }
-        "column", "row", "cell" -> {
-            // Beside a row, a triple-click or Ctrl+click is the selection bar's: the whole document.
-            val wholeDocument = p.clicks >= TRIPLE_CLICK || p.ctrl
-            if (spot.kind == "row" && !p.shift && wholeDocument) { exec("select.all", buildJsonObject { put("whole", true) }); moves.awaitRelease(); return }
-            exec("table.selectAt", selectAtParams(p))
-            selecting(true)
-            var sent = p.down
-            for (m in moves) {
-                if (abs(m.x - sent.x) / k < DRAG_MIN_PT && abs(m.y - sent.y) / k < DRAG_MIN_PT) continue
-                sent = m
-                exec("table.selectAt", selectAtParams(p, m.x / k, m.y / k))
-            }
-            selecting(false)
-            // A double-click along a cell's left edge selects its row, as in Word.
-            if (spot.kind == "cell" && p.clicks == 2) exec("table.selectRow")
-            selectionStrokeFinished()
-        }
+        "column", "row", "cell" -> cellGesture(p, spot.kind, moves)
         else -> textGesture(p, probe.hit, moves)
     }
 }
 
-/** Follows a drag from the press, drawing a line; the place it ended, or null when it never left the press. */
+/** A press on a column border: a double-click fits the column, a drag gives it a new width. */
+private suspend fun MouseHost.resizeGesture(p: MousePress, moves: ReceiveChannel<Offset>) {
+    val k = p.pxPerPt
+    if (p.clicks >= 2) { exec("table.fitColumn", clickAtParams(p)); moves.awaitRelease(); return }
+    // The columns take their new widths as the border moves; the drag's own command, on release, is the one undo step.
+    val to = dragLive(p, moves) { m -> preview("table.resizeDrag", resizeDragParams(p, m.x / k, m.y / k)) } ?: return
+    exec("table.resizeDrag", resizeDragParams(p, to.x / k, to.y / k))
+}
+
+/** A press on a table's handle: a drag moves a movable table, anything else selects the table. */
+private suspend fun MouseHost.handleGesture(p: MousePress, movable: Boolean, moves: ReceiveChannel<Offset>) {
+    val k = p.pxPerPt
+    // A movable table goes where the pointer is as it moves; it is placed for good on release.
+    val to = if (movable) dragLive(p, moves) { m -> preview("table.moveDrag", moveDragParams(p, m.x / k, m.y / k)) } else dragLine(p, moves)
+    if (to != null && movable) exec("table.moveDrag", moveDragParams(p, to.x / k, to.y / k)) else exec("table.selectAt", selectAtParams(p))
+}
+
+/** A press beside a column, row or cell: selects it, and a drag grows the selection across the table. */
+private suspend fun MouseHost.cellGesture(p: MousePress, kind: String, moves: ReceiveChannel<Offset>) {
+    val k = p.pxPerPt
+    // Beside a row, a triple-click or Ctrl+click is the selection bar's: the whole document.
+    val wholeDocument = p.clicks >= TRIPLE_CLICK || p.ctrl
+    if (kind == "row" && !p.shift && wholeDocument) { exec("select.all", buildJsonObject { put("whole", true) }); moves.awaitRelease(); return }
+    exec("table.selectAt", selectAtParams(p))
+    selecting(true)
+    var sent = p.down
+    for (m in moves) {
+        if (abs(m.x - sent.x) / k < DRAG_MIN_PT && abs(m.y - sent.y) / k < DRAG_MIN_PT) continue
+        sent = m
+        exec("table.selectAt", selectAtParams(p, m.x / k, m.y / k))
+    }
+    selecting(false)
+    // A double-click along a cell's left edge selects its row, as in Word.
+    if (kind == "cell" && p.clicks == 2) exec("table.selectRow")
+    selectionStrokeFinished()
+}
+
 /** Waits for the press to end, the moves meaning nothing: the channel closes on release. */
 private suspend fun ReceiveChannel<Offset>.awaitRelease() {
     for (ignored in this) continue
 }
 
+/** Follows a drag from the press, drawing a line; the place it ended, or null when it never left the press. */
 private suspend fun MouseHost.dragLine(p: MousePress, moves: ReceiveChannel<Offset>): Offset? {
     var last: Offset? = null
     for (m in moves) { last = m; guide(p.page, p.down, m) }
@@ -200,35 +211,46 @@ private suspend fun MouseHost.dragLive(p: MousePress, moves: ReceiveChannel<Offs
 
 /** A press that is not on a table: the selection bar, Alt+drag, and drags that grow the selection by units. */
 private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel<Offset>) {
+    when {
+        at.bar != null && !p.alt && !p.shift -> barGesture(p, at.bar, moves)
+        p.alt && !p.shift && !p.ctrl -> blockGesture(p, moves)
+        else -> unitGesture(p, moves)
+    }
+}
+
+/** The selection bar: a click selects the line, more clicks the paragraph and the document; a drag grows it by lines. */
+private suspend fun MouseHost.barGesture(p: MousePress, bar: JsonElement, moves: ReceiveChannel<Offset>) {
     val k = p.pxPerPt
-    // The selection bar: a click selects the line, more clicks the paragraph and the document; a drag grows it by lines.
-    if (at.bar != null && !p.alt && !p.shift) {
-        val unit = barUnit(p.clicks, p.ctrl)
-        exec("caret.set", buildJsonObject { put("pos", at.bar) })
-        val r = exec(if (unit == "document") "select.all" else "select.$unit", if (unit == "document") buildJsonObject { put("whole", true) } else JsonObject(emptyMap()))
-        val (start, end) = r.field("anchor") to r.field("focus")
-        selecting(true)
-        if (start != null && end != null && unit != "document") for (m in moves) {
-            // Lines grow line by line wherever the pointer is across; a paragraph from the text position.
-            val h = hit(p.page, m.x / k, m.y / k)
-            val pos = (if (unit == "line") h.line else h.pos) ?: continue
-            exec("select.dragUnit", dragUnitParams(unit, start, end, pos))
-        } else moves.awaitRelease()
-        selecting(false)
-        selectionStrokeFinished()
-        return
+    val unit = barUnit(p.clicks, p.ctrl)
+    exec("caret.set", buildJsonObject { put("pos", bar) })
+    val r = exec(if (unit == "document") "select.all" else "select.$unit", if (unit == "document") buildJsonObject { put("whole", true) } else JsonObject(emptyMap()))
+    val (start, end) = r.field("anchor") to r.field("focus")
+    selecting(true)
+    if (start != null && end != null && unit != "document") for (m in moves) {
+        // Lines grow line by line wherever the pointer is across; a paragraph from the text position.
+        val h = hit(p.page, m.x / k, m.y / k)
+        val pos = (if (unit == "line") h.line else h.pos) ?: continue
+        exec("select.dragUnit", dragUnitParams(unit, start, end, pos))
+    } else moves.awaitRelease()
+    selecting(false)
+    selectionStrokeFinished()
+}
+
+/** Alt+drag: a block of text between the press and the pointer. */
+private suspend fun MouseHost.blockGesture(p: MousePress, moves: ReceiveChannel<Offset>) {
+    val k = p.pxPerPt
+    var started = false
+    for (m in moves) {
+        if (!started) { started = true; selecting(true); setCaret(p.page, p.down, k, false) }
+        exec("select.column", columnParams(p.page, p.down, m, k))
     }
-    // Alt+drag: a block of text between the press and the pointer.
-    if (p.alt && !p.shift && !p.ctrl) {
-        var started = false
-        for (m in moves) {
-            if (!started) { started = true; selecting(true); setCaret(p.page, p.down, k, false) }
-            exec("select.column", columnParams(p.page, p.down, m, k))
-        }
-        selecting(false)
-        if (started) selectionStrokeFinished()
-        return
-    }
+    selecting(false)
+    if (started) selectionStrokeFinished()
+}
+
+/** A plain press, or one with clicks or Shift: selects as the pointer moves. */
+private suspend fun MouseHost.unitGesture(p: MousePress, moves: ReceiveChannel<Offset>) {
+    val k = p.pxPerPt
     // A press with clicks selects a unit at once (a drag from it grows by whole units); a plain press selects by its first move.
     val unit = textUnit(p.clicks, p.ctrl, p.shift)
     var start: JsonElement? = null

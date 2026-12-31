@@ -230,11 +230,15 @@ internal val CUSTOMIZE_COMMANDS = setOf("tools.customizeRibbon", "tools.customiz
 /** Quick-access buttons above the ribbon until the engine's toolbar list has been read: command ids with no parameters. */
 private val QUICK_ACCESS = listOf(Triple("Undo", "edit.undo", "Mod+Z"), Triple("Redo", "edit.redo", "Mod+Y"))
 
+/** Commands whose ids start so can change the document's styles, so the style gallery looks again after them. */
+private val STYLE_COMMAND_PREFIXES = listOf("styles.", "file.", "design.", "tools.")
+
 /**
  * Walking skeleton: a text box feeds `text.insert`, Bold runs `format.bold`, and the page the Rust
  * engine laid out and rasterised is shown below. The real UI (ribbon, pane, caret, selection)
  * builds on the same three calls: execute, inspect, renderPage.
  */
+
 @Composable
 fun App(
     closeRequest: Int = 0,
@@ -803,7 +807,7 @@ private fun AppContent(
         }
         // It ran: deleting many comments at once says how many went (#104), as from the ribbon.
         deletedManySummary(c.id, params, result)?.let { status = it }
-        if (c.id.startsWith("styles.") || c.id.startsWith("file.") || c.id.startsWith("design.") || c.id.startsWith("tools.")) stylesRevision++
+        if (STYLE_COMMAND_PREFIXES.any { c.id.startsWith(it) }) stylesRevision++
         // The failure has its dialog; a result beside it would read as success.
         if (showResult && !copyFailed && showsResult(c, result)) commandResult = c to result
         return null
@@ -841,9 +845,11 @@ private fun AppContent(
     // for a template keeps the number its blank document took: the template's replaces it.)
     var placeholder by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(document, docPath, start, viewRestored, opening) {
-        if (initialPath != null && templateOfRequest(initialPath) == null && placeholder == null && document != null) placeholder = document
+        val openingFile = initialPath != null && templateOfRequest(initialPath) == null
+        if (openingFile && placeholder == null && document != null) placeholder = document
+        val settledBlank = document != null && document != placeholder && !start && viewRestored && !opening
         if (docPath != null) untitledNumber = null
-        else if (untitledNumber == null && document != null && document != placeholder && !start && viewRestored && !opening) {
+        else if (untitledNumber == null && settledBlank) {
             untitledNumber = UntitledNumbers.next()
         }
     }
@@ -1779,7 +1785,8 @@ private fun AppContent(
         // After what the window has to say about its document: the offer would cover it.
         val telling = saveFailure != null || openFailure != null || passwordAsk != null
         LaunchedEffect(recovery.copies.isNotEmpty(), opening, telling) {
-            if (restoredWindow && !opening && !telling && !recoveryOffered && recovery.copies.isNotEmpty()) {
+            val toOffer = restoredWindow && !recoveryOffered && recovery.copies.isNotEmpty()
+            if (toOffer && !opening && !telling) {
                 recoveryOffered = true
                 // The start screen lists them itself.
                 if (!start) recoverDialog = true
@@ -2059,7 +2066,9 @@ private fun AppContent(
         // Esc leaves Focus and Full Screen view, as their bar's button does.
         if (screen.immersive && e.key == Key.Escape && e.type == KeyEventType.KeyDown) { screen.exitCommand?.let { send(it, JsonObject(emptyMap())) }; return@onKeyEvent true }
         // The desktop's keys for Collapse the Ribbon: Ctrl+F1, and on a Mac, which keeps that, Command+Option+R.
-        if (e.type == KeyEventType.KeyDown && (e.key == Key.F1 && e.isCtrlPressed || menuBridge != null && e.key == Key.R && e.isMetaPressed && e.isAltPressed)) {
+        val macCollapse = menuBridge != null && e.key == Key.R && e.isMetaPressed && e.isAltPressed
+        val collapseKey = e.key == Key.F1 && e.isCtrlPressed || macCollapse
+        if (e.type == KeyEventType.KeyDown && collapseKey) {
             RibbonCollapse.set(!RibbonCollapse.collapsed)
             return@onKeyEvent true
         }

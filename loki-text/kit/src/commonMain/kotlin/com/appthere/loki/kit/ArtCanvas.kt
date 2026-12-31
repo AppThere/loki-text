@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -101,6 +102,12 @@ class CanvasInput(val phase: CanvasPhase, val points: List<CanvasPoint>, val dev
 
 /** The canvas zooms from 1 % to 6400 % of a document unit per pixel. */
 private const val MIN_ZOOM = 0.01f
+
+/** How much one step of the wheel zooms with Ctrl or Command held, as an exponent. */
+private const val WHEEL_ZOOM_RATE = 0.12f
+
+/** How far one step of the wheel pans, in pixels. */
+private const val WHEEL_PAN_PX = 40f
 private const val MAX_ZOOM = 64f
 
 /** How the document sits in the canvas: [zoom] screen pixels per document unit, [pan] the screen position of the document's origin. */
@@ -188,6 +195,110 @@ private fun deviceOf(t: PointerType): InputDevice = when (t) {
 }
 
 /**
+ * Turns the pointer events of one [ArtCanvas] into navigation and [CanvasInput]: the wheel, pinches and pans move [view],
+ * and strokes go to [input]. [penSeen] turns on palm rejection once a pen has touched the canvas.
+ */
+private class CanvasPointers(
+    private val view: CanvasView,
+    private val input: () -> (CanvasInput) -> Unit,
+    private val claims: () -> (Double, Double) -> Boolean,
+    private val handPans: () -> Boolean,
+    private val penSeen: MutableState<Boolean>,
+) {
+    private var stroke: PointerId? = null
+    private var strokeDevice = InputDevice.Mouse
+    private var panning: PointerId? = null
+    private var lastPan = Offset.Zero
+
+    fun handle(e: PointerEvent) {
+        val km = e.keyboardModifiers
+        // A touch screen has no Shift or Alt: the options bar's chips stand in for them.
+        val mods = CanvasMods(km.isShiftPressed || TouchModifiers.shift, km.isAltPressed || TouchModifiers.alt, km.isCtrlPressed || km.isMetaPressed)
+        if (e.type == PointerEventType.Scroll) { scroll(e, mods); return }
+        if (e.changes.any { it.type == PointerType.Stylus || it.type == PointerType.Eraser }) penSeen.value = true
+        if (pinch(e, mods) || pan(e)) return
+        for (c in e.changes) change(e, c, mods)
+    }
+
+    private fun point(e: PointerEvent, c: PointerInputChange, pos: Offset = c.position, pose: PenPose? = penPose(e, c)): CanvasPoint {
+        val (x, y) = view.toDoc(pos)
+        val pen = c.type == PointerType.Stylus || c.type == PointerType.Eraser
+        return CanvasPoint(x, y, if (pen) c.pressure.coerceIn(0f, 1f) else 1f, pose?.tiltX, pose?.tiltY, pose?.rotation, c.uptimeMillis)
+    }
+
+    /** Whether the tool claims a finger pressed at [c]'s place. */
+    private fun claimed(c: PointerInputChange) = view.toDoc(c.position).let { (x, y) -> claims()(x, y) }
+
+    private fun scroll(e: PointerEvent, mods: CanvasMods) {
+        val c = e.changes.firstOrNull() ?: return
+        val d = c.scrollDelta
+        if (mods.command) view.zoomBy(exp(-d.y * WHEEL_ZOOM_RATE), c.position) else view.panBy(Offset(-d.x * WHEEL_PAN_PX, -d.y * WHEEL_PAN_PX))
+        c.consume()
+    }
+
+    /** Two fingers (or more): pan and pinch. A finger stroke that just began is taken back. */
+    private fun pinch(e: PointerEvent, mods: CanvasMods): Boolean {
+        if (stroke != null && strokeDevice != InputDevice.Touch) return false
+        val touches = e.changes.filter { it.type == PointerType.Touch && it.pressed }
+        if (touches.size < 2) return false
+        if (stroke != null) { input()(CanvasInput(CanvasPhase.Cancel, emptyList(), InputDevice.Touch, mods)); stroke = null }
+        panning = null
+        val zoom = e.calculateZoom(); val pan = e.calculatePan(); val centroid = e.calculateCentroid()
+        if (zoom != 1f && centroid.isSpecified()) view.zoomBy(zoom, centroid)
+        view.panBy(pan)
+        e.changes.forEach { it.consume() }
+        return true
+    }
+
+    /** Pan: the Hand tool, a middle-button drag, or one finger once a pen has been seen. */
+    private fun pan(e: PointerEvent): Boolean {
+        val panner = e.changes.firstOrNull { c ->
+            c.pressed && (handPans() || e.buttons.isTertiaryPressed || (c.type == PointerType.Touch && penSeen.value && !(c.previousPressed.not() && claimed(c))))
+        }
+        val panStarts = panner != null && panner.previousPressed.not()
+        if (stroke != null || (panning == null && !panStarts)) return false
+        val c = (e.changes.firstOrNull { it.id == panning } ?: panner)?.takeIf { it.pressed }
+        if (c == null) { panning = null; return false }
+        if (panning == null) { panning = c.id; lastPan = c.position } else { view.panBy(c.position - lastPan); lastPan = c.position }
+        c.consume()
+        return true
+    }
+
+    private fun change(e: PointerEvent, c: PointerInputChange, mods: CanvasMods) {
+        val device = deviceOf(c.type)
+        // While a pen is down, nothing else draws.
+        if (stroke != null && c.id != stroke) { c.consume(); return }
+        val pose = penPose(e, c)
+        val barrel = pose?.barrel == true
+        when {
+            stroke == null && c.pressed && !c.previousPressed -> begin(e, c, device, mods, pose)
+            c.id == stroke && c.pressed -> {
+                // Every sample the platform batched since the last frame, then this one.
+                val pts = c.historical.map { h -> point(e, c, h.position, pose) } + point(e, c, pose = pose)
+                input()(CanvasInput(CanvasPhase.Drag, pts, device, mods, barrel))
+                c.consume()
+            }
+            c.id == stroke && !c.pressed -> {
+                input()(CanvasInput(CanvasPhase.Up, listOf(point(e, c, pose = pose)), device, mods, barrel))
+                stroke = null
+                c.consume()
+            }
+            stroke == null && !c.pressed && e.type == PointerEventType.Move && device != InputDevice.Touch ->
+                input()(CanvasInput(CanvasPhase.Hover, listOf(point(e, c, pose = pose)), device, mods, barrel))
+        }
+    }
+
+    /** A press that starts a stroke, unless it is a finger after a pen or a mouse button other than the primary one. */
+    private fun begin(e: PointerEvent, c: PointerInputChange, device: InputDevice, mods: CanvasMods, pose: PenPose?) {
+        if (device == InputDevice.Touch && penSeen.value && !claimed(c)) return
+        if (device == InputDevice.Mouse && !e.buttons.isPrimaryPressed) return
+        stroke = c.id; strokeDevice = device
+        input()(CanvasInput(CanvasPhase.Down, listOf(point(e, c, pose = pose)), device, mods, pose?.barrel == true))
+        c.consume()
+    }
+}
+
+/**
  * The canvas. [page] is the document's page in document units (an artboard, the image), [image] its
  * picture as last rendered (any resolution: it is scaled to the page), [overlay] what the app draws
  * over it in screen space (selection, the stroke being drawn, a brush cursor). [onInput] gets the
@@ -212,9 +323,9 @@ fun ArtCanvas(
     val input by rememberUpdatedState(onInput)
     val handPans by rememberUpdatedState(panTool)
     // Palm rejection: once a pen has touched this canvas, fingers navigate and never draw.
-    var penSeen by remember { mutableStateOf(false) }
+    val penSeen = remember { mutableStateOf(false) }
     LaunchedEffect(page, view.viewport) {
-        if (page != null && view.viewport.width > 0f && (view.fittedTo == null || view.fittedTo?.size != page.size)) view.fit(page)
+        if (page != null && view.viewport.width > 0f && view.fittedTo?.size != page.size) view.fit(page)
     }
     // Clipped: a page panned or zoomed past the canvas's edges must not paint over the tools, panels and bars around it.
     BoxWithConstraints(modifier.clipToBounds().background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -222,84 +333,8 @@ fun ArtCanvas(
         Canvas(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitPointerEventScope {
-                    var stroke: PointerId? = null
-                    var strokeDevice = InputDevice.Mouse
-                    var panning: PointerId? = null
-                    var lastPan = Offset.Zero
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val km = e.keyboardModifiers
-                        // A touch screen has no Shift or Alt: the options bar's chips stand in for them.
-                        val mods = CanvasMods(km.isShiftPressed || TouchModifiers.shift, km.isAltPressed || TouchModifiers.alt, km.isCtrlPressed || km.isMetaPressed)
-                        fun point(c: PointerInputChange, pos: Offset = c.position, pose: PenPose? = penPose(e, c)): CanvasPoint {
-                            val (x, y) = view.toDoc(pos)
-                            val pen = c.type == PointerType.Stylus || c.type == PointerType.Eraser
-                            return CanvasPoint(x, y, if (pen) c.pressure.coerceIn(0f, 1f) else 1f, pose?.tiltX, pose?.tiltY, pose?.rotation, c.uptimeMillis)
-                        }
-                        if (e.type == PointerEventType.Scroll) {
-                            val c = e.changes.firstOrNull() ?: continue
-                            val d = c.scrollDelta
-                            if (mods.command) view.zoomBy(exp(-d.y * 0.12f), c.position) else view.panBy(Offset(-d.x * 40f, -d.y * 40f))
-                            c.consume()
-                            continue
-                        }
-                        val pens = e.changes.filter { it.type == PointerType.Stylus || it.type == PointerType.Eraser }
-                        if (pens.isNotEmpty()) penSeen = true
-                        val touches = e.changes.filter { it.type == PointerType.Touch && it.pressed }
-                        // Two fingers (or more): pan and pinch. A finger stroke that just began is taken back.
-                        if (stroke == null || strokeDevice == InputDevice.Touch) {
-                            if (touches.size >= 2) {
-                                if (stroke != null) { input(CanvasInput(CanvasPhase.Cancel, emptyList(), InputDevice.Touch, mods)); stroke = null }
-                                panning = null
-                                val zoom = e.calculateZoom(); val pan = e.calculatePan(); val centroid = e.calculateCentroid()
-                                if (zoom != 1f && centroid.isSpecified()) view.zoomBy(zoom, centroid)
-                                view.panBy(pan)
-                                e.changes.forEach { it.consume() }
-                                continue
-                            }
-                        }
-                        // Pan: the Hand tool, a middle-button drag, or one finger once a pen has been seen.
-                        val panner = e.changes.firstOrNull { c ->
-                            c.pressed && (handPans || e.buttons.isTertiaryPressed || (c.type == PointerType.Touch && penSeen && !(c.previousPressed.not() && view.toDoc(c.position).let { (x, y) -> claims(x, y) })))
-                        }
-                        if (stroke == null && (panning != null || (panner != null && panner.previousPressed.not()))) {
-                            val c = e.changes.firstOrNull { it.id == panning } ?: panner
-                            if (c != null && c.pressed) {
-                                if (panning == null) { panning = c.id; lastPan = c.position } else { view.panBy(c.position - lastPan); lastPan = c.position }
-                                c.consume()
-                                continue
-                            } else panning = null
-                        }
-                        for (c in e.changes) {
-                            val device = deviceOf(c.type)
-                            // While a pen is down, nothing else draws.
-                            if (stroke != null && c.id != stroke) { c.consume(); continue }
-                            val pose = penPose(e, c)
-                            val barrel = pose?.barrel == true
-                            when {
-                                stroke == null && c.pressed && !c.previousPressed -> {
-                                    if (device == InputDevice.Touch && penSeen && !view.toDoc(c.position).let { (x, y) -> claims(x, y) }) continue
-                                    if (device == InputDevice.Mouse && !e.buttons.isPrimaryPressed) continue
-                                    stroke = c.id; strokeDevice = device
-                                    input(CanvasInput(CanvasPhase.Down, listOf(point(c, pose = pose)), device, mods, barrel))
-                                    c.consume()
-                                }
-                                c.id == stroke && c.pressed -> {
-                                    // Every sample the platform batched since the last frame, then this one.
-                                    val pts = c.historical.map { h -> point(c, h.position, pose) } + point(c, pose = pose)
-                                    input(CanvasInput(CanvasPhase.Drag, pts, device, mods, barrel))
-                                    c.consume()
-                                }
-                                c.id == stroke && !c.pressed -> {
-                                    input(CanvasInput(CanvasPhase.Up, listOf(point(c, pose = pose)), device, mods, barrel))
-                                    stroke = null
-                                    c.consume()
-                                }
-                                stroke == null && !c.pressed && e.type == PointerEventType.Move && device != InputDevice.Touch ->
-                                    input(CanvasInput(CanvasPhase.Hover, listOf(point(c, pose = pose)), device, mods, barrel))
-                            }
-                        }
-                    }
+                    val pointers = CanvasPointers(view, { input }, { claims }, { handPans }, penSeen)
+                    while (true) pointers.handle(awaitPointerEvent())
                 }
             },
         ) {

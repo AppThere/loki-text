@@ -84,48 +84,74 @@ internal class StripNews(
  * scroll under way never throws drawing away, and an edit waits for one strip at most.
  */
 internal suspend fun drawStripsInView(engine: Engine, engineLock: Mutex, shown: ShownPages, news: StripNews) {
-    val pages = shown.pages
-    val publish = shown.publish
-    val panes = shown.panes
-    val gap = shown.gap
-    val outdated = news.outdated
-    val drawFailed = news.drawFailed
-    // A strip the engine can't draw is left blank, not asked for again until there is a new picture of the pages.
-    val failed = HashSet<Strip>()
-    var failedIn = pages().generation
-    snapshotFlow { Triple(pages().generation, panes(), gap()) }.conflate().collect {
-        while (true) {
-            val now = pages()
-            if (now.generation != failedIn) { failed.clear(); failedIn = now.generation }
-            val windows = panes()
-            if (windows.isEmpty()) break
-            val wanted = wantedStrips(now.sizes, windows, gap())
-            val keep = wanted.toHashSet()
-            if (now.strips.keys.any { it !in keep }) publish(now.with(now.strips.filterKeys { it in keep }))
-            val next = wanted.firstOrNull { it !in pages().strips && it !in failed } ?: break
-            var stale = false
-            var failure: Throwable? = null
-            val bitmap = engineLock.withLock {
-                // A new picture may have been published while waiting for the engine.
-                if (pages().generation != now.generation) null
-                else withContext(Dispatchers.Default) {
-                    runCatching {
-                        // An edit not yet published has already laid the document out again: its rows are not these pages'.
-                        if (engine.layoutId() != now.layoutId) { stale = true; null } else engine.drawStrip(next, now.scale)
-                    }.getOrElse { failure = it; null }
-                }
-            }
-            val after = pages()
-            if (after.generation != now.generation) break
-            // Usually a redraw is already on its way; asking covers a change that nothing else announced.
-            if (stale) { outdated(); break }
-            if (bitmap == null) {
-                failed.add(next)
-                drawFailed(failure)
-            } else publish(after.with(after.strips + (next to bitmap)))
-        }
+    val drawer = StripDrawer(engine, engineLock, shown, news)
+    snapshotFlow { Triple(shown.pages().generation, shown.panes(), shown.gap()) }.conflate().collect {
+        while (drawer.drawNext()) continue
     }
 }
+
+/** Draws the strips the panes show, one at a time, for [drawStripsInView]. */
+private class StripDrawer(
+    private val engine: Engine,
+    private val engineLock: Mutex,
+    private val shown: ShownPages,
+    private val news: StripNews,
+) {
+    // A strip the engine can't draw is left blank, not asked for again until there is a new picture of the pages.
+    private val failed = HashSet<Strip>()
+    private var failedIn = shown.pages().generation
+
+    /** Draws the next strip the panes want; false when there is nothing to draw now, or the pages changed under it. */
+    suspend fun drawNext(): Boolean {
+        val now = shown.pages()
+        if (now.generation != failedIn) { failed.clear(); failedIn = now.generation }
+        val next = nextWanted(now) ?: return false
+        val drawn = draw(now, next)
+        val after = shown.pages()
+        return after.generation == now.generation && keep(after, next, drawn)
+    }
+
+    /** Lets go of strips the panes no longer show; the first one they want that isn't drawn yet. */
+    private fun nextWanted(now: DrawnPages): Strip? {
+        val windows = shown.panes()
+        if (windows.isEmpty()) return null
+        val wanted = wantedStrips(now.sizes, windows, shown.gap())
+        val keep = wanted.toHashSet()
+        if (now.strips.keys.any { it !in keep }) shown.publish(now.with(now.strips.filterKeys { it in keep }))
+        return wanted.firstOrNull { it !in shown.pages().strips && it !in failed }
+    }
+
+    private suspend fun draw(now: DrawnPages, next: Strip): DrawnStrip {
+        var stale = false
+        var failure: Throwable? = null
+        val bitmap = engineLock.withLock {
+            // A new picture may have been published while waiting for the engine.
+            if (shown.pages().generation != now.generation) null
+            else withContext(Dispatchers.Default) {
+                runCatching {
+                    // An edit not yet published has already laid the document out again: its rows are not these pages'.
+                    if (engine.layoutId() != now.layoutId) { stale = true; null } else engine.drawStrip(next, now.scale)
+                }.getOrElse { failure = it; null }
+            }
+        }
+        return DrawnStrip(bitmap, stale, failure)
+    }
+
+    /** Publishes [drawn] on [after], or notes that it failed; false when the pages are out of date. */
+    private fun keep(after: DrawnPages, next: Strip, drawn: DrawnStrip): Boolean {
+        // Usually a redraw is already on its way; asking covers a change that nothing else announced.
+        if (drawn.stale) { news.outdated(); return false }
+        val bitmap = drawn.bitmap
+        if (bitmap == null) {
+            failed.add(next)
+            news.drawFailed(drawn.failure)
+        } else shown.publish(after.with(after.strips + (next to bitmap)))
+        return true
+    }
+}
+
+/** What drawing one strip gave: its picture, or why there is none. */
+private class DrawnStrip(val bitmap: ImageBitmap?, val stale: Boolean, val failure: Throwable?)
 
 /**
  * One page's place in the page area: [size] pixels, with the [strips] drawn so far at their rows. The size is reported

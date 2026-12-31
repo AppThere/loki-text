@@ -50,14 +50,52 @@ private const val POINT_FIELDS = 4
  * It cannot type text: open a prepared document instead. It draws the common code with the desktop's
  * Skia, so it proves layout at a size, not the Android or iOS platform edge.
  */
-@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
 fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
     dir.mkdirs()
     // LOKI_SHOT_TOUCH=1 draws the phone and tablet layout (the touch top bar and menu sheet) on the desktop.
     if (System.getenv("LOKI_SHOT_TOUCH") == "1") isTouchPlatform = true
-    var scene: ImageComposeScene? = null
-    var density = 1f
-    fun pump(ms: Long) {
+    val runner = ShotRunner(dir, content)
+    try {
+        for (step in script.split(';').map { it.trim() }.filter { it.isNotEmpty() }) runner.step(step)
+    } finally {
+        runner.close()
+    }
+}
+
+/** Runs the steps of a [runShotScript] script on one scene at a time. A step that needs a scene does nothing before `size`. */
+@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class)
+private class ShotRunner(private val dir: File, private val content: @Composable () -> Unit) {
+    private var scene: ImageComposeScene? = null
+    private var density = 1f
+
+    fun step(step: String) {
+        val name = step.substringBefore('=')
+        val arg = step.substringAfter('=', "")
+        when (name) {
+            "size" -> size(arg)
+            "wait" -> pump(arg.toLongOrNull() ?: DEFAULT_WAIT_MS)
+            "shot", "key", "click", "drag", "pen", "finger" -> scene?.let { sceneStep(it, name, arg) }
+            else -> error("unknown step `$step`")
+        }
+    }
+
+    /** A step that acts on the scene. */
+    private fun sceneStep(s: ImageComposeScene, name: String, arg: String) {
+        when (name) {
+            "shot" -> shot(s, arg)
+            // A key press and release, as an engine shortcut names it (`key=Cmd+Z`, `key=B`).
+            "key" -> key(s, arg)
+            "click" -> click(s, arg)
+            "drag" -> drag(s, arg)
+            else -> stroke(s, name == "finger", arg)
+        }
+    }
+
+    fun close() {
+        scene?.close()
+    }
+
+    private fun pump(ms: Long) {
         val s = scene ?: return
         val end = System.currentTimeMillis() + ms
         while (System.currentTimeMillis() < end) {
@@ -65,74 +103,68 @@ fun runShotScript(dir: File, script: String, content: @Composable () -> Unit) {
             Thread.sleep(FRAME_MS)
         }
     }
-    try {
-        for (step in script.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
-            val name = step.substringBefore('=')
-            val arg = step.substringAfter('=', "")
-            when (name) {
-                "size" -> {
-                    scene?.close()
-                    val (w, h) = arg.substringBefore('@').split('x').map { it.trim().toInt() }
-                    density = arg.substringAfter('@', "1").toFloat()
-                    scene = ImageComposeScene((w * density).toInt(), (h * density).toInt(), Density(density)) { content() }
-                }
-                "wait" -> pump(arg.toLongOrNull() ?: DEFAULT_WAIT_MS)
-                "shot" -> scene?.let { s ->
-                    val png = s.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG) ?: error("no image for $arg")
-                    File(dir, arg).writeBytes(png.bytes)
-                }
-                // A key press and release, as an engine shortcut names it (`key=Cmd+Z`, `key=B`).
-                "key" -> scene?.let { s ->
-                    val c = parseChord(arg) ?: error("unknown key: $arg")
-                    for (type in listOf(androidx.compose.ui.input.key.KeyEventType.KeyDown, androidx.compose.ui.input.key.KeyEventType.KeyUp)) {
-                        s.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(c.key, type, isCtrlPressed = c.ctrl || c.mod && !controlApart, isMetaPressed = c.mod && controlApart, isAltPressed = c.alt, isShiftPressed = c.shift))
-                    }
-                    pump(SETTLE_MS)
-                }
-                "click" -> scene?.let { s ->
-                    val (x, y) = arg.split(',').map { it.trim().toFloat() * density }
-                    s.sendPointerEvent(PointerEventType.Move, Offset(x, y))
-                    s.sendPointerEvent(PointerEventType.Press, Offset(x, y))
-                    pump(CLICK_HOLD_MS)
-                    s.sendPointerEvent(PointerEventType.Release, Offset(x, y))
-                    pump(SETTLE_MS)
-                }
-                "drag" -> scene?.let { s ->
-                    val (x0, y0, x1, y1) = arg.split(',').map { it.trim().toFloat() * density }
-                    val held = PointerButtons(isPrimaryPressed = true)
-                    s.sendPointerEvent(PointerEventType.Move, Offset(x0, y0))
-                    s.sendPointerEvent(PointerEventType.Press, Offset(x0, y0), buttons = held)
-                    for (i in 1..DRAG_STEPS) {
-                        val f = i.toFloat() / DRAG_STEPS
-                        s.sendPointerEvent(PointerEventType.Move, Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), buttons = held)
-                        pump(FRAME_MS)
-                    }
-                    s.sendPointerEvent(PointerEventType.Release, Offset(x1, y1))
-                    pump(SETTLE_MS)
-                }
-                "pen", "finger" -> scene?.let { s ->
-                    val parts = arg.split(',').map { it.trim() }
-                    val (x0, y0, x1, y1) = parts.take(POINT_FIELDS).map { it.toFloat() * density }
-                    val type = when {
-                        name == "finger" -> PointerType.Touch
-                        parts.getOrNull(POINT_FIELDS) == "eraser" -> PointerType.Eraser
-                        else -> PointerType.Stylus
-                    }
-                    val id = PointerId(1)
-                    fun at(i: Int) = (i.toFloat() / STROKE_STEPS).let { f -> Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) }
-                    // A light touch-down, firmer through the middle, lighter again at the lift.
-                    fun pressure(i: Int) = LIGHT_PRESSURE + PRESSURE_RISE * kotlin.math.sin(Math.PI * i / STROKE_STEPS).toFloat()
-                    fun send(t: PointerEventType, i: Int, pressed: Boolean) =
-                        s.sendPointerEvent(t, listOf(ComposeScenePointer(id, at(i), pressed, type, pressure(i))))
-                    send(PointerEventType.Press, 0, true)
-                    for (i in 1..STROKE_STEPS) { send(PointerEventType.Move, i, true); pump(STROKE_STEP_MS) }
-                    send(PointerEventType.Release, STROKE_STEPS, false)
-                    pump(SETTLE_MS)
-                }
-                else -> error("unknown step `$step`")
-            }
-        }
-    } finally {
+
+    private fun size(arg: String) {
         scene?.close()
+        val (w, h) = arg.substringBefore('@').split('x').map { it.trim().toInt() }
+        density = arg.substringAfter('@', "1").toFloat()
+        scene = ImageComposeScene((w * density).toInt(), (h * density).toInt(), Density(density)) { content() }
+    }
+
+    private fun shot(s: ImageComposeScene, arg: String) {
+        val png = s.render(System.nanoTime()).encodeToData(EncodedImageFormat.PNG) ?: error("no image for $arg")
+        File(dir, arg).writeBytes(png.bytes)
+    }
+
+    private fun key(s: ImageComposeScene, arg: String) {
+        val c = parseChord(arg) ?: error("unknown key: $arg")
+        for (type in listOf(androidx.compose.ui.input.key.KeyEventType.KeyDown, androidx.compose.ui.input.key.KeyEventType.KeyUp)) {
+            s.sendKeyEvent(androidx.compose.ui.input.key.KeyEvent(c.key, type, isCtrlPressed = c.ctrl || c.mod && !controlApart, isMetaPressed = c.mod && controlApart, isAltPressed = c.alt, isShiftPressed = c.shift))
+        }
+        pump(SETTLE_MS)
+    }
+
+    private fun click(s: ImageComposeScene, arg: String) {
+        val (x, y) = arg.split(',').map { it.trim().toFloat() * density }
+        s.sendPointerEvent(PointerEventType.Move, Offset(x, y))
+        s.sendPointerEvent(PointerEventType.Press, Offset(x, y))
+        pump(CLICK_HOLD_MS)
+        s.sendPointerEvent(PointerEventType.Release, Offset(x, y))
+        pump(SETTLE_MS)
+    }
+
+    private fun drag(s: ImageComposeScene, arg: String) {
+        val (x0, y0, x1, y1) = arg.split(',').map { it.trim().toFloat() * density }
+        val held = PointerButtons(isPrimaryPressed = true)
+        s.sendPointerEvent(PointerEventType.Move, Offset(x0, y0))
+        s.sendPointerEvent(PointerEventType.Press, Offset(x0, y0), buttons = held)
+        for (i in 1..DRAG_STEPS) {
+            val f = i.toFloat() / DRAG_STEPS
+            s.sendPointerEvent(PointerEventType.Move, Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f), buttons = held)
+            pump(FRAME_MS)
+        }
+        s.sendPointerEvent(PointerEventType.Release, Offset(x1, y1))
+        pump(SETTLE_MS)
+    }
+
+    /** A pen stroke, or one finger's drag when [finger]. */
+    private fun stroke(s: ImageComposeScene, finger: Boolean, arg: String) {
+        val parts = arg.split(',').map { it.trim() }
+        val (x0, y0, x1, y1) = parts.take(POINT_FIELDS).map { it.toFloat() * density }
+        val type = when {
+            finger -> PointerType.Touch
+            parts.getOrNull(POINT_FIELDS) == "eraser" -> PointerType.Eraser
+            else -> PointerType.Stylus
+        }
+        val id = PointerId(1)
+        fun at(i: Int) = (i.toFloat() / STROKE_STEPS).let { f -> Offset(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f) }
+        // A light touch-down, firmer through the middle, lighter again at the lift.
+        fun pressure(i: Int) = LIGHT_PRESSURE + PRESSURE_RISE * kotlin.math.sin(Math.PI * i / STROKE_STEPS).toFloat()
+        fun send(t: PointerEventType, i: Int, pressed: Boolean) =
+            s.sendPointerEvent(t, listOf(ComposeScenePointer(id, at(i), pressed, type, pressure(i))))
+        send(PointerEventType.Press, 0, true)
+        for (i in 1..STROKE_STEPS) { send(PointerEventType.Move, i, true); pump(STROKE_STEP_MS) }
+        send(PointerEventType.Release, STROKE_STEPS, false)
+        pump(SETTLE_MS)
     }
 }

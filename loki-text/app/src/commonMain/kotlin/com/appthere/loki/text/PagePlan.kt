@@ -25,8 +25,8 @@ internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
     fun stripsToDraw(panes: List<PaneWindow>, budgetBytes: Long): List<Strip> {
         val chosen = LinkedHashSet<Strip>()
         var bytes = 0L
-        for (strip in panes.flatMap { stripsIn(it.top.toLong(), it.top.toLong() + it.height) }) {
-            if (strip in chosen) continue
+        // Filtered as it goes, so a strip two panes share is taken once.
+        for (strip in panes.flatMap { stripsIn(it.top.toLong(), it.top.toLong() + it.height) }.asSequence().filter { it !in chosen }) {
             if (bytes + bytesOf(strip) > PAGE_BYTES_BUDGET) break
             bytes += bytesOf(strip)
             chosen.add(strip)
@@ -37,8 +37,7 @@ internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
             stripsIn(top - pane.height, top).map { it to top - bottomOf(it) } +
                 stripsIn(bottom, bottom + pane.height).map { it to topOf(it) - bottom }
         }
-        for ((strip, _) in ahead.sortedBy { it.second }) {
-            if (strip in chosen) continue
+        for (strip in ahead.sortedBy { it.second }.asSequence().map { it.first }.filter { it !in chosen }) {
             if (bytes + bytesOf(strip) > budgetBytes) break
             bytes += bytesOf(strip)
             chosen.add(strip)

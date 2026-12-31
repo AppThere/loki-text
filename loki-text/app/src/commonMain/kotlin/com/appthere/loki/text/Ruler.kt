@@ -316,8 +316,7 @@ internal fun HorizontalRuler(
         drawRect(paper, Offset(textLeft, 2f), Size((textRight - textLeft).coerceAtLeast(0f), size.height - 4f))
         // Marks closer than a few pixels would be a grey smear: at small zooms only the longer ones are drawn.
         val every = if (9f * pxPerPt >= 5f) 0 else if (36f * pxPerPt >= 5f) 1 else 2
-        for (t in rulerTicks(info)) {
-            if (t.size < every) continue
+        for (t in rulerTicks(info).filter { it.size >= every }) {
             val px = x(t.x)
             if (px < 0f || px > size.width) continue
             if (t.label.isNotEmpty()) {
