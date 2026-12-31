@@ -124,6 +124,9 @@ interface RibbonParts {
     fun NarrowLead(tab: String, sizeClass: SizeClass) {}
 }
 
+/** Whether this gallery has items and sits in [group] of [tab]. */
+private fun RibbonGallery.shownIn(tab: String, group: String) = this.tab == tab && this.group == group && items.isNotEmpty()
+
 /**
  * A gallery on the ribbon, such as the Styles gallery: each item drawn as it looks ([chip]), in the group [group] of
  * [tab]. [items] are (id, name); [current] is the item to mark and keep in view, and [onPick] applies one.
@@ -430,7 +433,7 @@ fun Ribbon(
                         if (drawn) {
                             // Font and size boxes, colour buttons, a large Paste: controls that take a value.
                             parts.Group(tab.name, g)
-                        } else if (gallery != null && tab.name == gallery.tab && g.name == gallery.group && gallery.items.isNotEmpty()) {
+                        } else if (gallery != null && gallery.shownIn(tab.name, g.name)) {
                             // The gallery: each item drawn as it looks. The rest of the group is a menu.
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 // A grid that scrolls vertically, so every item is reachable. The current item is

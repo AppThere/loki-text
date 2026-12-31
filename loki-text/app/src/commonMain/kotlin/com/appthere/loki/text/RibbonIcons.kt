@@ -178,225 +178,229 @@ import com.composables.icons.lucide.ZoomOut
  * icon and appears by name in its group's menu.
  */
 
-private fun iconFor(id: String): ImageVector? = when (id) {
-    "file.open" -> Lucide.FolderOpen
-    "file.new" -> Lucide.FilePlus
-    "file.save" -> Lucide.Save
+/** Each command id with an icon, built only when first drawn. */
+private val ICONS: Map<String, () -> ImageVector> = mapOf(
+    "file.open" to { Lucide.FolderOpen },
+    "file.new" to { Lucide.FilePlus },
+    "file.save" to { Lucide.Save },
     // Save As writes a copy elsewhere, so it gets a different glyph from Save.
-    "file.saveAs" -> Lucide.SaveAll
-    "app.menu" -> Lucide.Menu
-    "file.print" -> Lucide.Printer
+    "file.saveAs" to { Lucide.SaveAll },
+    "app.menu" to { Lucide.Menu },
+    "file.print" to { Lucide.Printer },
     // Not an engine command: the About button in the quick-access toolbar.
-    "app.about" -> Lucide.Info
-    "app.updates" -> Lucide.RefreshCw
-    "edit.paste" -> Lucide.ClipboardPaste
-    "edit.cut" -> Lucide.Scissors
-    "edit.copy" -> Lucide.Copy
-    "edit.findReplace" -> Lucide.Replace
-    "edit.undo" -> Lucide.Undo2
-    "edit.redo" -> Lucide.Redo2
-    "format.bold" -> Lucide.Bold
-    "format.italic" -> Lucide.Italic
-    "format.underline" -> Lucide.Underline
-    "format.strikethrough" -> Lucide.Strikethrough
-    "format.subscript" -> Lucide.Subscript
-    "format.superscript" -> Lucide.Superscript
-    "format.changeCase" -> Lucide.CaseSensitive
-    "para.sort" -> Lucide.ArrowDownAZ
-    "para.borders" -> Lucide.Square
+    "app.about" to { Lucide.Info },
+    "app.updates" to { Lucide.RefreshCw },
+    "edit.paste" to { Lucide.ClipboardPaste },
+    "edit.cut" to { Lucide.Scissors },
+    "edit.copy" to { Lucide.Copy },
+    "edit.findReplace" to { Lucide.Replace },
+    "edit.undo" to { Lucide.Undo2 },
+    "edit.redo" to { Lucide.Redo2 },
+    "format.bold" to { Lucide.Bold },
+    "format.italic" to { Lucide.Italic },
+    "format.underline" to { Lucide.Underline },
+    "format.strikethrough" to { Lucide.Strikethrough },
+    "format.subscript" to { Lucide.Subscript },
+    "format.superscript" to { Lucide.Superscript },
+    "format.changeCase" to { Lucide.CaseSensitive },
+    "para.sort" to { Lucide.ArrowDownAZ },
+    "para.borders" to { Lucide.Square },
     // Not an engine command: the Home tab's two-tap Format Painter button.
-    "app.formatPainter" -> Lucide.Paintbrush
-    "layout.orientation" -> Lucide.RectangleHorizontal
-    "layout.columns" -> Lucide.Columns3
+    "app.formatPainter" to { Lucide.Paintbrush },
+    "layout.orientation" to { Lucide.RectangleHorizontal },
+    "layout.columns" to { Lucide.Columns3 },
     // Not engine commands: the Layout tab's paragraph menus.
-    "app.indentLeft" -> Lucide.ListIndentIncrease
-    "app.indentRight" -> Lucide.ListIndentDecrease
-    "app.spaceBefore" -> Lucide.ChevronsUp
-    "app.spaceAfter" -> Lucide.ChevronsDown
-    "format.clear" -> Lucide.RemoveFormatting
+    "app.indentLeft" to { Lucide.ListIndentIncrease },
+    "app.indentRight" to { Lucide.ListIndentDecrease },
+    "app.spaceBefore" to { Lucide.ChevronsUp },
+    "app.spaceAfter" to { Lucide.ChevronsDown },
+    "format.clear" to { Lucide.RemoveFormatting },
     // Controls with values (colours, spacing): drawn by the Home tab's own widgets, which look these up.
-    "format.color" -> Lucide.Baseline
-    "format.highlight" -> Lucide.Highlighter
-    "para.lineSpacing" -> Lucide.ArrowUpDown
-    "para.shading" -> Lucide.PaintBucket
-    "ui.dropdown" -> Lucide.ChevronDown
-    "format.growFont" -> Lucide.AArrowUp
-    "format.shrinkFont" -> Lucide.AArrowDown
-    "para.bullets" -> Lucide.List
-    "para.numbering" -> Lucide.ListOrdered
-    "para.multilevel" -> Lucide.ListTree
-    "para.outdent" -> Lucide.ListIndentDecrease
-    "para.indent" -> Lucide.ListIndentIncrease
-    "para.alignLeft" -> Lucide.TextAlignStart
-    "para.alignCenter" -> Lucide.TextAlignCenter
-    "para.alignRight" -> Lucide.TextAlignEnd
-    "para.justify" -> Lucide.TextAlignJustify
-    "view.marks" -> Lucide.Pilcrow
-    "insert.pageBreak" -> Lucide.SeparatorHorizontal
-    "text.pageBreak" -> Lucide.SeparatorHorizontal
-    "insert.blankPage" -> Lucide.File
-    "insert.coverPage" -> Lucide.FileText
-    "insert.picture" -> Lucide.Image
-    "insert.textBox" -> Lucide.TextCursorInput
-    "insert.dateTime" -> Lucide.CalendarClock
-    "insert.pageNumber" -> Lucide.Hash
-    "insert.equation" -> Lucide.Sigma
-    "insert.header" -> Lucide.PanelTop
-    "insert.footer" -> Lucide.PanelBottom
-    "link.targets" -> Lucide.Link
-    "insert.removeLink" -> Lucide.Unlink
-    "table.quick" -> Lucide.Table
-    "table.fromText" -> Lucide.Table
-    "picture.removeBackground" -> Lucide.ImageMinus
-    "picture.corrections" -> Lucide.SunMedium
-    "picture.color" -> Lucide.Palette
-    "picture.effects" -> Lucide.WandSparkles
-    "picture.transparency" -> Lucide.Blend
-    "picture.compress" -> Lucide.Shrink
-    "picture.change" -> Lucide.Replace
-    "picture.reset" -> Lucide.RotateCcw
-    "picture.iconColor" -> Lucide.PaintBucket
-    "picture.style" -> Lucide.SquareRoundCorner
-    "picture.border" -> Lucide.Frame
-    "picture.altText" -> Lucide.Accessibility
-    "picture.crop" -> Lucide.Crop
-    "picture.size" -> Lucide.Scaling
-    "app.pictureOriginal" -> Lucide.Maximize
-    "app.pictureHeight" -> Lucide.MoveVertical
-    "app.pictureWidth" -> Lucide.MoveHorizontal
-    "table.draw" -> Lucide.Pencil
-    "table.eraser" -> Lucide.Eraser
-    "table.insertRowAbove" -> Lucide.BetweenHorizontalStart
-    "table.insertRowBelow" -> Lucide.BetweenHorizontalEnd
-    "table.insertColumnLeft" -> Lucide.BetweenVerticalStart
-    "table.insertColumnRight" -> Lucide.BetweenVerticalEnd
-    "table.deleteRow" -> Lucide.Rows2
-    "table.deleteColumn" -> Lucide.Columns2
-    "table.deleteTable" -> Lucide.Trash
-    "table.deleteCells" -> Lucide.SquareX
-    "table.merge" -> Lucide.TableCellsMerge
-    "table.split" -> Lucide.TableCellsSplit
-    "table.splitTable" -> Lucide.TableRowsSplit
-    "table.distributeRows" -> Lucide.AlignVerticalDistributeCenter
-    "table.distributeColumns" -> Lucide.AlignHorizontalDistributeCenter
-    "table.repeatHeader" -> Lucide.Repeat
-    "table.sort" -> Lucide.ArrowDownAZ
-    "table.toText" -> Lucide.FileText
-    "table.formula" -> Lucide.Sigma
-    "table.selectTable" -> Lucide.Table2
-    "table.selectRow" -> Lucide.Rows3
-    "table.selectColumn" -> Lucide.Columns3
-    "table.selectCell" -> Lucide.Square
-    "table.viewGridlines" -> Lucide.Grid3x3
-    "table.properties" -> Lucide.TableProperties
-    "table.rtl" -> Lucide.PilcrowLeft
-    "table.textDirection" -> Lucide.RotateCwSquare
-    "table.cellMargins" -> Lucide.SquareDashed
-    "table.borderPainter" -> Lucide.Paintbrush
-    "table.newStyle" -> Lucide.SquarePlus
-    "table.modifyStyle" -> Lucide.SquarePen
-    "table.deleteStyle" -> Lucide.SquareMinus
-    "table.altText" -> Lucide.Captions
-    "table.style" -> Lucide.Table
-    "table.shading" -> Lucide.PaintBucket
-    "table.borders" -> Lucide.Frame
-    "table.autofit" -> Lucide.UnfoldHorizontal
-    "app.rowHeight" -> Lucide.MoveVertical
-    "app.columnWidth" -> Lucide.MoveHorizontal
-    "insert.dropCap" -> Lucide.Type
-    "text.copyright" -> Lucide.Copyright
-    "layout.margins" -> Lucide.Frame
-    "layout.size" -> Lucide.Ruler
-    "text.columnBreak" -> Lucide.Columns2
-    "layout.lineNumbers" -> Lucide.ListOrdered
-    "layout.pageSetup" -> Lucide.FileCog
-    "arrange.bringForward" -> Lucide.BringToFront
-    "arrange.position" -> Lucide.LayoutDashboard
-    "arrange.wrap" -> Lucide.TextWrap
-    "arrange.align" -> Lucide.AlignCenterHorizontal
-    "arrange.rotate" -> Lucide.RotateCw
-    "arrange.selectionPane" -> Lucide.Layers
-    "arrange.sendBackward" -> Lucide.SendToBack
-    "arrange.group" -> Lucide.Group
-    "arrange.ungroup" -> Lucide.Ungroup
-    "view.printLayout" -> Lucide.Printer
-    "view.webLayout" -> Lucide.Globe
-    "view.draft" -> Lucide.FileText
-    "view.outline" -> Lucide.ListTree
-    "view.readMode" -> Lucide.BookOpen
-    "view.ruler" -> Lucide.Ruler
-    "view.gridlines" -> Lucide.Grid3x3
-    "view.navigationPane" -> Lucide.PanelLeft
-    "view.zoomIn" -> Lucide.ZoomIn
-    "view.zoomOut" -> Lucide.ZoomOut
-    "view.pageWidth" -> Lucide.MoveHorizontal
-    "view.fullScreen" -> Lucide.Maximize
-    "view.focus" -> Lucide.Focus
-    "view.darkMode" -> Lucide.Moon
-    "view.newWindow" -> Lucide.AppWindow
-    "view.split" -> Lucide.Split
-    "review.trackChanges" -> Lucide.PencilLine
-    "review.acceptAll" -> Lucide.CheckCheck
-    "review.rejectAll" -> Lucide.X
-    "review.accept", "review.acceptAndNext" -> Lucide.Check
-    "review.reject", "review.rejectAndNext" -> Lucide.X
-    "review.nextChange" -> Lucide.ChevronRight
-    "review.previousChange" -> Lucide.ChevronLeft
-    "review.wordCount" -> Lucide.ALargeSmall
-    "review.spelling" -> Lucide.SpellCheck
-    "review.thesaurus" -> Lucide.BookA
-    "review.comments" -> Lucide.MessageSquare
-    "review.nextComment" -> Lucide.ChevronRight
-    "review.previousComment" -> Lucide.ChevronLeft
-    "review.resolveComment" -> Lucide.CircleCheck
-    "review.deleteComment" -> Lucide.Trash2
-    "review.compare" -> Lucide.GitCompare
-    "review.language" -> Lucide.Languages
-    "review.restrict" -> Lucide.Lock
-    "review.readAloud" -> Lucide.Volume2
-    "file.accessibility" -> Lucide.Accessibility
-    "references.toc" -> Lucide.TableOfContents
-    "references.caption" -> Lucide.Captions
-    "references.citation" -> Lucide.Quote
-    "ui.zotero.addEditCitation" -> Lucide.Quote
-    "ui.zotero.addNote" -> Lucide.StickyNote
-    "ui.zotero.addEditBibliography" -> Lucide.Library
-    "ui.zotero.refresh" -> Lucide.RefreshCw
-    "ui.zotero.setDocPrefs" -> Lucide.Settings2
-    "ui.zotero.removeCodes" -> Lucide.Unlink
-    "references.bibliography" -> Lucide.Library
-    "references.updateToc" -> Lucide.RefreshCw
-    "references.updateFields" -> Lucide.RefreshCw
-    "references.updateIndex" -> Lucide.RefreshCw
-    "references.sources" -> Lucide.BookMarked
-    "references.markEntry" -> Lucide.Tag
-    "references.index" -> Lucide.ListTree
-    "design.themes" -> Lucide.Palette
-    "design.themeColors" -> Lucide.Palette
-    "design.watermark" -> Lucide.Droplet
-    "design.effects" -> Lucide.Sparkles
-    "mailings.editRecipients" -> Lucide.Users
-    "mailings.preview" -> Lucide.Eye
-    "mailings.next" -> Lucide.ChevronRight
-    "mailings.previous" -> Lucide.ChevronLeft
-    "mailings.first" -> Lucide.ChevronsLeft
-    "mailings.last" -> Lucide.ChevronsRight
-    "mailings.finish" -> Lucide.Send
-    "mailings.printDocuments" -> Lucide.Printer
-    "mailings.checkErrors" -> Lucide.CircleAlert
-    "draw.pen" -> Lucide.Pen
-    "draw.pencil" -> Lucide.Pencil
-    "draw.highlighter" -> Lucide.Highlighter
-    "draw.eraser" -> Lucide.Eraser
-    "draw.select" -> Lucide.MousePointer2
-    "draw.lasso" -> Lucide.LassoSelect
-    "developer.checkBox" -> Lucide.SquareCheck
-    "developer.datePicker" -> Lucide.Calendar
-    "developer.richText" -> Lucide.Type
-    "developer.plainText" -> Lucide.TextCursorInput
-    "developer.picture" -> Lucide.Image
-    else -> null
-}
+    "format.color" to { Lucide.Baseline },
+    "format.highlight" to { Lucide.Highlighter },
+    "para.lineSpacing" to { Lucide.ArrowUpDown },
+    "para.shading" to { Lucide.PaintBucket },
+    "ui.dropdown" to { Lucide.ChevronDown },
+    "format.growFont" to { Lucide.AArrowUp },
+    "format.shrinkFont" to { Lucide.AArrowDown },
+    "para.bullets" to { Lucide.List },
+    "para.numbering" to { Lucide.ListOrdered },
+    "para.multilevel" to { Lucide.ListTree },
+    "para.outdent" to { Lucide.ListIndentDecrease },
+    "para.indent" to { Lucide.ListIndentIncrease },
+    "para.alignLeft" to { Lucide.TextAlignStart },
+    "para.alignCenter" to { Lucide.TextAlignCenter },
+    "para.alignRight" to { Lucide.TextAlignEnd },
+    "para.justify" to { Lucide.TextAlignJustify },
+    "view.marks" to { Lucide.Pilcrow },
+    "insert.pageBreak" to { Lucide.SeparatorHorizontal },
+    "text.pageBreak" to { Lucide.SeparatorHorizontal },
+    "insert.blankPage" to { Lucide.File },
+    "insert.coverPage" to { Lucide.FileText },
+    "insert.picture" to { Lucide.Image },
+    "insert.textBox" to { Lucide.TextCursorInput },
+    "insert.dateTime" to { Lucide.CalendarClock },
+    "insert.pageNumber" to { Lucide.Hash },
+    "insert.equation" to { Lucide.Sigma },
+    "insert.header" to { Lucide.PanelTop },
+    "insert.footer" to { Lucide.PanelBottom },
+    "link.targets" to { Lucide.Link },
+    "insert.removeLink" to { Lucide.Unlink },
+    "table.quick" to { Lucide.Table },
+    "table.fromText" to { Lucide.Table },
+    "picture.removeBackground" to { Lucide.ImageMinus },
+    "picture.corrections" to { Lucide.SunMedium },
+    "picture.color" to { Lucide.Palette },
+    "picture.effects" to { Lucide.WandSparkles },
+    "picture.transparency" to { Lucide.Blend },
+    "picture.compress" to { Lucide.Shrink },
+    "picture.change" to { Lucide.Replace },
+    "picture.reset" to { Lucide.RotateCcw },
+    "picture.iconColor" to { Lucide.PaintBucket },
+    "picture.style" to { Lucide.SquareRoundCorner },
+    "picture.border" to { Lucide.Frame },
+    "picture.altText" to { Lucide.Accessibility },
+    "picture.crop" to { Lucide.Crop },
+    "picture.size" to { Lucide.Scaling },
+    "app.pictureOriginal" to { Lucide.Maximize },
+    "app.pictureHeight" to { Lucide.MoveVertical },
+    "app.pictureWidth" to { Lucide.MoveHorizontal },
+    "table.draw" to { Lucide.Pencil },
+    "table.eraser" to { Lucide.Eraser },
+    "table.insertRowAbove" to { Lucide.BetweenHorizontalStart },
+    "table.insertRowBelow" to { Lucide.BetweenHorizontalEnd },
+    "table.insertColumnLeft" to { Lucide.BetweenVerticalStart },
+    "table.insertColumnRight" to { Lucide.BetweenVerticalEnd },
+    "table.deleteRow" to { Lucide.Rows2 },
+    "table.deleteColumn" to { Lucide.Columns2 },
+    "table.deleteTable" to { Lucide.Trash },
+    "table.deleteCells" to { Lucide.SquareX },
+    "table.merge" to { Lucide.TableCellsMerge },
+    "table.split" to { Lucide.TableCellsSplit },
+    "table.splitTable" to { Lucide.TableRowsSplit },
+    "table.distributeRows" to { Lucide.AlignVerticalDistributeCenter },
+    "table.distributeColumns" to { Lucide.AlignHorizontalDistributeCenter },
+    "table.repeatHeader" to { Lucide.Repeat },
+    "table.sort" to { Lucide.ArrowDownAZ },
+    "table.toText" to { Lucide.FileText },
+    "table.formula" to { Lucide.Sigma },
+    "table.selectTable" to { Lucide.Table2 },
+    "table.selectRow" to { Lucide.Rows3 },
+    "table.selectColumn" to { Lucide.Columns3 },
+    "table.selectCell" to { Lucide.Square },
+    "table.viewGridlines" to { Lucide.Grid3x3 },
+    "table.properties" to { Lucide.TableProperties },
+    "table.rtl" to { Lucide.PilcrowLeft },
+    "table.textDirection" to { Lucide.RotateCwSquare },
+    "table.cellMargins" to { Lucide.SquareDashed },
+    "table.borderPainter" to { Lucide.Paintbrush },
+    "table.newStyle" to { Lucide.SquarePlus },
+    "table.modifyStyle" to { Lucide.SquarePen },
+    "table.deleteStyle" to { Lucide.SquareMinus },
+    "table.altText" to { Lucide.Captions },
+    "table.style" to { Lucide.Table },
+    "table.shading" to { Lucide.PaintBucket },
+    "table.borders" to { Lucide.Frame },
+    "table.autofit" to { Lucide.UnfoldHorizontal },
+    "app.rowHeight" to { Lucide.MoveVertical },
+    "app.columnWidth" to { Lucide.MoveHorizontal },
+    "insert.dropCap" to { Lucide.Type },
+    "text.copyright" to { Lucide.Copyright },
+    "layout.margins" to { Lucide.Frame },
+    "layout.size" to { Lucide.Ruler },
+    "text.columnBreak" to { Lucide.Columns2 },
+    "layout.lineNumbers" to { Lucide.ListOrdered },
+    "layout.pageSetup" to { Lucide.FileCog },
+    "arrange.bringForward" to { Lucide.BringToFront },
+    "arrange.position" to { Lucide.LayoutDashboard },
+    "arrange.wrap" to { Lucide.TextWrap },
+    "arrange.align" to { Lucide.AlignCenterHorizontal },
+    "arrange.rotate" to { Lucide.RotateCw },
+    "arrange.selectionPane" to { Lucide.Layers },
+    "arrange.sendBackward" to { Lucide.SendToBack },
+    "arrange.group" to { Lucide.Group },
+    "arrange.ungroup" to { Lucide.Ungroup },
+    "view.printLayout" to { Lucide.Printer },
+    "view.webLayout" to { Lucide.Globe },
+    "view.draft" to { Lucide.FileText },
+    "view.outline" to { Lucide.ListTree },
+    "view.readMode" to { Lucide.BookOpen },
+    "view.ruler" to { Lucide.Ruler },
+    "view.gridlines" to { Lucide.Grid3x3 },
+    "view.navigationPane" to { Lucide.PanelLeft },
+    "view.zoomIn" to { Lucide.ZoomIn },
+    "view.zoomOut" to { Lucide.ZoomOut },
+    "view.pageWidth" to { Lucide.MoveHorizontal },
+    "view.fullScreen" to { Lucide.Maximize },
+    "view.focus" to { Lucide.Focus },
+    "view.darkMode" to { Lucide.Moon },
+    "view.newWindow" to { Lucide.AppWindow },
+    "view.split" to { Lucide.Split },
+    "review.trackChanges" to { Lucide.PencilLine },
+    "review.acceptAll" to { Lucide.CheckCheck },
+    "review.rejectAll" to { Lucide.X },
+    "review.accept" to { Lucide.Check },
+    "review.acceptAndNext" to { Lucide.Check },
+    "review.reject" to { Lucide.X },
+    "review.rejectAndNext" to { Lucide.X },
+    "review.nextChange" to { Lucide.ChevronRight },
+    "review.previousChange" to { Lucide.ChevronLeft },
+    "review.wordCount" to { Lucide.ALargeSmall },
+    "review.spelling" to { Lucide.SpellCheck },
+    "review.thesaurus" to { Lucide.BookA },
+    "review.comments" to { Lucide.MessageSquare },
+    "review.nextComment" to { Lucide.ChevronRight },
+    "review.previousComment" to { Lucide.ChevronLeft },
+    "review.resolveComment" to { Lucide.CircleCheck },
+    "review.deleteComment" to { Lucide.Trash2 },
+    "review.compare" to { Lucide.GitCompare },
+    "review.language" to { Lucide.Languages },
+    "review.restrict" to { Lucide.Lock },
+    "review.readAloud" to { Lucide.Volume2 },
+    "file.accessibility" to { Lucide.Accessibility },
+    "references.toc" to { Lucide.TableOfContents },
+    "references.caption" to { Lucide.Captions },
+    "references.citation" to { Lucide.Quote },
+    "ui.zotero.addEditCitation" to { Lucide.Quote },
+    "ui.zotero.addNote" to { Lucide.StickyNote },
+    "ui.zotero.addEditBibliography" to { Lucide.Library },
+    "ui.zotero.refresh" to { Lucide.RefreshCw },
+    "ui.zotero.setDocPrefs" to { Lucide.Settings2 },
+    "ui.zotero.removeCodes" to { Lucide.Unlink },
+    "references.bibliography" to { Lucide.Library },
+    "references.updateToc" to { Lucide.RefreshCw },
+    "references.updateFields" to { Lucide.RefreshCw },
+    "references.updateIndex" to { Lucide.RefreshCw },
+    "references.sources" to { Lucide.BookMarked },
+    "references.markEntry" to { Lucide.Tag },
+    "references.index" to { Lucide.ListTree },
+    "design.themes" to { Lucide.Palette },
+    "design.themeColors" to { Lucide.Palette },
+    "design.watermark" to { Lucide.Droplet },
+    "design.effects" to { Lucide.Sparkles },
+    "mailings.editRecipients" to { Lucide.Users },
+    "mailings.preview" to { Lucide.Eye },
+    "mailings.next" to { Lucide.ChevronRight },
+    "mailings.previous" to { Lucide.ChevronLeft },
+    "mailings.first" to { Lucide.ChevronsLeft },
+    "mailings.last" to { Lucide.ChevronsRight },
+    "mailings.finish" to { Lucide.Send },
+    "mailings.printDocuments" to { Lucide.Printer },
+    "mailings.checkErrors" to { Lucide.CircleAlert },
+    "draw.pen" to { Lucide.Pen },
+    "draw.pencil" to { Lucide.Pencil },
+    "draw.highlighter" to { Lucide.Highlighter },
+    "draw.eraser" to { Lucide.Eraser },
+    "draw.select" to { Lucide.MousePointer2 },
+    "draw.lasso" to { Lucide.LassoSelect },
+    "developer.checkBox" to { Lucide.SquareCheck },
+    "developer.datePicker" to { Lucide.Calendar },
+    "developer.richText" to { Lucide.Type },
+    "developer.plainText" to { Lucide.TextCursorInput },
+    "developer.picture" to { Lucide.Image },
+)
+
+private fun iconFor(id: String): ImageVector? = ICONS[id]?.invoke()
 
 /** Does [id] have an icon (and so appear as a button rather than only in the group menu)? */
 fun hasRibbonIcon(id: String): Boolean = iconFor(id) != null

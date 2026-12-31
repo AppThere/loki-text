@@ -163,13 +163,14 @@ fun LaneTimeline(
                         val (clip, kind) = hitClip(lane, at, edge = (8.dp.toPx() * perPx).toDouble()) ?: return@awaitEachGesture
                         var moved = false
                         var delta = 0.0
-                        while (true) {
+                        var pressed = true
+                        while (pressed) {
                             val ev = awaitPointerEvent()
                             val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                             delta = snapDelta(((ch.position.x - down.position.x) * perPx).toDouble(), snap)
                             if (!moved && (ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                             if (moved) { preview = Triple(lane.id, clip.id, kind to delta); ch.consume() }
-                            if (!ch.pressed) break
+                            pressed = ch.pressed
                         }
                         preview = null
                         if (moved && delta != 0.0) dragger(lane, clip, kind, delta, true)

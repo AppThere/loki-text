@@ -344,11 +344,12 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                         val gesture = host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
                         var dragging = false
                         host.pointer.pressedPage = i
-                        while (true) {
+                        var pressed = true
+                        while (pressed) {
                             val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
                             if (dragging) { change.consume(); moves.trySend(change.position) }
-                            if (!change.pressed) break
+                            pressed = change.pressed
                         }
                         moves.close()
                         host.pointer.finishes(gesture)

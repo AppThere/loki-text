@@ -41,6 +41,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.FrameWindowScope
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import com.appthere.loki.text.res.Res
 import com.appthere.loki.text.res.loki_text_icon
@@ -90,74 +93,107 @@ private fun lokiApplication() = application {
         DisposableEffect(w.id) { registry.states[w.id] = windowState; onDispose { registry.remove(w.id) } }
         Window(onCloseRequest = { requestClose() }, title = "Loki Text", icon = painterResource(Res.drawable.loki_text_icon), state = windowState, undecorated = ownFrame) {
             DisposableEffect(window) { registry.awt[w.id] = window; onDispose { } }
-            DisposableEffect(window) {
-                val l = object : java.awt.event.WindowAdapter() {
-                    override fun windowActivated(e: java.awt.event.WindowEvent?) { front = w.id }
-                }
-                window.addWindowListener(l)
-                onDispose { window.removeWindowListener(l) }
-            }
-            if (IS_MAC) LokiMenuBar(bridge, mac = true, menus = { b, mac -> appMenus(b.catalog, mac) }) { id ->
-                when (id) {
-                    MENU_MINIMIZE -> windowState.isMinimized = true
-                    MENU_ZOOM -> windowState.toggleMaximized()
-                    else -> bridge.run(id)
-                }
-            }
-            // On a JetBrains Runtime with custom title bars the app draws the title bar and the system keeps the frame. Where the
-            // runtime has none (Linux) the window is undecorated and the app draws the frame; elsewhere the native bar stays.
-            val installed = remember(window) { if (ownFrame) null else installCustomTitleBar(window, TITLE_BAR_DP) }
-            var insets by remember { mutableStateOf(0f to 0f) }
-            LaunchedEffect(installed, windowState.placement) {
-                if (installed != null) { delay(TITLE_BAR_SETTLE_MS); insets = installed.leftInset to installed.rightInset }
-            }
-            // Linux has no system caption buttons in a custom bar, so the app draws them.
-            val ownButtons = System.getProperty("os.name").orEmpty().startsWith("Linux")
-            val maximize = { windowState.toggleMaximized() }
-            val titleBar = if (ownFrame) TitleBarConfig(
-                height = TITLE_BAR_DP.dp, leftInset = 0.dp, rightInset = 0.dp, onControl = {},
-                windowButtons = {
-                    WindowButtons(
-                        maximized = windowState.placement == WindowPlacement.Maximized,
-                        onMinimize = { windowState.isMinimized = true }, onMaximize = maximize, onClose = { requestClose() },
-                    )
-                },
-                drag = Modifier.windowDrag(window, onDoubleClick = maximize),
-            ) else installed?.let { bar ->
-                TitleBarConfig(
-                    height = TITLE_BAR_DP.dp,
-                    leftInset = insets.first.dp,
-                    rightInset = insets.second.dp,
-                    onControl = { bar.forceHitTest(it) },
-                    windowButtons = if (!ownButtons) null else {
-                        {
-                            WindowButtons(
-                                maximized = windowState.placement == WindowPlacement.Maximized,
-                                onMinimize = { windowState.isMinimized = true },
-                                onMaximize = { windowState.placement = if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized },
-                                onClose = { requestClose() },
-                            )
-                        }
-                    },
-                )
-            }
-            // The first window shows the splash while the engine starts; windows opened later start at once.
-            WithSplash(enabled = w.id == 0) {
-            Box(Modifier.fillMaxSize().then(if (ownFrame && windowState.placement != WindowPlacement.Maximized) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant) else Modifier)) {
+            OnActivated(window) { front = w.id }
+            DocWindowContent(
+                w, bridge, windowState, ownFrame, host, closeRequest, requestClose,
+                onClose = { windows.remove(w); if (windows.isEmpty()) exitApplication() },
+                onNewWindow = { path -> windows.add(DocWindow(nextId++, path)) },
+            )
+        }
+    }
+}
+
+/** What one document's window shows: its menu bar on a Mac, its title bar, and the app. */
+@Composable
+private fun FrameWindowScope.DocWindowContent(
+    w: DocWindow,
+    bridge: MenuBridge,
+    windowState: WindowState,
+    ownFrame: Boolean,
+    host: WindowHost,
+    closeRequest: Int,
+    requestClose: () -> Unit,
+    onClose: () -> Unit,
+    onNewWindow: (String?) -> Unit,
+) {
+    if (IS_MAC) LokiMenuBar(bridge, mac = true, menus = { b, mac -> appMenus(b.catalog, mac) }) { id ->
+        when (id) {
+            MENU_MINIMIZE -> windowState.isMinimized = true
+            MENU_ZOOM -> windowState.toggleMaximized()
+            else -> bridge.run(id)
+        }
+    }
+    val titleBar = titleBarFor(window, windowState, ownFrame, requestClose)
+    // The first window shows the splash while the engine starts; windows opened later start at once.
+    val framed = ownFrame && windowState.placement != WindowPlacement.Maximized
+    WithSplash(enabled = w.id == 0) {
+        Box(Modifier.fillMaxSize().then(if (framed) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant) else Modifier)) {
             App(
                 closeRequest,
-                onClose = { windows.remove(w); if (windows.isEmpty()) exitApplication() },
+                onClose = onClose,
                 initialPath = w.path,
-                onNewWindow = { path -> windows.add(DocWindow(nextId++, path)) },
+                onNewWindow = onNewWindow,
                 titleBar = titleBar,
                 menuBridge = if (IS_MAC) bridge else null,
                 startScreen = w.id == 0,
                 windowHost = host,
             )
-            if (ownFrame && windowState.placement != WindowPlacement.Maximized) ResizeEdges(window)
-            }
-            }
+            if (framed) ResizeEdges(window)
         }
+    }
+}
+
+/** Calls [onActivated] each time [window] comes to the front. */
+@Composable
+private fun OnActivated(window: java.awt.Window, onActivated: () -> Unit) {
+    DisposableEffect(window) {
+        val l = object : java.awt.event.WindowAdapter() {
+            override fun windowActivated(e: java.awt.event.WindowEvent?) { onActivated() }
+        }
+        window.addWindowListener(l)
+        onDispose { window.removeWindowListener(l) }
+    }
+}
+
+/** The title bar the app draws for [window], or null where the system draws its own. */
+@Composable
+private fun titleBarFor(window: ComposeWindow, windowState: WindowState, ownFrame: Boolean, requestClose: () -> Unit): TitleBarConfig? {
+    // On a JetBrains Runtime with custom title bars the app draws the title bar and the system keeps the frame. Where the
+    // runtime has none (Linux) the window is undecorated and the app draws the frame; elsewhere the native bar stays.
+    val installed = remember(window) { if (ownFrame) null else installCustomTitleBar(window, TITLE_BAR_DP) }
+    var insets by remember { mutableStateOf(0f to 0f) }
+    LaunchedEffect(installed, windowState.placement) {
+        if (installed != null) { delay(TITLE_BAR_SETTLE_MS); insets = installed.leftInset to installed.rightInset }
+    }
+    // Linux has no system caption buttons in a custom bar, so the app draws them.
+    val ownButtons = System.getProperty("os.name").orEmpty().startsWith("Linux")
+    val maximize = { windowState.toggleMaximized() }
+    return if (ownFrame) TitleBarConfig(
+        height = TITLE_BAR_DP.dp, leftInset = 0.dp, rightInset = 0.dp, onControl = {},
+        windowButtons = {
+            WindowButtons(
+                maximized = windowState.placement == WindowPlacement.Maximized,
+                onMinimize = { windowState.isMinimized = true }, onMaximize = maximize, onClose = { requestClose() },
+            )
+        },
+        drag = Modifier.windowDrag(window, onDoubleClick = maximize),
+    ) else installed?.let { bar ->
+        TitleBarConfig(
+            height = TITLE_BAR_DP.dp,
+            leftInset = insets.first.dp,
+            rightInset = insets.second.dp,
+            onControl = { bar.forceHitTest(it) },
+            windowButtons = if (!ownButtons) null else {
+                {
+                    WindowButtons(
+                        maximized = windowState.placement == WindowPlacement.Maximized,
+                        onMinimize = { windowState.isMinimized = true },
+                        onMaximize = { windowState.placement = if (windowState.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized },
+                        onClose = { requestClose() },
+                    )
+                }
+            },
+        )
     }
 }
 
