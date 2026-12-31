@@ -844,15 +844,8 @@
     <ID>ReturnCount:UsersFiles.ios.kt$IosFiles$private fun urlFor(source: String): NSURL?</ID>
     <ID>ReturnCount:ViewState.kt$internal fun parseInkTool(draw: JsonElement?): InkTool?</ID>
     <ID>ReturnCount:ZoomDialog.kt$internal fun zoomParams(f: ZoomForm, range: IntRange): JsonObject?</ID>
-    <ID>SwallowedException:PlatformServices.jvm.kt$e: PrinterAbortException</ID>
-    <ID>SwallowedException:StructuredParams.kt$e: IllegalArgumentException</ID>
     <ID>ThrowsCount:CommandParams.kt$fun fieldValue(field: ParamField, raw: String): JsonElement?</ID>
     <ID>TooGenericExceptionCaught:DesktopTitleBar.kt$e: Throwable</ID>
-    <ID>TooGenericExceptionCaught:LocalFiles.kt$c: Throwable</ID>
-    <ID>TooGenericExceptionCaught:LocalFiles.kt$e: Throwable</ID>
-    <ID>TooGenericExceptionCaught:PlatformServices.android.kt$PdfPrintAdapter$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:PlatformServices.jvm.kt$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:SaveFlow.kt$e: Throwable</ID>
     <ID>TooManyFunctions:App.kt$com.appthere.loki.text.App.kt</ID>
     <ID>TooManyFunctions:ColumnsDialog.kt$com.appthere.loki.text.ColumnsDialog.kt</ID>
     <ID>TooManyFunctions:CommandParams.kt$com.appthere.loki.kit.CommandParams.kt</ID>

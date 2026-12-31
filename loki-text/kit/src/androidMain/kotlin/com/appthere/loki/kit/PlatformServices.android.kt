@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 actual fun rgbaToImageBitmap(width: Int, height: Int, rgba: ByteArray): ImageBitmap {
     val px = IntArray(width * height) { i ->
@@ -58,7 +59,7 @@ private class PdfPrintAdapter(private val file: File, private val name: String) 
         try {
             file.inputStream().use { input -> FileOutputStream(destination.fileDescriptor).use { input.copyTo(it) } }
             callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             callback.onWriteFailed(e.message)
         }
     }

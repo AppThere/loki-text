@@ -32,6 +32,8 @@ internal fun installCustomTitleBar(window: Frame, height: Float): InstalledTitle
         InstalledTitleBar(bar)
     }
 } catch (e: Throwable) {
+    // Throwable, not Exception: a runtime whose JetBrains API doesn't match fails with a LinkageError, and the window
+    // must still open with the native bar. Nothing here runs in a coroutine, so no cancellation is caught.
     println("title bar: JBR custom title bar failed (${e::class.simpleName}: ${e.message}); using the native one")
     null
 }
