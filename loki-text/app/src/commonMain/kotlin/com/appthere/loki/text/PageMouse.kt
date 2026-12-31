@@ -125,7 +125,7 @@ internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel
     val spot = probe.spot
     when (spot.kind) {
         "resize" -> {
-            if (p.clicks >= 2) { exec("table.fitColumn", clickAtParams(p)); for (m in moves) {}; return }
+            if (p.clicks >= 2) { exec("table.fitColumn", clickAtParams(p)); moves.awaitRelease(); return }
             // The columns take their new widths as the border moves; the drag's own command, on release, is the one undo step.
             val to = dragLive(p, moves) { m -> preview("table.resizeDrag", resizeDragParams(p, m.x / k, m.y / k)) } ?: return
             exec("table.resizeDrag", resizeDragParams(p, to.x / k, to.y / k))
@@ -135,10 +135,10 @@ internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel
             val to = if (spot.movable) dragLive(p, moves) { m -> preview("table.moveDrag", moveDragParams(p, m.x / k, m.y / k)) } else dragLine(p, moves)
             if (to != null && spot.movable) exec("table.moveDrag", moveDragParams(p, to.x / k, to.y / k)) else exec("table.selectAt", selectAtParams(p))
         }
-        "insertRow", "insertColumn" -> { exec("table.insertAt", clickAtParams(p)); for (m in moves) {} }
+        "insertRow", "insertColumn" -> { exec("table.insertAt", clickAtParams(p)); moves.awaitRelease() }
         "column", "row", "cell" -> {
             // Beside a row, a triple-click or Ctrl+click is the selection bar's: the whole document.
-            if (spot.kind == "row" && !p.shift && (p.clicks >= 3 || p.ctrl)) { exec("select.all", buildJsonObject { put("whole", true) }); for (m in moves) {}; return }
+            if (spot.kind == "row" && !p.shift && (p.clicks >= 3 || p.ctrl)) { exec("select.all", buildJsonObject { put("whole", true) }); moves.awaitRelease(); return }
             exec("table.selectAt", selectAtParams(p))
             selecting(true)
             var sent = p.down
@@ -157,6 +157,11 @@ internal suspend fun MouseHost.mouseGesture(p: MousePress, moves: ReceiveChannel
 }
 
 /** Follows a drag from the press, drawing a line; the place it ended, or null when it never left the press. */
+/** Waits for the press to end, the moves meaning nothing: the channel closes on release. */
+private suspend fun ReceiveChannel<Offset>.awaitRelease() {
+    for (ignored in this) continue
+}
+
 private suspend fun MouseHost.dragLine(p: MousePress, moves: ReceiveChannel<Offset>): Offset? {
     var last: Offset? = null
     for (m in moves) { last = m; guide(p.page, p.down, m) }
@@ -204,7 +209,7 @@ private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: 
             val h = hit(p.page, m.x / k, m.y / k)
             val pos = (if (unit == "line") h.line else h.pos) ?: continue
             exec("select.dragUnit", dragUnitParams(unit, start, end, pos))
-        } else for (m in moves) {}
+        } else moves.awaitRelease()
         selecting(false)
         selectionStrokeFinished()
         return

@@ -108,19 +108,9 @@
     <ID>CyclomaticComplexMethod:TableRibbon.kt$@Composable fun TableLayoutGroup(group: String, items: List&lt;RibbonItem&gt;, env: RibbonEnv)</ID>
     <ID>CyclomaticComplexMethod:TabsDialog.kt$@OptIn(ExperimentalLayoutApi::class) @Composable internal fun TabsDialog(start: TabsForm, onApply: (JsonObject?) -&gt; Unit, onDismiss: () -&gt; Unit)</ID>
     <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox$fun DrawScope.draw(view: CanvasView, accent: Color, active: BoxGrab? = null)</ID>
-    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
+    <ID>CyclomaticComplexMethod:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:Engine.kt$val (x, y, w, h) = listOf(f("x"), f("y"), f("w"), f("h"))</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:ObjectFrameOverlay.kt$val (l, t, r, b) = crop</ID>
-    <ID>EmptyElseBlock:ColorPicker.kt$if (c != null) RecentColors.add(c)</ID>
-    <ID>EmptyElseBlock:InsertDialogs.kt$if (f.required) return null</ID>
-    <ID>EmptyElseBlock:SvgPath.kt$if (cmd == 'Z' || cmd == 'z') { out.close(); cx = sx; cy = sy; lastCtl = null }</ID>
-    <ID>EmptyForBlock:PageMouse.kt${}</ID>
-    <ID>EmptyFunctionBlock:AndroidSpeech.kt$AndroidSpeech.Progress${}</ID>
-    <ID>EmptyFunctionBlock:InkLayer.ios.kt${}</ID>
-    <ID>EmptyFunctionBlock:InkLayer.jvm.kt${}</ID>
-    <ID>EmptyFunctionBlock:InkLayer.kt$NoInkLayer${}</ID>
-    <ID>EmptyFunctionBlock:MainActivity.kt$AndroidWindowHost${}</ID>
-    <ID>EmptyFunctionBlock:NativeSession.kt$&lt;no name provided&gt;${}</ID>
     <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i == at) it.copy(level = (it.level + 1).coerceAtMost(most)) else it }</ID>
     <ID>ExplicitItLambdaParameter:ShapePanes.kt${ i, it -&gt; if (i in at until end) it.copy(level = (it.level - 1).coerceAtLeast(0)) else it }</ID>
     <ID>ExplicitItLambdaParameter:ShapePanes.kt${ j, it -&gt; if (j == i) it.copy(text = t) else it }</ID>
@@ -241,7 +231,7 @@
     <ID>LongParameterList:StylesDialog.kt$( styles: List&lt;StyleEntry&gt;, alphabetical: Boolean, onSort: (Boolean) -&gt; Unit, run: (String, JsonObject) -&gt; Unit, onModify: (StyleEntry) -&gt; Unit, onNew: (StyleEntry?) -&gt; Unit, onClose: () -&gt; Unit, )</ID>
     <ID>LongParameterList:StylesDialog.kt$StyleEntry$( val id: String, val name: String, /** `paragraph`, `character`, `linked` or `table`. */ val type: String, val builtIn: Boolean, val inGallery: Boolean, val hidden: Boolean, val basedOn: String?, val format: JsonObject, )</ID>
     <ID>LongParameterList:TemplateGallery.kt$( personal: List&lt;TemplateChoice.File&gt;, onChoose: (TemplateChoice) -&gt; Unit, onBrowse: () -&gt; Unit, modifier: Modifier = Modifier, /** The built-in templates to show; the start screen shows a few and leaves the rest to the full gallery. */ limit: Int = BUILTIN_TEMPLATES.size, onMore: (() -&gt; Unit)? = null, query: String = "", )</ID>
-    <ID>LongParameterList:TransformBox.kt$TransformBox.Companion$(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean)</ID>
+    <ID>LongParameterList:TransformBox.kt$TransformBox.Companion$(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean)</ID>
     <ID>LongParameterList:ViewState.kt$ViewState$( /** `print`, `web`, `draft` or `outline`. */ val mode: String = "print", val readMode: Boolean = false, /** 1 is 100%. */ val zoom: Float = 1f, /** `pageWidth`, `onePage`, `multiplePages`, or empty when the zoom is a plain percentage. */ val fit: String = "", /** Dark pages: the page drawn light on dark. */ val darkPages: Boolean = false, val ruler: Boolean = false, val gridlines: Boolean = false, val navPane: Boolean = false, /** The engine-flagged panes that are open, in [PaneKind] order. */ val panes: List&lt;PaneKind&gt; = emptyList(), /** The Draw tab's tool while one is picked up; null when the pointer selects as usual. */ val ink: InkTool? = null, /** View › Full Screen: the window fills the screen and keeps its ribbon. */ val fullScreen: Boolean = false, /** View › Immersive › Full Screen: the pages alone, full screen, with a slim bar. */ val fullScreenView: Boolean = false, /** View › Immersive › Focus: the document alone on a dark desk, full screen, with a slim bar. */ val focusMode: Boolean = false, )</ID>
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:ArtCanvas.kt$while</ID>
@@ -766,7 +756,7 @@
     <ID>NestedBlockDepth:Keys.kt$fun keyCommand( e: KeyEvent, apple: Boolean = appleKeys, ctrlAltTypes: Boolean = com.appthere.loki.kit.ctrlAltTypes, /** File › Options › Advanced: Insert on its own switches overtype. */ insertKeyOvertype: Boolean = false, ): KeyCommand?</ID>
     <ID>NestedBlockDepth:PageMouse.kt$private suspend fun MouseHost.textGesture(p: MousePress, at: PointerHit, moves: ReceiveChannel&lt;Offset&gt;)</ID>
     <ID>NestedBlockDepth:ShotScript.kt$@OptIn(ExperimentalComposeUiApi::class, androidx.compose.ui.InternalComposeUiApi::class) fun runShotScript(dir: File, script: String, content: @Composable () -&gt; Unit)</ID>
-    <ID>NestedBlockDepth:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, start: Offset, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
+    <ID>NestedBlockDepth:TransformBox.kt$TransformBox.Companion$fun scaled(c: List&lt;Offset&gt;, g: BoxGrab, now: Offset, keepAspect: Boolean, fromCenter: Boolean): List&lt;Offset&gt;</ID>
     <ID>ReturnCount:App.kt$&lt;no name provided&gt;$override fun pageKey(e: KeyEvent): Boolean</ID>
     <ID>ReturnCount:App.kt$&lt;no name provided&gt;$override suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean</ID>
     <ID>ReturnCount:App.kt$suspend fun handleUiRequest(r: JsonObject)</ID>
@@ -890,9 +880,6 @@
     <ID>TooManyFunctions:UsersFiles.android.kt$AndroidFiles : UsersFiles</ID>
     <ID>TooManyFunctions:UsersFiles.ios.kt$IosFiles : UsersFiles</ID>
     <ID>TooManyFunctions:WindowHost.kt$WindowHost</ID>
-    <ID>UnusedParameter:TransformBox.kt$TransformBox.Companion$start: Offset</ID>
-    <ID>UnusedPrivateProperty:LocalFiles.kt$LocalFile$child: String</ID>
-    <ID>UnusedPrivateProperty:LocalFiles.kt$LocalFile$parent: LocalFile</ID>
     <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("$label: needs a colour like 1F4E79")</ID>
     <ID>UseRequire:CommandParams.kt$throw IllegalArgumentException("${fieldLabel(f.name)} is needed")</ID>
   </CurrentIssues>

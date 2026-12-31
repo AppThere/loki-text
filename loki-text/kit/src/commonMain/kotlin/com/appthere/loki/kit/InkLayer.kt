@@ -25,13 +25,13 @@ interface InkLayer {
     fun clear()
 }
 
-/** No front buffer here: the canvas overlay draws the wet ink. */
+/** No front buffer here: the canvas overlay draws the wet ink, so each call has nothing to do. */
 object NoInkLayer : InkLayer {
     override val active = false
-    override fun draw(segment: InkSegment) {}
-    override fun commit() {}
-    override fun cancel() {}
-    override fun clear() {}
+    override fun draw(segment: InkSegment) = Unit
+    override fun commit() = Unit
+    override fun cancel() = Unit
+    override fun clear() = Unit
 }
 
 /** The platform's ink layer for one canvas. */

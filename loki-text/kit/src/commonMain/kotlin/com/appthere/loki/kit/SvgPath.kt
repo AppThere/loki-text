@@ -21,7 +21,11 @@ fun svgPath(d: String, map: (Double, Double) -> Offset, maxPoints: Int = 200_000
     fun pt(x: Double, y: Double): Offset { points++; return map(x, y) }
     while (i < tokens.size && points < maxPoints) {
         val t = tokens[i]
-        if (t.length == 1 && t[0].isLetter()) { cmd = t[0]; i++; if (cmd == 'Z' || cmd == 'z') { out.close(); cx = sx; cy = sy; lastCtl = null }; continue }
+        if (t.length == 1 && t[0].isLetter()) {
+            cmd = t[0]; i++
+            if (cmd == 'Z' || cmd == 'z') { out.close(); cx = sx; cy = sy; lastCtl = null }
+            continue
+        }
         when (cmd) {
             'M' -> { val x = num() ?: break; val y = num() ?: break; val p = pt(x, y); out.moveTo(p.x, p.y); cx = x; cy = y; sx = x; sy = y; cmd = 'L'; lastCtl = null }
             'L' -> { val x = num() ?: break; val y = num() ?: break; val p = pt(x, y); out.lineTo(p.x, p.y); cx = x; cy = y; lastCtl = null }

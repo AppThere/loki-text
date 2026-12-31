@@ -78,9 +78,10 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
 
     override fun sideBySide(other: Int, on: Boolean): String = tr("Android places the windows: put the two documents in its split screen")
 
-    override fun setSyncScroll(on: Boolean) {}
+    // Each window scrolls on its own here (see sideBySide), so there is nothing to keep in step.
+    override fun setSyncScroll(on: Boolean) = Unit
 
-    override fun scrolled(fraction: Float) {}
+    override fun scrolled(fraction: Float) = Unit
 
     override val followScroll: Float? get() = null
 }
