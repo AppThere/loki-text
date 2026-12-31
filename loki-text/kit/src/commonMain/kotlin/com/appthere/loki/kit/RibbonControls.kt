@@ -91,8 +91,11 @@ fun sizeText(size: Float?): String = when {
 /** The point sizes in the Font Size menu; the engine's own list (`format.growFont` steps through it). */
 val FONT_SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72)
 
+/** The largest font size a person can type, in points, as in Word. */
+private const val MAX_FONT_SIZE = 1638f
+
 /** What a typed size may be: Word allows 1 to 1638 pt. Anything else is ignored. */
-fun parseFontSize(text: String): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..1638f }
+fun parseFontSize(text: String): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..MAX_FONT_SIZE }
 
 /** A colour choice: the [name] it is announced by, the [param] the command takes, and how it looks. */
 class Swatch(val name: String, val param: String, val color: Color)
@@ -100,14 +103,14 @@ class Swatch(val name: String, val param: String, val color: Color)
 /** `RRGGBB` or `#RRGGBB` as its three channels, or null when it isn't six hex digits. */
 fun parseHexColor(text: String): Triple<Int, Int, Int>? {
     val h = text.trim().removePrefix("#")
-    if (h.length != 6 || !h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
-    val v = h.toInt(16)
-    return Triple(v shr 16 and 0xFF, v shr 8 and 0xFF, v and 0xFF)
+    if (h.length != HEX_DIGITS || !h.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' }) return null
+    val v = h.toInt(HEX)
+    return Triple(v shr RED_SHIFT and CHANNEL_MASK, v shr GREEN_SHIFT and CHANNEL_MASK, v and CHANNEL_MASK)
 }
 
 /** Three channels (clamped to 0..255) as `RRGGBB`. */
 fun hexOf(r: Int, g: Int, b: Int): String =
-    listOf(r, g, b).joinToString("") { it.coerceIn(0, 255).toString(16).padStart(2, '0') }.uppercase()
+    listOf(r, g, b).joinToString("") { it.coerceIn(0, CHANNEL_MASK).toString(HEX).padStart(2, '0') }.uppercase()
 
 /** How a [RibbonButton] is laid out. */
 enum class ButtonSize {

@@ -68,16 +68,25 @@ private fun saveFailure(said: String, app: String): String? {
 
 private fun fileName(path: String) = path.substringAfterLast('/').substringAfterLast('\\')
 
+/** The error numbers systems give for a missing file or folder, a refusal, a full disk and a file in use. */
+private val WINDOWS_GONE = setOf(2, 3)
+private val WINDOWS_FORBIDDEN = setOf(5)
+private val WINDOWS_FULL = setOf(112)
+private val WINDOWS_IN_USE = setOf(32, 33)
+private val POSIX_GONE = setOf(2)
+private val POSIX_FORBIDDEN = setOf(1, 13)
+private val POSIX_FULL = setOf(28)
+
 /** The common reasons a system refuses the file at the full [path]; null for the rest. Windows numbers them its own way. */
 private fun refusedBySystem(path: String, number: Int, app: String): String? {
     val windows = !path.startsWith("/")
-    val (gone, forbidden, full) = if (windows) Triple(setOf(2, 3), setOf(5), setOf(112)) else Triple(setOf(2), setOf(1, 13), setOf(28))
+    val (gone, forbidden, full) = if (windows) Triple(WINDOWS_GONE, WINDOWS_FORBIDDEN, WINDOWS_FULL) else Triple(POSIX_GONE, POSIX_FORBIDDEN, POSIX_FULL)
     val name = fileName(path)
     return when {
         number in gone -> trf("{app} can't find {name}. It may have been moved, renamed or deleted.", "app" to app, "name" to name)
         number in forbidden -> trf("{app} isn't allowed to use {name}. Check the permissions of the file and its folder.", "app" to app, "name" to name)
         number in full -> trf("There isn't enough free space to save {name}.", "name" to name)
-        windows && number in setOf(32, 33) -> trf("{name} is in use by another program. Close it there, then try again.", "name" to name)
+        windows && number in WINDOWS_IN_USE -> trf("{name} is in use by another program. Close it there, then try again.", "name" to name)
         else -> null
     }
 }

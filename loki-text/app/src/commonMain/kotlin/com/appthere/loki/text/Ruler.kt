@@ -47,14 +47,17 @@ class RulerInfo(
     val pageH: Float = 0f, val marginTop: Float = 0f, val marginBottom: Float = 0f,
 )
 
+/** The largest page side the ruler believes, in points; a section that claims more is not usable. */
+private const val MAX_PAGE_SIDE = 20_000f
+
 /** The ruler's numbers from `layout.section`; null when the section's sizes are not usable. */
 fun parseRulerInfo(e: JsonElement?): RulerInfo? {
     val o = e as? JsonObject ?: return null
-    val w = o.size("pageW")?.takeIf { it > 0f && it <= 20_000f } ?: return null
+    val w = o.size("pageW")?.takeIf { it > 0f && it <= MAX_PAGE_SIDE } ?: return null
     val left = o.size("marginLeft") ?: return null
     val right = o.size("marginRight") ?: return null
     if (left + right >= w) return null
-    val h = o.size("pageH")?.takeIf { it <= 20_000f } ?: 0f
+    val h = o.size("pageH")?.takeIf { it <= MAX_PAGE_SIDE } ?: 0f
     return RulerInfo(w, left, right, h, o.size("marginTop") ?: 0f, o.size("marginBottom") ?: 0f)
 }
 
@@ -64,18 +67,35 @@ private fun JsonObject.size(k: String) = (this[k] as? JsonPrimitive)?.floatOrNul
 /** One mark of the ruler: where it is from the page's left edge in points, how long (0 short, 1 half inch, 2 inch) and the inch number under an inch mark. */
 class RulerTick(val x: Float, val size: Int, val label: String)
 
+/** The ruler marks every eighth of an inch: an inch mark every eight steps, a half inch mark every four. */
+private const val TICK_STEP = POINTS_PER_INCH / 8
+private const val TICKS_PER_INCH = 8
+private const val TICKS_PER_HALF_INCH = 4
+
+/** The most marks the ruler draws, for a section that claims a page far wider than any paper. */
+private const val MAX_TICKS = 4000
+
+/** A mark's size: short, half inch, or inch with its number. */
+private const val TICK_SHORT = 0
+private const val TICK_HALF = 1
+private const val TICK_INCH = 2
+
 /**
  * The marks along [info]'s page: one every eighth of an inch, counted from the left margin as on
  * paper rulers in word processors (so the margin itself reads backwards from zero).
  */
 fun rulerTicks(info: RulerInfo): List<RulerTick> {
-    val step = 9f
+    val step = TICK_STEP
     val first = -(info.marginLeft / step).toInt()
     val last = ((info.pageW - info.marginLeft) / step).toInt()
     // A page is at most a few hundred eighths wide; the cap is for a section that claims more.
-    return (first..last).take(4000).map { i ->
-        val size = if (i % 8 == 0) 2 else if (i % 4 == 0) 1 else 0
-        RulerTick(info.marginLeft + i * step, size, if (size == 2 && i != 0) "${kotlin.math.abs(i / 8)}" else "")
+    return (first..last).take(MAX_TICKS).map { i ->
+        val size = when {
+            i % TICKS_PER_INCH == 0 -> TICK_INCH
+            i % TICKS_PER_HALF_INCH == 0 -> TICK_HALF
+            else -> TICK_SHORT
+        }
+        RulerTick(info.marginLeft + i * step, size, if (size == TICK_INCH && i != 0) "${kotlin.math.abs(i / TICKS_PER_INCH)}" else "")
     }
 }
 
@@ -146,10 +166,14 @@ internal sealed interface RulerTarget {
 /** Which band of the ruler a press is in: the first-line marker hangs in the top one, the other markers and the tabs stand in the bottom one. */
 enum class RulerBand { Top, Middle, Bottom }
 
+/** Where the top band ends and the bottom band starts, as shares of the ruler's height. */
+private const val TOP_BAND_END = 0.3f
+private const val BOTTOM_BAND_START = 0.7f
+
 /** The band at [y] of a ruler [height] high. */
 internal fun rulerBand(y: Float, height: Float): RulerBand = when {
-    y < height * 0.3f -> RulerBand.Top
-    y > height * 0.7f -> RulerBand.Bottom
+    y < height * TOP_BAND_END -> RulerBand.Top
+    y > height * BOTTOM_BAND_START -> RulerBand.Bottom
     else -> RulerBand.Middle
 }
 
@@ -324,6 +348,9 @@ internal fun HorizontalRuler(
     }
 }
 
+/** How far along a decimal tab's arm its dot sits. */
+private const val DECIMAL_DOT_AT = 0.8f
+
 /** A tab stop's mark on the ruler's lower half: an L for left, a reversed L for right, an inverted T for centre, with a dot for decimal and a bar for bar. */
 private fun DrawScope.drawTabMark(x: Float, align: String, color: Color) {
     val w = 1.5.dp.toPx()
@@ -337,7 +364,7 @@ private fun DrawScope.drawTabMark(x: Float, align: String, color: Color) {
         "bar" -> {}
         else -> drawLine(color, Offset(x, bottom), Offset(x + arm, bottom), w)
     }
-    if (align == "decimal") drawCircle(color, w, Offset(x + arm * 0.8f, top + 2.dp.toPx()))
+    if (align == "decimal") drawCircle(color, w, Offset(x + arm * DECIMAL_DOT_AT, top + 2.dp.toPx()))
 }
 
 /** An indent marker: a small triangle at [x], hanging from the top edge ([top]) or standing on the bottom one. */

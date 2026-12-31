@@ -47,6 +47,23 @@ import kotlin.math.abs
 /** The narrowest column the dialog lets a person make, in points (a quarter inch). */
 internal const val MIN_COLUMN = 18f
 
+/** The most columns a section can have. */
+private const val MAX_COLUMNS = 12
+
+/** The space between columns when the document gives none, and the widest the dialog allows, in points. */
+private const val DEFAULT_COLUMN_SPACE = POINTS_PER_INCH / 2
+private const val MAX_COLUMN_SPACE = 300f
+
+/** The most equal columns the ribbon's presets offer, and the share of the text a narrow column takes. */
+private const val MAX_PRESET_COLUMNS = 3
+private const val NARROW_SHARE = 3f
+
+/** How far the columns may run past the text, in points, before the dialog calls them too wide. */
+private const val WIDTH_SLACK = 0.5f
+
+/** Widths are sent to the engine rounded to hundredths of a point. */
+private const val HUNDREDTHS = 100f
+
 /** Where the columns go, as `layout.columns`'s `apply` names it, and what the dialog calls it. */
 internal val COLUMN_APPLY = listOf("section" to "This section", "forward" to "This point forward", "document" to "Whole document", "selection" to "Selected text")
 
@@ -76,17 +93,18 @@ private fun JsonObject.f(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull?.
 /** From `layout.section`; [selected] is whether text is selected, which makes Selected text the place the columns go. */
 internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsForm {
     val c = section["columns"] as? JsonObject ?: JsonObject(emptyMap())
-    val count = ((c["count"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, 12)
+    val count = ((c["count"] as? JsonPrimitive)?.intOrNull ?: 1).coerceIn(1, MAX_COLUMNS)
     val widths = (c["widths"] as? JsonArray).orEmpty().mapNotNull { e ->
         val pair = e as? JsonArray ?: return@mapNotNull null
         val w = (pair.getOrNull(0) as? JsonPrimitive)?.floatOrNull ?: return@mapNotNull null
         w to ((pair.getOrNull(1) as? JsonPrimitive)?.floatOrNull ?: 0f)
     }
-    val tw = (section.f("pageW") ?: 612f) - (section.f("marginLeft") ?: 72f) - (section.f("marginRight") ?: 72f) - (section.f("gutter") ?: 0f)
+    val tw = (section.f("pageW") ?: LETTER_WIDTH) - (section.f("marginLeft") ?: DEFAULT_MARGIN) -
+        (section.f("marginRight") ?: DEFAULT_MARGIN) - (section.f("gutter") ?: 0f)
     return ColumnsForm(
         count = count,
         equal = widths.size != count || count == 1,
-        space = (c.f("space") ?: 36f).coerceIn(0f, 300f),
+        space = (c.f("space") ?: DEFAULT_COLUMN_SPACE).coerceIn(0f, MAX_COLUMN_SPACE),
         widths = if (widths.size == count && count > 1) widths else emptyList(),
         separator = (c["separator"] as? JsonPrimitive)?.booleanOrNull == true,
         apply = if (selected) "selection" else "section",
@@ -96,7 +114,7 @@ internal fun columnsFormFrom(section: JsonObject, selected: Boolean): ColumnsFor
 
 /** [f] with [n] columns: equal ones stay equal; unequal ones are shared out afresh, keeping the first gap. */
 internal fun withCount(f: ColumnsForm, n: Int): ColumnsForm {
-    val count = n.coerceIn(1, 12)
+    val count = n.coerceIn(1, MAX_COLUMNS)
     if (f.equal || count == 1) return f.copy(count = count, widths = emptyList())
     val gap = f.laidOut.firstOrNull()?.second?.takeIf { it > 0f } ?: f.space
     val w = (f.textWidth - gap * (count - 1)) / count
@@ -110,16 +128,16 @@ internal fun withEqual(f: ColumnsForm, equal: Boolean): ColumnsForm =
 /** The presets of the ribbon's Columns menu: One, Two, Three, and two columns with the left or right one narrow. */
 internal fun withPreset(f: ColumnsForm, preset: String): ColumnsForm = when (preset) {
     "left", "right" -> {
-        val narrow = (f.textWidth - f.space) / 3f
+        val narrow = (f.textWidth - f.space) / NARROW_SHARE
         val wide = (f.textWidth - f.space) - narrow
         f.copy(count = 2, equal = false, widths = if (preset == "left") listOf(narrow to f.space, wide to 0f) else listOf(wide to f.space, narrow to 0f))
     }
-    else -> f.copy(count = preset.toIntOrNull()?.coerceIn(1, 3) ?: 1, equal = true, widths = emptyList())
+    else -> f.copy(count = preset.toIntOrNull()?.coerceIn(1, MAX_PRESET_COLUMNS) ?: 1, equal = true, widths = emptyList())
 }
 
 /** The preset [f] is, if it is one: `1`–`3` for equal columns, `left` or `right`. */
 internal fun presetOf(f: ColumnsForm): String? {
-    if (f.equal || f.count == 1) return f.count.takeIf { it <= 3 }?.toString()
+    if (f.equal || f.count == 1) return f.count.takeIf { it <= MAX_PRESET_COLUMNS }?.toString()
     if (f.count != 2) return null
     val (a, b) = f.laidOut
     return when {
@@ -160,16 +178,16 @@ internal fun withSpace(f: ColumnsForm, i: Int, s: Float): ColumnsForm {
 internal fun columnsProblem(f: ColumnsForm): String? {
     val cols = f.laidOut
     return when {
-        cols.any { it.first < MIN_COLUMN - 0.01f } -> tr("A column is narrower than a quarter inch.")
+        cols.any { it.first < MIN_COLUMN - LENGTH_CHANGE } -> tr("A column is narrower than a quarter inch.")
         cols.any { it.second < 0f } -> tr("A space between columns is less than zero.")
-        cols.sumOf { (it.first + it.second).toDouble() } > f.textWidth + 0.5f -> tr("The columns are wider than the text.")
+        cols.sumOf { (it.first + it.second).toDouble() } > f.textWidth + WIDTH_SLACK -> tr("The columns are wider than the text.")
         else -> null
     }
 }
 
 /** The `layout.columns` params for [f]: the count and space for equal columns, else each width and space. */
 internal fun columnsParams(f: ColumnsForm): JsonObject = buildJsonObject {
-    val r = { x: Float -> kotlin.math.round(x * 100f) / 100f }
+    val r = { x: Float -> kotlin.math.round(x * HUNDREDTHS) / HUNDREDTHS }
     if (f.equal || f.count == 1) {
         put("count", f.count)
         put("space", r(f.space))

@@ -407,19 +407,33 @@ internal fun Engine.setCaret(page: Int, o: Offset, pxPerPt: Float, extend: Boole
     })
 }
 
+/** The dashed line of a stroke being drawn or dragged: its width, and its dash and gap lengths, in density-independent pixels. */
+private const val GUIDE_WIDTH = 1.5f
+private const val GUIDE_DASH = 6f
+private const val GUIDE_GAP = 4f
+
+/** A dashed guide line [density] pixels to the dp. */
+private fun guideStroke(density: Float) =
+    Stroke(width = GUIDE_WIDTH * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(GUIDE_DASH * density, GUIDE_GAP * density)))
+
 /** The stroke a page tool is drawing: a dashed rectangle (a new table) or a line (a cell border). */
 private fun DrawScope.drawPenStroke(st: PenStroke, pxPerPt: Float, ink: Color) {
     val a = Offset(st.x0 * pxPerPt, st.y0 * pxPerPt)
     val b = Offset(st.x1 * pxPerPt, st.y1 * pxPerPt)
-    val dash = Stroke(width = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density)))
+    val dash = guideStroke(density)
     if (penPreviewIsLine(st)) drawLine(ink, a, b, strokeWidth = dash.width, pathEffect = dash.pathEffect)
     else drawRect(ink, topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y)), size = Size(kotlin.math.abs(b.x - a.x), kotlin.math.abs(b.y - a.y)), style = dash)
 }
 
 /** The line from a press to the pointer while a table border or move handle is dragged. */
 private fun DrawScope.drawMouseGuide(g: MouseGuide, ink: Color) {
-    drawLine(ink, g.from, g.to, strokeWidth = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density)))
+    val dash = guideStroke(density)
+    drawLine(ink, g.from, g.to, strokeWidth = dash.width, pathEffect = dash.pathEffect)
 }
+
+/** A highlighter's ink lets the text show through; other pens' ink is solid. Out of 255. */
+private const val HIGHLIGHTER_ALPHA = 110
+private const val OPAQUE_ALPHA = 255
 
 /** The ink being drawn: the pen's own colour and width for a pen, a dashed loop for the lasso. */
 private fun DrawScope.drawInkPreview(tool: InkTool, points: List<Offset>, pxPerPt: Float, accent: Color) {
@@ -429,28 +443,38 @@ private fun DrawScope.drawInkPreview(tool: InkTool, points: List<Offset>, pxPerP
         for (pt in points.drop(1)) lineTo(pt.x, pt.y)
     }
     if (tool.name == "lasso") {
-        drawPath(path, accent, style = Stroke(width = 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 4f * density))))
+        drawPath(path, accent, style = guideStroke(density))
     } else {
-        val ink = Color(tool.red, tool.green, tool.blue, if (tool.name == "highlighter") 110 else 255)
+        val ink = Color(tool.red, tool.green, tool.blue, if (tool.name == "highlighter") HIGHLIGHTER_ALPHA else OPAQUE_ALPHA)
         drawPath(path, ink, style = Stroke(width = (tool.width * pxPerPt).coerceAtLeast(1f), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
+/** The drawing grid's spacing, an eighth of an inch in points, and the closest its lines may get on screen, in pixels. */
+private const val GRID_STEP = POINTS_PER_INCH / 8
+private const val GRID_MIN_GAP = 3f
+
 /** Drawing gridlines over a page (View › Gridlines): a line every eighth of an inch, as the default drawing grid. */
 private fun DrawScope.drawGridlines(pxPerPt: Float, ink: Color) {
-    val step = 9f * pxPerPt
-    if (step < 3f) return
+    val step = GRID_STEP * pxPerPt
+    if (step < GRID_MIN_GAP) return
     var x = step
     while (x < size.width) { drawLine(ink, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f); x += step }
     var y = step
     while (y < size.height) { drawLine(ink, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f); y += step }
 }
 
+/** Selected text's tint: a see-through blue. */
+private val SELECTION_TINT = Color(0x557282FF)
+
+/** The narrowest the caret is drawn, in pixels. */
+private const val MIN_CARET_WIDTH = 1.5f
+
 private fun DrawScope.drawSelection(sel: SelectionGeometry, page: Int, scale: Float, caretColor: Color = Color.Black) {
     for (r in sel.rects) if (r.page == page) {
-        drawRect(Color(0x557282FF), Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
+        drawRect(SELECTION_TINT, Offset(r.x * scale, r.y * scale), Size(r.w * scale, r.h * scale))
     }
     sel.caret?.takeIf { it.page == page }?.let { c ->
-        drawRect(caretColor, Offset(c.x * scale, c.y * scale), Size(maxOf(c.w * scale, 1.5f), c.h * scale))
+        drawRect(caretColor, Offset(c.x * scale, c.y * scale), Size(maxOf(c.w * scale, MIN_CARET_WIDTH), c.h * scale))
     }
 }

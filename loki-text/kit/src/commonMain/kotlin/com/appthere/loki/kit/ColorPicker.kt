@@ -89,13 +89,19 @@ fun colorOfHsv(h: Float, s: Float, v: Float): Color {
 /** A channel's largest value in `#rrggbb`. */
 private const val CHANNEL_MAX = 255f
 
-private const val HEX = 16
+internal const val HEX = 16
 
 /** `rrggbb` and its short form `rgb`, which doubles each digit. */
-private const val HEX_DIGITS = 6
+internal const val HEX_DIGITS = 6
 private const val SHORT_HEX_DIGITS = 3
 
 private const val OPAQUE = 0xFF000000
+
+/** One 8-bit channel, and where each channel sits in a packed `aarrggbb` value. */
+internal const val CHANNEL_MASK = 0xFF
+internal const val ALPHA_SHIFT = 24
+internal const val RED_SHIFT = 16
+internal const val GREEN_SHIFT = 8
 
 /** `#rrggbb` of [c] (its alpha is left out). */
 fun hexOf(c: Color): String {
