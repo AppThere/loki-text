@@ -167,30 +167,36 @@ internal fun FontDialog(start: FontForm, fonts: List<String>, onApply: (JsonObje
                         Check(tr("All caps"), form.caps) { form = form.copy(caps = it, smallCaps = if (it) false else form.smallCaps) }
                     }
                 }
-                val ink = parseHexColor(form.color.trim())?.let { (r, g, b) -> Color(r, g, b) } ?: Color.Black
-                Box(Modifier.fillMaxWidth().background(Color.White).padding(12.dp), contentAlignment = Alignment.Center) {
-                    val pt = (parseFontSize(form.size) ?: 12f).coerceIn(6f, 40f)
-                    var text = "AaBbYyZz"
-                    if (form.caps || form.smallCaps) text = text.uppercase()
-                    Text(
-                        text,
-                        style = TextStyle(
-                            fontSize = pt.sp,
-                            fontWeight = if (form.bold) FontWeight.Bold else FontWeight.Normal,
-                            fontStyle = if (form.italic) FontStyle.Italic else FontStyle.Normal,
-                            color = ink,
-                            letterSpacing = (form.spacing.trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f).coerceIn(-10f, 20f).sp,
-                            textDecoration = TextDecoration.combine(
-                                listOfNotNull(TextDecoration.Underline.takeIf { form.underline }, TextDecoration.LineThrough.takeIf { form.strike }),
-                            ),
-                        ),
-                    )
-                }
+                FontPreview(form)
             }
         },
         confirmButton = { TextButton(enabled = sizeOk && spacingOk && colorOk, onClick = { onApply(fontChanges(start, form)) }) { Text(tr("OK")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
+}
+
+/** A sample of text set in [form]'s font, size, colour, spacing and effects. */
+@Composable
+private fun FontPreview(form: FontForm) {
+    val ink = parseHexColor(form.color.trim())?.let { (r, g, b) -> Color(r, g, b) } ?: Color.Black
+    Box(Modifier.fillMaxWidth().background(Color.White).padding(12.dp), contentAlignment = Alignment.Center) {
+        val pt = (parseFontSize(form.size) ?: 12f).coerceIn(6f, 40f)
+        var text = "AaBbYyZz"
+        if (form.caps || form.smallCaps) text = text.uppercase()
+        Text(
+            text,
+            style = TextStyle(
+                fontSize = pt.sp,
+                fontWeight = if (form.bold) FontWeight.Bold else FontWeight.Normal,
+                fontStyle = if (form.italic) FontStyle.Italic else FontStyle.Normal,
+                color = ink,
+                letterSpacing = (form.spacing.trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f).coerceIn(-10f, 20f).sp,
+                textDecoration = TextDecoration.combine(
+                    listOfNotNull(TextDecoration.Underline.takeIf { form.underline }, TextDecoration.LineThrough.takeIf { form.strike }),
+                ),
+            ),
+        )
+    }
 }
 
 @Composable

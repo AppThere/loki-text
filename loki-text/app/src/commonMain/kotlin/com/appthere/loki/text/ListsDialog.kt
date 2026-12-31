@@ -273,51 +273,11 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (i in 0 until LIST_LEVELS) FilterChip(level == i, { select(i) }, label = { Text("${i + 1}") })
                 }
-                // Preview: every level's number at its position, the one being edited emphasised.
-                Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(8.dp)) {
-                        for (k in 0 until LIST_LEVELS) {
-                            val lv = levels[k]
-                            val indent = (lv.alignedAt / 6f).coerceIn(0f, 120f)
-                            Text(
-                                (sampleNumber(levels, k) + "  ———————").trim(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (k == level) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                                maxLines = 1,
-                                modifier = Modifier.padding(start = indent.dp),
-                            )
-                        }
-                    }
-                }
+                ListLevelsPreview(levels, level)
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for ((u) in LengthUnit.entries.map { it to it.label }) FilterChip(unit == u, { unit = u; texts = emptyMap() }, label = { Text(tr(u.label)) })
                 }
-                Text(tr("Number format"), style = MaterialTheme.typography.labelLarge)
-                OutlinedTextField(l.text, { t -> update { it.copy(text = t) } }, label = { Text(tr("Number text (%1 = level 1's number)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Choice(tr("Style", "numberStyle"), l.format, NUMBER_STYLES.map { (k, s) -> k to tr(s) }, { k ->
-                    update {
-                        // A new style puts this level's number in the text if it had none (a bullet its character).
-                        val text = if (k == "bullet") "•" else if (it.format == "bullet" || !it.text.contains('%')) "%${level + 1}." else it.text
-                        it.copy(format = k, text = text)
-                    }
-                }, Modifier.fillMaxWidth())
-                if (level > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Include:"), style = MaterialTheme.typography.bodyMedium)
-                    for (k in 0 until level) TextButton(onClick = { update { it.copy(text = it.text + "%${k + 1}") } }) { Text(trf("Level {n}", "n" to k + 1)) }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        l.start.toString(), { t -> t.trim().toIntOrNull()?.let { v -> update { it.copy(start = v.coerceIn(0, MAX_LEVEL_START)) } } },
-                        label = { Text(tr("Start at")) }, singleLine = true, modifier = Modifier.weight(1f),
-                    )
-                    if (level > 0) Row(Modifier.weight(2f).clickable { update { it.copy(restart = !it.restart) } }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(l.restart, { c -> update { it.copy(restart = c) } })
-                        Text(trf("Restart after level {n}", "n" to l.restartAfter.coerceIn(1, level)), style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                if (level > 1 && l.restart) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (k in 1..level) FilterChip(l.restartAfter.coerceIn(1, level) == k, { update { it.copy(restartAfter = k) } }, label = { Text("$k") })
-                }
+                LevelNumberFields(l, level) { f -> update(f) }
                 Choice(tr("Link to style"), l.style, listOf("" to tr("(no style)")) + styles, { s -> update { it.copy(style = s) } }, Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(l.font, { t -> update { it.copy(font = t) } }, label = { Text(tr("Font")) }, singleLine = true, modifier = Modifier.weight(1f))
@@ -348,6 +308,57 @@ internal fun DefineListDialog(start: List<LevelForm>, styles: List<Pair<String, 
         confirmButton = { TextButton(enabled = texts.keys.none { bad(it) }, onClick = { onApply(listParams(levels)) }) { Text(tr("OK")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
+}
+
+/** [level]'s number: its text and style, the levels it includes, where it starts and when it restarts. */
+@Composable
+private fun LevelNumberFields(l: LevelForm, level: Int, update: ((LevelForm) -> LevelForm) -> Unit) {
+    Text(tr("Number format"), style = MaterialTheme.typography.labelLarge)
+    OutlinedTextField(l.text, { t -> update { it.copy(text = t) } }, label = { Text(tr("Number text (%1 = level 1's number)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    Choice(tr("Style", "numberStyle"), l.format, NUMBER_STYLES.map { (k, s) -> k to tr(s) }, { k ->
+        update {
+            // A new style puts this level's number in the text if it had none (a bullet its character).
+            val text = if (k == "bullet") "•" else if (it.format == "bullet" || !it.text.contains('%')) "%${level + 1}." else it.text
+            it.copy(format = k, text = text)
+        }
+    }, Modifier.fillMaxWidth())
+    if (level > 0) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Include:"), style = MaterialTheme.typography.bodyMedium)
+        for (k in 0 until level) TextButton(onClick = { update { it.copy(text = it.text + "%${k + 1}") } }) { Text(trf("Level {n}", "n" to k + 1)) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            l.start.toString(), { t -> t.trim().toIntOrNull()?.let { v -> update { it.copy(start = v.coerceIn(0, MAX_LEVEL_START)) } } },
+            label = { Text(tr("Start at")) }, singleLine = true, modifier = Modifier.weight(1f),
+        )
+        if (level > 0) Row(Modifier.weight(2f).clickable { update { it.copy(restart = !it.restart) } }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(l.restart, { c -> update { it.copy(restart = c) } })
+            Text(trf("Restart after level {n}", "n" to l.restartAfter.coerceIn(1, level)), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (level > 1 && l.restart) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (k in 1..level) FilterChip(l.restartAfter.coerceIn(1, level) == k, { update { it.copy(restartAfter = k) } }, label = { Text("$k") })
+    }
+}
+
+/** Every level's number at its position, the one being edited ([level]) emphasised. */
+@Composable
+private fun ListLevelsPreview(levels: List<LevelForm>, level: Int) {
+    Surface(tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(8.dp)) {
+            for (k in 0 until LIST_LEVELS) {
+                val lv = levels[k]
+                val indent = (lv.alignedAt / 6f).coerceIn(0f, 120f)
+                Text(
+                    (sampleNumber(levels, k) + "  ———————").trim(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (k == level) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = indent.dp),
+                )
+            }
+        }
+    }
 }
 
 /** The first character (a whole surrogate pair counts as one) of [text], or null when it is blank. */

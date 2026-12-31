@@ -38,6 +38,7 @@ import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
@@ -114,15 +115,7 @@ internal fun FindBar(
 
     // Live count and highlighting as the query or its options change.
     LaunchedEffect(state.query, state.matchCase, state.wholeWord, state.regex, state.mode) {
-        if (state.mode == FindMode.GoTo) return@LaunchedEffect
-        if (state.query.isEmpty()) {
-            message = ""
-            run("edit.advancedFind", buildJsonObject { put("highlight", false) })
-            return@LaunchedEffect
-        }
-        delay(200)
-        val r = run("edit.advancedFind", findParams(state).let { p -> JsonObject(p + ("highlight" to JsonPrimitive(true))) })
-        message = r.fold({ matchText(it) }, { it.message ?: tr("Search failed") })
+        if (state.mode != FindMode.GoTo) message = liveCount(state, run)
     }
 
     fun step(forward: Boolean) = scope.launch {
@@ -143,28 +136,9 @@ internal fun FindBar(
             },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((m, label) in listOf(FindMode.Find to "Find", FindMode.Replace to "Replace", FindMode.GoTo to "Go To")) {
-                    FilterChip(state.mode == m, { onState(state.copy(mode = m)) }, label = { Text(tr(label)) })
-                }
-                Text(message, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
-                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close"), modifier = Modifier.size(18.dp)) }
-            }
+            FindModeRow(state, onState, message, onClose)
             if (state.mode == FindMode.GoTo) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((id, label) in listOf("page" to "Page", "paragraph" to "Paragraph", "bookmark" to "Bookmark")) {
-                        FilterChip(state.goTarget == id, { onState(state.copy(goTarget = id)) }, label = { Text(tr(label)) })
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(
-                        state.goValue, { onState(state.copy(goValue = it)) }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
-                        label = { Text(if (state.goTarget == "bookmark") tr("Bookmark name") else tr("Number")) },
-                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
-                    )
-                    TextButton(onClick = { go() }) { Text(tr("Go")) }
-                }
+                GoToFields(state, onState, focus) { go() }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     OutlinedTextField(
@@ -176,31 +150,90 @@ internal fun FindBar(
                     IconButton(onClick = { step(false) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronUp, contentDescription = tr("Previous match")) }
                     IconButton(onClick = { step(true) }, modifier = Modifier.size(36.dp)) { Icon(Lucide.ChevronDown, contentDescription = tr("Next match")) }
                 }
-                if (state.mode == FindMode.Replace) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(state.with, { onState(state.copy(with = it)) }, singleLine = true, label = { Text(tr("Replace with")) }, modifier = Modifier.weight(1f))
-                        TextButton(enabled = state.query.isNotEmpty(), onClick = {
-                            scope.launch {
-                                message = run("edit.replace", findParams(state, true))
-                                    .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> trn((r as? JsonPrimitive)?.intOrNull ?: 0, "{n} left", "{n} left") } ?: "" }, { it.message ?: tr("Replace failed") })
-                            }
-                        }) { Text(tr("Replace")) }
-                        TextButton(enabled = state.query.isNotEmpty(), onClick = {
-                            scope.launch {
-                                message = run("edit.replaceAll", findParams(state, true)).fold(
-                                    { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; trn(n, "{n} replacement", "{n} replacements") },
-                                    { it.message ?: tr("Replace failed") },
-                                )
-                            }
-                        }) { Text(tr("All")) }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(state.matchCase, { onState(state.copy(matchCase = !state.matchCase)) }, label = { Text(tr("Match case")) })
-                    FilterChip(state.wholeWord, { onState(state.copy(wholeWord = !state.wholeWord)) }, label = { Text(tr("Whole word")) })
-                    FilterChip(state.regex, { onState(state.copy(regex = !state.regex)) }, label = { Text(tr("Regex")) })
-                }
+                if (state.mode == FindMode.Replace) ReplaceRow(state, onState, scope, run) { message = it }
+                FindOptions(state, onState)
             }
         }
+    }
+}
+
+/** Highlights [state]'s matches, after a pause for typing, and says how many there are; a blank query clears them. */
+private suspend fun liveCount(state: FindState, run: suspend (String, JsonObject) -> Result<JsonElement?>): String {
+    if (state.query.isEmpty()) {
+        run("edit.advancedFind", buildJsonObject { put("highlight", false) })
+        return ""
+    }
+    delay(TYPING_PAUSE_MS)
+    val r = run("edit.advancedFind", findParams(state).let { p -> JsonObject(p + ("highlight" to JsonPrimitive(true))) })
+    return r.fold({ matchText(it) }, { it.message ?: tr("Search failed") })
+}
+
+/** How long the bar waits after a keystroke before searching again. */
+private const val TYPING_PAUSE_MS = 200L
+
+/** The search's options: match case, whole word and regular expression. */
+@Composable
+private fun FindOptions(state: FindState, onState: (FindState) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(state.matchCase, { onState(state.copy(matchCase = !state.matchCase)) }, label = { Text(tr("Match case")) })
+        FilterChip(state.wholeWord, { onState(state.copy(wholeWord = !state.wholeWord)) }, label = { Text(tr("Whole word")) })
+        FilterChip(state.regex, { onState(state.copy(regex = !state.regex)) }, label = { Text(tr("Regex")) })
+    }
+}
+
+/** Replace: the replacement text, and buttons replacing the next match or every one; what happened goes to [onMessage]. */
+@Composable
+private fun ReplaceRow(state: FindState, onState: (FindState) -> Unit, scope: CoroutineScope, run: suspend (String, JsonObject) -> Result<JsonElement?>, onMessage: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(state.with, { onState(state.copy(with = it)) }, singleLine = true, label = { Text(tr("Replace with")) }, modifier = Modifier.weight(1f))
+        TextButton(enabled = state.query.isNotEmpty(), onClick = {
+            scope.launch {
+                onMessage(
+                    run("edit.replace", findParams(state, true))
+                        .fold({ (it as? JsonObject)?.get("remaining")?.let { r -> trn((r as? JsonPrimitive)?.intOrNull ?: 0, "{n} left", "{n} left") } ?: "" }, { it.message ?: tr("Replace failed") }),
+                )
+            }
+        }) { Text(tr("Replace")) }
+        TextButton(enabled = state.query.isNotEmpty(), onClick = {
+            scope.launch {
+                onMessage(
+                    run("edit.replaceAll", findParams(state, true)).fold(
+                        { val n = ((it as? JsonObject)?.get("replaced") as? JsonPrimitive)?.intOrNull ?: 0; trn(n, "{n} replacement", "{n} replacements") },
+                        { it.message ?: tr("Replace failed") },
+                    ),
+                )
+            }
+        }) { Text(tr("All")) }
+    }
+}
+
+/** Go To: what to go to (a page, paragraph or bookmark) and its number or name. */
+@Composable
+private fun GoToFields(state: FindState, onState: (FindState) -> Unit, focus: FocusRequester, go: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((id, label) in listOf("page" to "Page", "paragraph" to "Paragraph", "bookmark" to "Bookmark")) {
+            FilterChip(state.goTarget == id, { onState(state.copy(goTarget = id)) }, label = { Text(tr(label)) })
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedTextField(
+            state.goValue, { onState(state.copy(goValue = it)) }, singleLine = true, modifier = Modifier.weight(1f).focusRequester(focus),
+            label = { Text(if (state.goTarget == "bookmark") tr("Bookmark name") else tr("Number")) },
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+        )
+        TextButton(onClick = { go() }) { Text(tr("Go")) }
+    }
+}
+
+/** The bar's modes (Find, Replace, Go To), what the last search found and the close button. */
+@Composable
+private fun FindModeRow(state: FindState, onState: (FindState) -> Unit, message: String, onClose: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((m, label) in listOf(FindMode.Find to "Find", FindMode.Replace to "Replace", FindMode.GoTo to "Go To")) {
+            FilterChip(state.mode == m, { onState(state.copy(mode = m)) }, label = { Text(tr(label)) })
+        }
+        Text(message, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 1)
+        IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = tr("Close"), modifier = Modifier.size(18.dp)) }
     }
 }

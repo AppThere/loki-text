@@ -72,41 +72,8 @@ internal fun PrintDialog(
         title = { Text(tr("Print")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // The preview: the page that comes first in the print, with arrows through the rest.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    val count = printed?.size ?: 0
-                    TextButton(onClick = { shown = (shown - 1).coerceAtLeast(0) }, enabled = shown > 0) { Text("‹") }
-                    Box(
-                        Modifier.height(220.dp).size(170.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            .semantics { contentDescription = if (previewPage != null) trf("Preview of page {page}", "page" to previewPage) else tr("No preview") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (picture != null) Image(picture, null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-                        else Text(previewPage?.let { trf("Page {page}", "page" to it) } ?: "", color = Color.Gray)
-                    }
-                    TextButton(onClick = { shown = (shown + 1).coerceAtMost(count - 1) }, enabled = shown < count - 1) { Text("›") }
-                }
-                Text(
-                    previewPage?.let { trf("Page {page}", "page" to it) + "  ·  " + trf("{index} of {count}", "index" to shown.coerceIn(0, (printed?.size ?: 1) - 1) + 1, "count" to (printed?.size ?: 0)) } ?: "",
-                    style = MaterialTheme.typography.labelMedium, modifier = Modifier.fillMaxWidth(),
-                )
-                Text(tr("Pages"), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (r in PrintRange.entries) if (r != PrintRange.Selection || hasSelection) {
-                        FilterChip(selected = o.range == r, onClick = { o = o.copy(range = r); shown = 0 }, label = { Text(tr(r.label)) })
-                    }
-                }
-                if (o.range == PrintRange.Pages) {
-                    OutlinedTextField(
-                        value = o.pages, onValueChange = { o = o.copy(pages = it); shown = 0 }, singleLine = true,
-                        label = { Text(tr("Pages, like 1-3,5")) }, isError = printed == null, modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((w, label) in listOf("all" to "All", "odd" to "Odd pages", "even" to "Even pages")) {
-                        FilterChip(selected = o.parity == w, onClick = { o = o.copy(parity = w); shown = 0 }, label = { Text(tr(label)) })
-                    }
-                }
+                PrintPreview(previewPage, picture, shown, printed?.size) { shown = it }
+                PrintPagesFields(o, hasSelection, printed == null) { o = it; shown = 0 }
                 Text(tr("Pages to a sheet"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((w, label) in PER_SHEET) FilterChip(selected = o.perSheet == w, onClick = { o = o.copy(perSheet = w) }, label = { Text(tr(label)) })
@@ -131,6 +98,51 @@ internal fun PrintDialog(
         },
         confirmButton = { TextButton(onClick = { onPrint(o) }, enabled = problem == null) { Text(tr("Print")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
+    )
+}
+
+/** Which pages print: all, the current one, the selection or a list ([listBad] when it can't be read), and odd or even ones. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PrintPagesFields(o: PrintOptions, hasSelection: Boolean, listBad: Boolean, onChange: (PrintOptions) -> Unit) {
+    Text(tr("Pages"), style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (r in PrintRange.entries) if (r != PrintRange.Selection || hasSelection) {
+            FilterChip(selected = o.range == r, onClick = { onChange(o.copy(range = r)) }, label = { Text(tr(r.label)) })
+        }
+    }
+    if (o.range == PrintRange.Pages) {
+        OutlinedTextField(
+            value = o.pages, onValueChange = { onChange(o.copy(pages = it)) }, singleLine = true,
+            label = { Text(tr("Pages, like 1-3,5")) }, isError = listBad, modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((w, label) in listOf("all" to "All", "odd" to "Odd pages", "even" to "Even pages")) {
+            FilterChip(selected = o.parity == w, onClick = { onChange(o.copy(parity = w)) }, label = { Text(tr(label)) })
+        }
+    }
+}
+
+/** The preview: the page that comes first in the print, with arrows through the rest, and which of them it is. */
+@Composable
+private fun PrintPreview(previewPage: Int?, picture: ImageBitmap?, shown: Int, printedCount: Int?, onShown: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        val count = printedCount ?: 0
+        TextButton(onClick = { onShown((shown - 1).coerceAtLeast(0)) }, enabled = shown > 0) { Text("‹") }
+        Box(
+            Modifier.height(220.dp).size(170.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                .semantics { contentDescription = if (previewPage != null) trf("Preview of page {page}", "page" to previewPage) else tr("No preview") },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (picture != null) Image(picture, null, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
+            else Text(previewPage?.let { trf("Page {page}", "page" to it) } ?: "", color = Color.Gray)
+        }
+        TextButton(onClick = { onShown((shown + 1).coerceAtMost(count - 1)) }, enabled = shown < count - 1) { Text("›") }
+    }
+    Text(
+        previewPage?.let { trf("Page {page}", "page" to it) + "  ·  " + trf("{index} of {count}", "index" to shown.coerceIn(0, (printedCount ?: 1) - 1) + 1, "count" to (printedCount ?: 0)) } ?: "",
+        style = MaterialTheme.typography.labelMedium, modifier = Modifier.fillMaxWidth(),
     )
 }
 
