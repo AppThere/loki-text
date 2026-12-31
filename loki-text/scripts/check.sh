@@ -15,7 +15,7 @@ cargo clippy -p loki-ffi --all-targets --locked -- -D warnings
 cargo test -p loki-ffi --locked
 # The app's tests run on the JVM against the real engine. They don't build what is only for Android, so its Kotlin is
 # compiled, and its manifest and resources are processed. Android Lint checks the Android code: any finding fails,
-# but for the one in app/lint-baseline.xml (#230).
+# but for the one in app/lint-baseline.xml. detekt checks the Kotlin the same way, against detekt-baseline.xml (#230).
 ./gradlew :kit:jvmTest :app:jvmTest :app:compileDebugKotlinAndroid :app:processDebugResources :kit:lintDebug :app:lintDebug \
-    --console=plain
+    detekt --console=plain
 [ "$lock" = "$(cksum Cargo.lock)" ] || { echo "The build changed loki-text/Cargo.lock: commit the change" >&2; exit 1; }

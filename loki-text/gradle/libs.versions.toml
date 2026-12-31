@@ -10,6 +10,8 @@ lucide = "2.2.1"
 graphics-core = "1.0.4"
 androidx-activity = "1.10.1"
 pdfbox = "3.0.8"
+# Kotlin static analysis in scripts/check.sh (Apache-2.0).
+detekt = "1.23.8"
 
 [libraries]
 # Desktop printing: prints the engine's PDF through the system print dialog (Apache-2.0).
@@ -31,3 +33,4 @@ composeMultiplatform = { id = "org.jetbrains.compose", version.ref = "compose" }
 composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 androidApplication = { id = "com.android.application", version.ref = "agp" }
 androidLibrary = { id = "com.android.library", version.ref = "agp" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
