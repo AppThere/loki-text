@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -154,6 +156,12 @@ internal interface PagePresses {
     suspend fun openContextMenu(page: Int, at: Offset)
 }
 
+/** How far from a table border or handle a mouse press still reaches it, in density-independent pixels. */
+private const val MOUSE_REACH_PX = 5f
+
+/** Taps close together that select a paragraph. */
+private const val TAPS_FOR_PARAGRAPH = 3
+
 /** What a page asks of the app. Everything read here is as it is now, not as it was when a gesture began. */
 internal interface PageHost : PagePresses {
     /** The window's scope: work a gesture starts goes on when its page is no longer built. */
@@ -221,176 +229,216 @@ internal fun PageView(i: Int, size: PagePx, strips: List<Pair<Strip, ImageBitmap
                     if (inkTool != null && host.pointer.inkPage == i) drawInkPreview(inkTool, host.pointer.inkPoints, pxPerPt, penInk)
                 }
                 .then(if (host.highlighting && host.tool == null && inkTool == null) Modifier.pointerHoverIcon(PointerIcon.Crosshair) else Modifier)
-                .then(if (inkTool == null || host.tool != null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
-                    // A Draw tab tool: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put.
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        host.pointer.inkPage = i
-                        host.pointer.inkPoints.clear()
-                        host.pointer.inkPoints.add(down.position)
-                        drag(down.id) { change ->
-                            change.consume()
-                            if (host.pointer.inkPoints.size < MAX_INK_POINTS) host.pointer.inkPoints.add(change.position)
-                        }
-                        val cmd = inkCommand(inkTool, i, host.pointer.inkPoints.map { it.x / pxPerPt to it.y / pxPerPt })
-                        host.appScope.launch {
-                            if (cmd != null) host.command(cmd.first, cmd.second)
-                            // The preview stays until the page with the ink on it is back.
-                            host.pointer.inkPoints.clear()
-                            host.pointer.inkPage = -1
-                        }
-                    }
-                })
-                .then(if (host.tool == null) Modifier else Modifier.pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, host.tool) {
-                    // A page tool: every press is a stroke (a finger's too), and the caret stays put.
-                    val tool = host.tool ?: return@pointerInput
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        val x0 = down.position.x / pxPerPt
-                        val y0 = down.position.y / pxPerPt
-                        host.pointer.penStroke = PenStroke(i, x0, y0, x0, y0)
-                        drag(down.id) { change ->
-                            change.consume()
-                            host.pointer.penStroke = PenStroke(i, x0, y0, change.position.x / pxPerPt, change.position.y / pxPerPt)
-                        }
-                        val done = host.pointer.penStroke
-                        host.pointer.penStroke = null
-                        val cmd = done?.let { penCommand(tool, it) } ?: return@awaitEachGesture
-                        host.appScope.launch {
-                            host.command(cmd.first, cmd.second)
-                            // The hint stays while the tool does; a failed stroke's reason shows instead.
-                            host.hintAfterStroke(tool)
-                        }
-                    }
-                })
-                .then(if (host.tool != null || inkTool != null) Modifier else Modifier.pointerInput(i, pxPerPt) {
-                    // Right-click: seen before the tap and drag handlers (Initial pass) and taken, so the
-                    // selection a click inside it would collapse is still there to be copied.
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
-                            down.consume()
-                            area.focus.requestFocus()
-                            host.pointer.finishes(host.appScope.launch {
-                                if (!pointInSelection(host.shownSelection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) {
-                                    if (!host.selectObjectAt(i, down.position, pxPerPt)) host.edit { setCaret(i, down.position, pxPerPt, false) }
-                                }
-                                host.openContextMenu(i, down.position)
-                            })
-                        }
-                    }
-                }.pointerInput(i, pxPerPt) {
-                    detectTapGestures(
-                        // Long press selects the word under the finger; the handles then adjust it.
-                        onLongPress = { o ->
-                            area.focus.requestFocus()
-                            host.pointer.finishes(host.appScope.launch {
-                                // On the selection already: its menu. Elsewhere: select the word, and if it is a
-                                // misspelling offer its fixes at once (the handles and toolbar cover the rest).
-                                if (host.selectObjectAt(i, o, pxPerPt)) {
-                                    // An object is picked: its frame has the handles.
-                                } else if (pointInSelection(host.shownSelection.rects, i, o.x / pxPerPt, o.y / pxPerPt)) {
-                                    host.openContextMenu(i, o)
-                                } else {
-                                    host.edit { setCaret(i, o, pxPerPt, false); execute("select.word") }
-                                    if (host.hasIssueAtCaret()) host.openContextMenu(i, o)
-                                }
-                            })
-                        },
-                    ) { o ->
-                        area.focus.requestFocus()
-                        // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
-                        val taps = host.pointer.tapCounter.press(o, host.tapSlop)
-                        val twice = taps == 2
-                        host.pointer.finishes(host.appScope.launch {
-                            // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
-                            // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
-                            host.awaitEngine()
-                            if (host.pointer.pressOwned) return@launch
-                            if (host.pointer.linkMode) {
-                                host.pointer.linkMode = false
-                                val box = host.mouse.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox
-                                if (box == null) host.say(tr("Not linked: tap a text box"))
-                                else host.edit { execute("shape.link", buildJsonObject { put("target", box) }) }
-                                return@launch
-                            }
-                            if (twice && host.activateEmbeddedAt(i, o, pxPerPt)) { keyboard?.hide(); return@launch }
-                            if (twice && host.enterHeaderFooterAt(i, o, pxPerPt)) return@launch
-                            if (twice && host.shownSelection.hf != null) { host.edit { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }; return@launch }
-                            // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
-                            if (taps == 1 && host.selectObjectAt(i, o, pxPerPt)) keyboard?.hide()
-                            else {
-                                keyboard?.show()
-                                host.edit { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == 3) execute("select.paragraph") }
-                                if (taps >= 2 && host.highlighting) host.applyHighlighterIfSelected()
-                            }
-                        })
-                    }
-                }
-                .pointerInput(i, pxPerPt) {
-                    // A mouse or pen press: on a table's border, handle or selection area, in the selection bar, a double or
-                    // triple click, Alt held. The gesture runs in PageMouse.kt, fed the pointer's place as it moves. A finger's
-                    // drag is left alone so it scrolls, and a move inside the touch slop is still a click.
-                    val reachPt = 5f * density.density / pxPerPt
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        host.pointer.pressOwned = false
-                        if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
-                        val mods = currentEvent.keyboardModifiers
-                        val press = MousePress(i, pxPerPt, down.position, host.pointer.mouseCounter.press(down.position, host.tapSlop), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
-                        val moves = Channel<Offset>(Channel.CONFLATED)
-                        val gesture = host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
-                        var dragging = false
-                        host.pointer.pressedPage = i
-                        var pressed = true
-                        while (pressed) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
-                            if (dragging) { change.consume(); moves.trySend(change.position) }
-                            pressed = change.pressed
-                        }
-                        moves.close()
-                        host.pointer.finishes(gesture)
-                        host.pointer.pressedPage = -1
-                    }
-                }
-                .changeTipsOnHover(host.tips, i, pxPerPt)),
+                .inkInput(i, pxPerPt, inkTool, host)
+                .penInput(i, pxPerPt, host)
+                .then(
+                    if (host.tool != null || inkTool != null) Modifier
+                    else Modifier.rightClickInput(i, pxPerPt, area, host).tapInput(i, pxPerPt, area, host, keyboard).mouseInput(i, pxPerPt, host, density.density).changeTipsOnHover(host.tips, i, pxPerPt),
+                ),
         )
         host.tips.shown?.takeIf { it.page == i }?.let { ChangeTipPopup(it) }
-        // Selection handles hang below the first and last line; dragging one moves that end.
-        selectionHandles(if (host.shownSelection.obj == null) host.shownSelection.rects else emptyList())?.let { (startPt, endPt) ->
-            for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {
-                SelectionHandle(
-                    end, pt, pxPerPt,
-                    // The far end stays put; this end follows the finger.
-                    onEnd = {
-                        host.pointer.handleDragging = false
-                        if (host.highlighting) host.appScope.launch { host.applyHighlighterIfSelected() }
-                    },
-                    onStart = { e -> host.pointer.handleDragging = true; host.appScope.launch { host.edit { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
-                    onDrag = { _, pos -> host.appScope.launch { host.edit { setCaret(i, pos, pxPerPt, true) } } },
-                )
-            }
+        PageOverlays(i, pxPerPt, host)
+    }
+}
+
+/** A Draw tab tool on page [i]: every press is ink, an erasure or a lasso loop (a finger's too), and the caret stays put. */
+private fun Modifier.inkInput(i: Int, pxPerPt: Float, inkTool: InkTool?, host: PageHost): Modifier =
+    if (inkTool == null || host.tool != null) this else pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, inkTool.name) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        down.consume()
+        host.pointer.inkPage = i
+        host.pointer.inkPoints.clear()
+        host.pointer.inkPoints.add(down.position)
+        drag(down.id) { change ->
+            change.consume()
+            if (host.pointer.inkPoints.size < MAX_INK_POINTS) host.pointer.inkPoints.add(change.position)
         }
-        // The selected object's frame: move, resize and rotate it.
-        host.shownSelection.obj?.takeIf { it.page == i }?.let { o ->
-            ObjectFrameOverlay(
-                o, pxPerPt,
-                crop = if (host.cropping && o.kind == "image") host.commands.picture?.crop else null,
-                guides = host.section?.let(::pageGuides),
-                onDropAt = { x, y, copy -> host.appScope.launch {
-                    // An object in the text moves (or is copied) to the text position under the drop.
-                    val to = host.mouse.hit(o.page, x, y).pos
-                    if (to != null) host.mouse.exec(if (copy) "arrange.copyTo" else "arrange.bounds", buildJsonObject { put("to", to) })
-                } },
-            ) { id, p -> host.appScope.launch { host.command(id, p) } }
+        val cmd = inkCommand(inkTool, i, host.pointer.inkPoints.map { it.x / pxPerPt to it.y / pxPerPt })
+        host.appScope.launch {
+            if (cmd != null) host.command(cmd.first, cmd.second)
+            // The preview stays until the page with the ink on it is back.
+            host.pointer.inkPoints.clear()
+            host.pointer.inkPage = -1
         }
-        host.pointer.ctxMenu?.takeIf { it.page == i }?.let { m ->
-            Box(Modifier.offset { IntOffset(m.x.roundToInt(), m.y.roundToInt()) }) {
-                ContextMenu(m, host.commands, { id, p -> host.appScope.launch { host.command(id, p) } }, { host.pointer.ctxMenu = null })
-            }
+    }
+    }
+
+/** A page tool (Draw Table, Eraser) on page [i]: every press is a stroke (a finger's too), and the caret stays put. */
+private fun Modifier.penInput(i: Int, pxPerPt: Float, host: PageHost): Modifier =
+    if (host.tool == null) this else pointerHoverIcon(PointerIcon.Crosshair).pointerInput(i, pxPerPt, host.tool) {
+    val tool = host.tool ?: return@pointerInput
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        down.consume()
+        val x0 = down.position.x / pxPerPt
+        val y0 = down.position.y / pxPerPt
+        host.pointer.penStroke = PenStroke(i, x0, y0, x0, y0)
+        drag(down.id) { change ->
+            change.consume()
+            host.pointer.penStroke = PenStroke(i, x0, y0, change.position.x / pxPerPt, change.position.y / pxPerPt)
+        }
+        val done = host.pointer.penStroke
+        host.pointer.penStroke = null
+        val cmd = done?.let { penCommand(tool, it) } ?: return@awaitEachGesture
+        host.appScope.launch {
+            host.command(cmd.first, cmd.second)
+            // The hint stays while the tool does; a failed stroke's reason shows instead.
+            host.hintAfterStroke(tool)
+        }
+    }
+    }
+
+/**
+ * Right-click on page [i]: seen before the tap and drag handlers (Initial pass) and taken, so the selection a click
+ * inside it would collapse is still there to be copied.
+ */
+private fun Modifier.rightClickInput(i: Int, pxPerPt: Float, area: PageArea, host: PageHost): Modifier = pointerInput(i, pxPerPt) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.type == PointerType.Mouse && currentEvent.buttons.isSecondaryPressed) {
+            down.consume()
+            area.focus.requestFocus()
+            host.pointer.finishes(host.appScope.launch {
+                if (!pointInSelection(host.shownSelection.rects, i, down.position.x / pxPerPt, down.position.y / pxPerPt)) {
+                    if (!host.selectObjectAt(i, down.position, pxPerPt)) host.edit { setCaret(i, down.position, pxPerPt, false) }
+                }
+                host.openContextMenu(i, down.position)
+            })
+        }
+    }
+}
+
+/** Taps and long presses on page [i]: the caret, a word or paragraph, an object, a header or footer, or the context menu. */
+private fun Modifier.tapInput(i: Int, pxPerPt: Float, area: PageArea, host: PageHost, keyboard: SoftwareKeyboardController?): Modifier = pointerInput(i, pxPerPt) {
+    detectTapGestures(
+        // Long press selects the word under the finger; the handles then adjust it.
+        onLongPress = { o ->
+            area.focus.requestFocus()
+            host.pointer.finishes(host.appScope.launch { host.longPressAt(i, o, pxPerPt) })
+        },
+    ) { o ->
+        area.focus.requestFocus()
+        // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
+        val taps = host.pointer.tapCounter.press(o, host.tapSlop)
+        host.pointer.finishes(host.appScope.launch { host.tapAt(i, o, pxPerPt, taps, keyboard) })
+    }
+}
+
+/**
+ * A long press at [o] on page [i]. On the selection already: its menu. Elsewhere: select the word, and if it is a
+ * misspelling offer its fixes at once (the handles and toolbar cover the rest).
+ */
+private suspend fun PageHost.longPressAt(i: Int, o: Offset, pxPerPt: Float) {
+    if (selectObjectAt(i, o, pxPerPt)) {
+        // An object is picked: its frame has the handles.
+    } else if (pointInSelection(shownSelection.rects, i, o.x / pxPerPt, o.y / pxPerPt)) {
+        openContextMenu(i, o)
+    } else {
+        edit { setCaret(i, o, pxPerPt, false); execute("select.word") }
+        if (hasIssueAtCaret()) openContextMenu(i, o)
+    }
+}
+
+/** [taps] taps close together at [o] on page [i]. */
+private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, taps: Int, keyboard: SoftwareKeyboardController?) {
+    val twice = taps == 2
+    // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
+    // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
+    awaitEngine()
+    when {
+        pointer.pressOwned -> Unit
+        pointer.linkMode -> linkTextBoxAt(i, o, pxPerPt)
+        twice && activateEmbeddedAt(i, o, pxPerPt) -> keyboard?.hide()
+        twice && enterHeaderFooterAt(i, o, pxPerPt) -> Unit
+        twice && shownSelection.hf != null -> edit { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }
+        // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
+        taps == 1 && selectObjectAt(i, o, pxPerPt) -> keyboard?.hide()
+        else -> {
+            keyboard?.show()
+            placeCaretAt(i, o, pxPerPt, taps)
+        }
+    }
+}
+
+/** Puts the caret at [o] on page [i]; two taps select the word there, three the paragraph, and a highlighter marks it. */
+private suspend fun PageHost.placeCaretAt(i: Int, o: Offset, pxPerPt: Float, taps: Int) {
+    edit { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == TAPS_FOR_PARAGRAPH) execute("select.paragraph") }
+    if (taps >= 2 && highlighting) applyHighlighterIfSelected()
+}
+
+/** Create Link's tap: the text box at [o] on page [i] is the one the selected box's text continues in. */
+private suspend fun PageHost.linkTextBoxAt(i: Int, o: Offset, pxPerPt: Float) {
+    pointer.linkMode = false
+    val box = mouse.hit(i, o.x / pxPerPt, o.y / pxPerPt).textBox
+    if (box == null) say(tr("Not linked: tap a text box"))
+    else edit { execute("shape.link", buildJsonObject { put("target", box) }) }
+}
+
+/**
+ * A mouse or pen press on page [i]: on a table's border, handle or selection area, in the selection bar, a double or
+ * triple click, Alt held. The gesture runs in PageMouse.kt, fed the pointer's place as it moves. A finger's drag is
+ * left alone so it scrolls, and a move inside the touch slop is still a click. [dpPerPx] is the screen's density.
+ */
+private fun Modifier.mouseInput(i: Int, pxPerPt: Float, host: PageHost, dpPerPx: Float): Modifier = pointerInput(i, pxPerPt) {
+    val reachPt = MOUSE_REACH_PX * dpPerPx / pxPerPt
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        host.pointer.pressOwned = false
+        if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+        val mods = currentEvent.keyboardModifiers
+        val press = MousePress(i, pxPerPt, down.position, host.pointer.mouseCounter.press(down.position, host.tapSlop), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
+        val moves = Channel<Offset>(Channel.CONFLATED)
+        val gesture = host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
+        var dragging = false
+        host.pointer.pressedPage = i
+        var pressed = true
+        while (pressed) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
+            if (dragging) { change.consume(); moves.trySend(change.position) }
+            pressed = change.pressed
+        }
+        moves.close()
+        host.pointer.finishes(gesture)
+        host.pointer.pressedPage = -1
+    }
+}
+
+/** What is drawn over page [i] besides its picture: the selection handles, the selected object's frame and the context menu. */
+@Composable
+private fun BoxScope.PageOverlays(i: Int, pxPerPt: Float, host: PageHost) {
+    // Selection handles hang below the first and last line; dragging one moves that end.
+    selectionHandles(if (host.shownSelection.obj == null) host.shownSelection.rects else emptyList())?.let { (startPt, endPt) ->
+        for ((end, pt) in listOf(HandleEnd.Start to startPt, HandleEnd.End to endPt)) if (pt.page == i) {
+            SelectionHandle(
+                end, pt, pxPerPt,
+                // The far end stays put; this end follows the finger.
+                onEnd = {
+                    host.pointer.handleDragging = false
+                    if (host.highlighting) host.appScope.launch { host.applyHighlighterIfSelected() }
+                },
+                onStart = { e -> host.pointer.handleDragging = true; host.appScope.launch { host.edit { execute("select.grabEnd", buildJsonObject { put("end", if (e == HandleEnd.Start) "start" else "end") }) } } },
+                onDrag = { _, pos -> host.appScope.launch { host.edit { setCaret(i, pos, pxPerPt, true) } } },
+            )
+        }
+    }
+    // The selected object's frame: move, resize and rotate it.
+    host.shownSelection.obj?.takeIf { it.page == i }?.let { o ->
+        ObjectFrameOverlay(
+            o, pxPerPt,
+            crop = if (host.cropping && o.kind == "image") host.commands.picture?.crop else null,
+            guides = host.section?.let(::pageGuides),
+            onDropAt = { x, y, copy -> host.appScope.launch {
+                // An object in the text moves (or is copied) to the text position under the drop.
+                val to = host.mouse.hit(o.page, x, y).pos
+                if (to != null) host.mouse.exec(if (copy) "arrange.copyTo" else "arrange.bounds", buildJsonObject { put("to", to) })
+            } },
+        ) { id, p -> host.appScope.launch { host.command(id, p) } }
+    }
+    host.pointer.ctxMenu?.takeIf { it.page == i }?.let { m ->
+        Box(Modifier.offset { IntOffset(m.x.roundToInt(), m.y.roundToInt()) }) {
+            ContextMenu(m, host.commands, { id, p -> host.appScope.launch { host.command(id, p) } }, { host.pointer.ctxMenu = null })
         }
     }
 }
