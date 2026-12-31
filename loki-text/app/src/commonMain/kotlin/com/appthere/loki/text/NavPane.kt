@@ -61,13 +61,16 @@ internal class NavHeadings(val items: List<NavHeading>, val current: Int?) {
 
 private fun JsonElement?.int(): Int? = (this as? JsonPrimitive)?.intOrNull
 
+/** Headings have nine levels. */
+private const val HEADING_LEVELS = 9
+
 internal fun parseNavHeadings(result: JsonElement?): NavHeadings {
     val o = result as? JsonObject ?: return NavHeadings.EMPTY
     val items = (o["headings"] as? JsonArray).orEmpty().mapNotNull { e ->
         val h = e as? JsonObject ?: return@mapNotNull null
         NavHeading(
             pos = h["pos"] as? JsonObject ?: return@mapNotNull null,
-            level = (h["level"].int() ?: 1).coerceIn(1, 9),
+            level = (h["level"].int() ?: 1).coerceIn(1, HEADING_LEVELS),
             text = (h["text"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null,
         )
     }

@@ -82,6 +82,9 @@ internal fun parseComments(list: JsonElement?): List<CommentCard> = (list as? Js
     )
 }
 
+/** The most parents a comment's thread is followed through, so a cycle in malformed data can't loop forever. */
+private const val MAX_REPLY_DEPTH = 1000
+
 /**
  * Comments grouped into threads in document order. A reply to a reply joins the thread of the
  * comment at its root; a reply whose parent is missing becomes a thread of its own.
@@ -92,7 +95,7 @@ internal fun commentThreads(cards: List<CommentCard>): List<CommentThread> {
         var cur = c
         var guard = 0
         // A cycle in malformed data must not loop forever.
-        while (guard++ < 1000) cur = cur.parent?.let { byId[it] } ?: return cur
+        while (guard++ < MAX_REPLY_DEPTH) cur = cur.parent?.let { byId[it] } ?: return cur
         return cur
     }
     val groups = LinkedHashMap<Int, MutableList<CommentCard>>()

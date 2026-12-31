@@ -95,8 +95,9 @@ internal class DesktopWindows(
             val s = states[w] ?: return
             s.placement = WindowPlacement.Floating
             s.isMinimized = false
-            s.position = WindowPosition(r[0].dp, r[1].dp)
-            s.size = DpSize(r[2].dp, r[3].dp)
+            val (x, y, width, height) = r
+            s.position = WindowPosition(x.dp, y.dp)
+            s.size = DpSize(width.dp, height.dp)
         }
     }
 }

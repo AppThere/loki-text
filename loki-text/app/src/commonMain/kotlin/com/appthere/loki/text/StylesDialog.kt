@@ -74,7 +74,10 @@ internal fun parseStyleEntries(manage: JsonElement): List<StyleEntry> = (manage 
     )
 }
 
-private fun pt(x: Float) = sizeText((x * 10).let { kotlin.math.round(it) / 10f })
+/** Sizes show to a tenth of a point. */
+private const val TENTHS = 10f
+
+private fun pt(x: Float) = sizeText((x * TENTHS).let { kotlin.math.round(it) / TENTHS })
 
 /** The style's type, what it sets and what it is based on, as one line. */
 internal fun describeStyle(s: StyleEntry): String = buildList {
@@ -131,7 +134,7 @@ internal fun styleChanges(id: String, start: StyleForm, now: StyleForm): JsonObj
     }
     val para = buildJsonObject {
         fun space(key: String, a: String, b: String) {
-            if (b.trim() != a.trim()) b.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put(key, it.coerceIn(0f, 1584f)) }
+            if (b.trim() != a.trim()) b.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.let { put(key, it.coerceIn(0f, MAX_INDENT)) }
         }
         space("spaceBefore", start.before, now.before)
         space("spaceAfter", start.after, now.after)

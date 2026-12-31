@@ -12,6 +12,9 @@ internal data class PaneWindow(val top: Int, val height: Int)
 /** The most rows one strip has. A letter page at 100% zoom is two strips; Web Layout's one tall page is many. */
 internal const val STRIP_ROWS = 1024
 
+/** A rendered pixel takes four bytes: red, green, blue and alpha. */
+private const val BYTES_PER_PIXEL = 4
+
 /** [pages] stacked in the page area ([padTop] above the first, [gap] between two), each cut into strips. */
 internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
     /**
@@ -65,7 +68,7 @@ internal class PageStrips(val pages: List<PagePx>, padTop: Int, gap: Int) {
 
     private fun bottomOf(strip: Strip) = topOf(strip) + strip.rows
 
-    private fun bytesOf(strip: Strip) = pages[strip.page].w.toLong() * strip.rows * 4
+    private fun bytesOf(strip: Strip) = pages[strip.page].w.toLong() * strip.rows * BYTES_PER_PIXEL
 
     /** The strips with a row in `from until to` of the stack. */
     private fun stripsIn(from: Long, to: Long): List<Strip> {

@@ -52,8 +52,11 @@ private val BOX_SIDES = setOf("top", "bottom", "left", "right")
 private val BORDER_WIDTHS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2.25f, 3f, 4.5f, 6f)
 private val LINE_STYLES = BORDER_STYLES + listOf("Dot dash" to "dotDash", "Wave" to "wave")
 
+/** A border's width when none is given: half a point. */
+private const val DEFAULT_BORDER_WIDTH = 0.5f
+
 /** One side's line: its style, width in points and colour (`RRGGBB`, blank for automatic). */
-internal data class BorderLine(val style: String = "single", val width: Float = 0.5f, val color: String = "")
+internal data class BorderLine(val style: String = "single", val width: Float = DEFAULT_BORDER_WIDTH, val color: String = "")
 
 /**
  * The Borders and Shading dialog's fields: the [sides] drawn, the line chosen ([style], [width], [color]), the
@@ -88,7 +91,7 @@ internal fun bordersFormFrom(state: JsonObject): BordersForm {
         val b = borders?.get(side) as? JsonObject ?: continue
         had[side] = BorderLine(
             b.text("style") ?: "single",
-            (b["width"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it > 0f } ?: 0.5f,
+            (b["width"] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it > 0f } ?: DEFAULT_BORDER_WIDTH,
             b.text("color").orEmpty(),
         )
     }
@@ -96,9 +99,12 @@ internal fun bordersFormFrom(state: JsonObject): BordersForm {
     return BordersForm(had.keys.toSet(), first.style, first.width, first.color, state.text("shading").orEmpty(), had)
 }
 
+/** A colour as `RRGGBB`. */
+private const val HEX_DIGITS = 6
+
 /** [text] as the engine takes a colour, without a `#`; null when it isn't six hex digits. */
 private fun hexColor(text: String): String? =
-    text.trim().removePrefix("#").uppercase().takeIf { t -> t.length == 6 && t.all { it in "0123456789ABCDEF" } }
+    text.trim().removePrefix("#").uppercase().takeIf { t -> t.length == HEX_DIGITS && t.all { it in "0123456789ABCDEF" } }
 
 /** What is wrong with the colours typed in [f], or null. */
 internal fun bordersProblem(f: BordersForm): String? =

@@ -71,6 +71,9 @@ internal fun findParams(s: FindState, withReplacement: Boolean = false): JsonObj
     if (withReplacement) put("with", s.with)
 }
 
+/** The largest page, line or other number Go To takes. */
+private const val MAX_GO_TO = 1_000_000
+
 /** `edit.goto` params: a page or paragraph number, or a bookmark name. Null when the value is unusable. */
 internal fun goParams(s: FindState): JsonObject? {
     val v = s.goValue.trim()
@@ -78,7 +81,7 @@ internal fun goParams(s: FindState): JsonObject? {
     return when (s.goTarget) {
         "bookmark" -> buildJsonObject { put("bookmark", v) }
         else -> {
-            val n = v.toIntOrNull()?.takeIf { it in 1..1_000_000 } ?: return null
+            val n = v.toIntOrNull()?.takeIf { it in 1..MAX_GO_TO } ?: return null
             buildJsonObject { put(s.goTarget, n) }
         }
     }

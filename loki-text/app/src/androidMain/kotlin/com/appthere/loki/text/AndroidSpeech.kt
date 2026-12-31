@@ -4,6 +4,10 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.concurrent.atomic.AtomicInteger
 
+/** The slowest and fastest Read Aloud speaks, as multiples of the voice's normal rate. */
+private const val MIN_SPEECH_RATE = 0.5f
+private const val MAX_SPEECH_RATE = 3f
+
 /** Android's text-to-speech: one utterance at a time; the engine starts when first asked and speaks once it is ready. */
 private class AndroidSpeech(context: android.content.Context) : Speech {
     private var ready = false
@@ -37,7 +41,7 @@ private class AndroidSpeech(context: android.content.Context) : Speech {
         val go = {
             val id = "loki-${ids.incrementAndGet()}"
             waiting = id to onDone
-            tts.setSpeechRate(rate.coerceIn(0.5f, 3f))
+            tts.setSpeechRate(rate.coerceIn(MIN_SPEECH_RATE, MAX_SPEECH_RATE))
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
         }
         if (ready) go() else pending = { go() }

@@ -79,6 +79,13 @@ internal fun paraFormFrom(state: JsonObject): ParaForm = ParaForm(
     contextualSpacing = state["contextualSpacing"].flag(),
 )
 
+/** The largest indent or spacing a paragraph takes, in points: 22 inches, as in Word. */
+internal const val MAX_INDENT = 1584f
+
+/** The tightest and loosest line spacing the dialog takes, as a multiple of single spacing. */
+private const val MIN_LINE_MULTIPLE = 0.5f
+private const val MAX_LINE_MULTIPLE = 5f
+
 private fun length(text: String, min: Float, max: Float): Float? = text.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max)
 
 /**
@@ -89,14 +96,14 @@ private fun length(text: String, min: Float, max: Float): Float? = text.trim().t
 internal fun paraChanges(start: ParaForm, now: ParaForm): JsonObject? {
     val onPage = buildJsonObject {
         if (now.align != null && now.align != start.align) put("align", now.align)
-        if (now.left != start.left) length(now.left, -1584f, 1584f)?.let { put("left", it) }
-        if (now.right != start.right) length(now.right, -1584f, 1584f)?.let { put("right", it) }
+        if (now.left != start.left) length(now.left, -MAX_INDENT, MAX_INDENT)?.let { put("left", it) }
+        if (now.right != start.right) length(now.right, -MAX_INDENT, MAX_INDENT)?.let { put("right", it) }
     }
     val props = buildJsonObject {
-        if (now.first != start.first) length(now.first, -1584f, 1584f)?.let { put("indentFirst", it) }
-        if (now.before != start.before) length(now.before, 0f, 1584f)?.let { put("spaceBefore", it) }
-        if (now.after != start.after) length(now.after, 0f, 1584f)?.let { put("spaceAfter", it) }
-        if (now.line != start.line) length(now.line, 0.5f, 5f)?.let { m ->
+        if (now.first != start.first) length(now.first, -MAX_INDENT, MAX_INDENT)?.let { put("indentFirst", it) }
+        if (now.before != start.before) length(now.before, 0f, MAX_INDENT)?.let { put("spaceBefore", it) }
+        if (now.after != start.after) length(now.after, 0f, MAX_INDENT)?.let { put("spaceAfter", it) }
+        if (now.line != start.line) length(now.line, MIN_LINE_MULTIPLE, MAX_LINE_MULTIPLE)?.let { m ->
             put("lineSpacing", buildJsonObject { put("rule", "multiple"); put("value", m) })
         }
         fun flag(key: String, a: Flag, b: Flag) { if (b != null && b != a) put(key, b) }
@@ -115,8 +122,8 @@ internal fun paraChanges(start: ParaForm, now: ParaForm): JsonObject? {
 internal fun ParagraphDialog(start: ParaForm, onApply: (JsonObject) -> Unit, onDismiss: () -> Unit) {
     var f by remember { mutableStateOf(start) }
     fun bad(text: String, min: Float, max: Float) = text.isNotBlank() && length(text, min, max) == null
-    val invalid = bad(f.left, -1584f, 1584f) || bad(f.right, -1584f, 1584f) || bad(f.first, -1584f, 1584f) ||
-        bad(f.before, 0f, 1584f) || bad(f.after, 0f, 1584f) || bad(f.line, 0.5f, 5f)
+    val invalid = bad(f.left, -MAX_INDENT, MAX_INDENT) || bad(f.right, -MAX_INDENT, MAX_INDENT) || bad(f.first, -MAX_INDENT, MAX_INDENT) ||
+        bad(f.before, 0f, MAX_INDENT) || bad(f.after, 0f, MAX_INDENT) || bad(f.line, MIN_LINE_MULTIPLE, MAX_LINE_MULTIPLE)
     @Composable
     fun Num(label: String, value: String, modifier: Modifier, set: (String) -> Unit) =
         OutlinedTextField(value, set, label = { Text(label) }, singleLine = true, modifier = modifier, placeholder = { Text("—") })

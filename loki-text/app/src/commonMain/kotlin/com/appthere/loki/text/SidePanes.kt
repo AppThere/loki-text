@@ -72,6 +72,9 @@ private fun changeVerb(kind: String) = when (kind) {
     else -> tr(fieldLabel(kind.ifEmpty { "change" }))
 }
 
+/** A change's date as the pane shows it: the `YYYY-MM-DD` that starts its time stamp. */
+private const val DATE_CHARS = 10
+
 /** [kind]'s pane from the answer of its [paneSource]; a malformed answer is an empty pane. */
 fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
     PaneKind.Styles -> PaneContent(
@@ -105,7 +108,7 @@ fun parsePane(kind: PaneKind, result: JsonElement?): PaneContent = when (kind) {
             val go = PaneStep("select.range", buildJsonObject { put("anchor", start); put("focus", end) })
             PaneRow(
                 "${changeVerb(o.text("kind"))}: ${o.text("text").ifBlank { tr("(formatting)") }}",
-                listOf(o.text("author"), o.text("date").take(10)).filter { it.isNotEmpty() }.joinToString(" · "),
+                listOf(o.text("author"), o.text("date").take(DATE_CHARS)).filter { it.isNotEmpty() }.joinToString(" · "),
                 tap = PaneAction(tr("Go to"), listOf(go)),
                 actions = listOf(PaneAction(tr("Accept"), listOf(go, PaneStep("review.accept"))), PaneAction(tr("Reject"), listOf(go, PaneStep("review.reject")))),
             )
