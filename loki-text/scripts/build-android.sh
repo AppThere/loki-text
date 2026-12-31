@@ -8,6 +8,7 @@
 #
 # A release build is signed with Google Play's upload key when LOKI_UPLOAD_KEYSTORE and the rest are set, and with the
 # debug key otherwise (docs/android-release.md). scripts/check-page-size.sh then checks a bundle or APK for 16 KB pages.
+# At the end it prints the package's size and the engine library's for each ABI.
 #
 # Needs the Android SDK + NDK (ANDROID_HOME, default ~/Android/Sdk) and rustup. On x86_64 hosts it
 # uses cargo-ndk. The NDK's compiler is x86_64-only, so on an aarch64 Linux host (an ARM
@@ -73,12 +74,32 @@ lower=$(echo "$VARIANT" | tr 'A-Z' 'a-z')
 case "${FORMAT:-apk}" in
     apk)
         ./gradlew ":app:assemble$VARIANT"
-        echo "APK: app/build/outputs/apk/$lower/app-$lower.apk"
-        echo "Install: adb install -r app/build/outputs/apk/$lower/app-$lower.apk"
+        PACKAGE="app/build/outputs/apk/$lower/app-$lower.apk"
+        echo "APK: $PACKAGE"
+        echo "Install: adb install -r $PACKAGE"
         ;;
     bundle)
         ./gradlew ":app:bundle$VARIANT"
-        echo "Bundle: app/build/outputs/bundle/$lower/app-$lower.aab"
+        PACKAGE="app/build/outputs/bundle/$lower/app-$lower.aab"
+        echo "Bundle: $PACKAGE"
         ;;
     *) echo "FORMAT is apk or bundle, not ${FORMAT}" >&2; exit 1 ;;
 esac
+
+# The sizes, so that a change can show it made the app smaller (#233): the package, which holds every ABI built, and
+# the engine library for each ABI, of which Google Play sends a device only its own. In a GitHub Actions run they also
+# go in the run's summary.
+mb() { awk -v b="$(wc -c < "$1")" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
+echo "Sizes:"
+echo "  $(basename "$PACKAGE"): $(mb "$PACKAGE")"
+for abi in $ABIS; do echo "  libloki_ffi.so ($abi): $(mb "$OUT/$abi/libloki_ffi.so")"; done
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    {
+        echo "### Loki Text Android sizes ($lower)"
+        echo
+        echo "| File | Size |"
+        echo "| --- | --- |"
+        echo "| \`$(basename "$PACKAGE")\` (every ABI) | $(mb "$PACKAGE") |"
+        for abi in $ABIS; do echo "| \`libloki_ffi.so\` ($abi) | $(mb "$OUT/$abi/libloki_ffi.so") |"; done
+    } >> "$GITHUB_STEP_SUMMARY"
+fi
