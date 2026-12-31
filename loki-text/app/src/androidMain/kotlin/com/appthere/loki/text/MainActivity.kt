@@ -30,11 +30,43 @@ private const val EXTRA_PATH = "com.appthere.loki.text.PATH"
 /** The saved-state key for a window's document. */
 private const val STATE_DOCUMENT = "loki.document"
 
+/** The other documents' tasks, as Recents lists them: the app can bring one to the front, but placing them is the system's. */
+private class AndroidTasks(private val activity: MainActivity) : OtherWindows {
+    private val tasks get() = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
+
+    private fun idOf(t: android.app.ActivityManager.AppTask): Int =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) t.taskInfo.taskId else legacyIdOf(t.taskInfo)
+
+    // Android 9 and earlier have no RecentTaskInfo.taskId; persistentId is the only id there.
+    @Suppress("DEPRECATION")
+    private fun legacyIdOf(info: android.app.ActivityManager.RecentTaskInfo): Int = info.persistentId
+
+    override fun others(): List<OpenWindow> = runCatching {
+        tasks.mapNotNull { t ->
+            val id = idOf(t)
+            if (id == activity.taskId) null else OpenWindow(id, t.taskInfo.taskDescription?.label?.toString() ?: "Untitled")
+        }
+    }.getOrDefault(emptyList())
+
+    override fun focus(id: Int) { runCatching { tasks.firstOrNull { idOf(it) == id }?.moveToFront() } }
+
+    override fun arrangeAll(): String = tr("Android arranges the windows: use its split screen or Recents")
+
+    override fun sideBySide(other: Int, on: Boolean): String = tr("Android places the windows: put the two documents in its split screen")
+
+    // Each window scrolls on its own here (see sideBySide), so there is nothing to keep in step.
+    override fun setSyncScroll(on: Boolean) = Unit
+
+    override fun scrolled(fraction: Float) = Unit
+
+    override val followScroll: Float? get() = null
+}
+
 /**
  * Android's side of View › Window: each document is a task of its own, which Recents and the system place. Switching
  * brings another document's task to the front; full screen hides the system bars. Placing windows is the system's.
  */
-private class AndroidWindowHost(private val activity: MainActivity) : WindowHost {
+private class AndroidWindowHost(private val activity: MainActivity) : WindowHost, OtherWindows by AndroidTasks(activity) {
     override fun setDocument(path: String?) { activity.document = path.orEmpty() }
 
     // Back comes to the app only while closing would ask; otherwise it is Android's, predictive animation and all.
@@ -48,15 +80,6 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
         activity.enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 
-    private val tasks get() = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
-
-    private fun idOf(t: android.app.ActivityManager.AppTask): Int =
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) t.taskInfo.taskId else legacyIdOf(t.taskInfo)
-
-    // Android 9 and earlier have no RecentTaskInfo.taskId; persistentId is the only id there.
-    @Suppress("DEPRECATION")
-    private fun legacyIdOf(info: android.app.ActivityManager.RecentTaskInfo): Int = info.persistentId
-
     override fun setFullScreen(on: Boolean) {
         val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (on) {
@@ -64,15 +87,6 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
             controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
     }
-
-    override fun others(): List<OpenWindow> = runCatching {
-        tasks.mapNotNull { t ->
-            val id = idOf(t)
-            if (id == activity.taskId) null else OpenWindow(id, t.taskInfo.taskDescription?.label?.toString() ?: "Untitled")
-        }
-    }.getOrDefault(emptyList())
-
-    override fun focus(id: Int) { runCatching { tasks.firstOrNull { idOf(it) == id }?.moveToFront() } }
 
     override fun setTitle(title: String) { runCatching { activity.setTaskDescription(taskDescription(title)) } }
 
@@ -84,17 +98,6 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     // Android 12L and earlier have no TaskDescription.Builder; this constructor is the only way to set the label there.
     @Suppress("DEPRECATION")
     private fun legacyTaskDescription(title: String) = android.app.ActivityManager.TaskDescription(title)
-
-    override fun arrangeAll(): String = tr("Android arranges the windows: use its split screen or Recents")
-
-    override fun sideBySide(other: Int, on: Boolean): String = tr("Android places the windows: put the two documents in its split screen")
-
-    // Each window scrolls on its own here (see sideBySide), so there is nothing to keep in step.
-    override fun setSyncScroll(on: Boolean) = Unit
-
-    override fun scrolled(fraction: Float) = Unit
-
-    override val followScroll: Float? get() = null
 }
 
 class MainActivity : ComponentActivity() {

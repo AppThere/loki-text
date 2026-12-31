@@ -40,7 +40,8 @@ import kotlinx.serialization.json.put
  * with and without parameters.
  */
 class RibbonEnv(
-    val items: Map<String, RibbonItem>,
+    /** The ribbon's items by id, for their labels and shortcuts; the floating toolbar has none and uses its own. */
+    val items: Map<String, RibbonItem> = emptyMap(),
     val state: CommandState,
     val format: FormatState,
     val fonts: List<String>,

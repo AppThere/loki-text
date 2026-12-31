@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.appthere.loki.text.engine.Engine
 import com.appthere.loki.text.engine.ObjectFrame
+import com.appthere.loki.text.engine.PageRect
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -109,8 +110,8 @@ class LongDocumentTest {
 
     /** A reflowing view's page can be taller than Compose's `Constraints` can say: what lies over it must not ask for that. */
     @Test fun anObjectCanBeSelectedOnAPageTallerThanConstraintsReach() = runComposeUiTest {
-        val picture = ObjectFrame(0, 10f, 10f, 100f, 50f, 0f, true, "shape")
-        val connector = ObjectFrame(0, 10f, 10f, 100f, 50f, 0f, true, "shape", ends = listOf(10f to 10f, 100f to 50f))
+        val picture = ObjectFrame(PageRect(0, 10f, 10f, 100f, 50f), 0f, true, "shape")
+        val connector = ObjectFrame(PageRect(0, 10f, 10f, 100f, 50f), 0f, true, "shape", ends = listOf(10f to 10f, 100f to 50f))
         var shown by mutableStateOf(picture)
         var crop by mutableStateOf<List<Float>?>(null)
         setContent {

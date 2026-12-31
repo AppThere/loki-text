@@ -12,15 +12,15 @@ import java.awt.Window
 import kotlin.math.ceil
 import kotlin.math.sqrt
 
-/** Where a window goes in a tiling of [count] windows over a [w] × [h] area at ([x], [y]): column-major rows and columns, as even as they come. */
-internal fun tile(index: Int, count: Int, x: Int, y: Int, w: Int, h: Int): IntArray {
+/** Where a window goes in a tiling of [count] windows over [area]: column-major rows and columns, as even as they come. */
+internal fun tile(index: Int, count: Int, area: java.awt.Rectangle): IntArray {
     val cols = ceil(sqrt(count.toDouble())).toInt().coerceAtLeast(1)
     val rows = ceil(count / cols.toDouble()).toInt().coerceAtLeast(1)
     val c = index % cols
     val r = index / cols
-    val cw = w / cols
-    val rh = h / rows
-    return intArrayOf(x + c * cw, y + r * rh, cw, rh)
+    val cw = area.width / cols
+    val rh = area.height / rows
+    return intArrayOf(area.x + c * cw, area.y + r * rh, cw, rh)
 }
 
 /** Every open document window of the desktop app: their state, AWT windows and titles, and which pairs are side by side. */
@@ -64,7 +64,7 @@ internal class DesktopWindows(
         override fun arrangeAll(): String? {
             val area = screenArea() ?: return tr("The screen's size isn't known")
             val ids = states.keys.sorted()
-            ids.forEachIndexed { i, w -> place(w, tile(i, ids.size, area.x, area.y, area.width, area.height)) }
+            ids.forEachIndexed { i, w -> place(w, tile(i, ids.size, area)) }
             return null
         }
 
@@ -72,8 +72,8 @@ internal class DesktopWindows(
             if (other !in states) return tr("That window has closed")
             if (!on) { partner.remove(id); partner.remove(other); synced.remove(id); synced.remove(other); return null }
             val area = screenArea() ?: return tr("The screen's size isn't known")
-            place(id, tile(0, 2, area.x, area.y, area.width, area.height))
-            place(other, tile(1, 2, area.x, area.y, area.width, area.height))
+            place(id, tile(0, 2, area))
+            place(other, tile(1, 2, area))
             partner[id] = other
             partner[other] = id
             return null

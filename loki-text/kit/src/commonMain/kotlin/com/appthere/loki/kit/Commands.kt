@@ -1,5 +1,6 @@
 package com.appthere.loki.kit
 
+import androidx.compose.ui.geometry.Size
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -279,21 +280,23 @@ private val APPLE_KEYS = mapOf(
 )
 
 /**
- * What is wrong with an app's coverage of its engine, as lines for a test to report: empty when
- * every command has a way to it. [commandsJson] is the engine's own `engine.commands`; [ribbon] is
- * the ribbon the app shows; [drawsGroup] says which groups the app draws itself; [named] is every
- * command id the app's own tables mention; [maxGaps] is the most pointer gaps allowed (a number
- * that may only go down).
+ * The ways an app offers to its engine's commands: [ribbon] is the ribbon it shows; [drawsGroup] says which groups it
+ * draws itself; [named] is every command id its own tables mention; [ownDialogs] are the commands it asks for input in
+ * dialogs of its own.
  */
-fun coverageProblems(
-    commandsJson: JsonElement?,
-    profile: CommandProfile,
-    ribbon: List<RibbonTab>,
-    drawsGroup: (tab: String, group: String) -> Boolean,
-    named: Collection<String>,
-    ownDialogs: Set<String>,
-    maxGaps: Int,
-): List<String> {
+class AppCoverage(
+    val ribbon: List<RibbonTab>,
+    val drawsGroup: (tab: String, group: String) -> Boolean,
+    val named: Collection<String>,
+    val ownDialogs: Set<String>,
+)
+
+/**
+ * What is wrong with an app's coverage of its engine, as lines for a test to report: empty when
+ * every command has a way to it. [commandsJson] is the engine's own `engine.commands`; [app] is
+ * what the app offers; [maxGaps] is the most pointer gaps allowed (a number that may only go down).
+ */
+fun coverageProblems(commandsJson: JsonElement?, profile: CommandProfile, app: AppCoverage, maxGaps: Int): List<String> {
     val out = ArrayList<String>()
     val commands = parseCommands(commandsJson, profile)
     val ids = commands.map { it.id }.toSet()
@@ -304,30 +307,29 @@ fun coverageProblems(
     val unlisting = mapOf("pointerGestures" to profile.pointerGestures, "pointerGaps" to profile.pointerGaps, "typing" to profile.typing, "stateReaders" to profile.stateReaders)
     for ((name, set) in unlisting) for (id in (set - ids).sorted()) out += "$name names `$id`, which the engine does not have"
     if (profile.pointerGaps.size > maxGaps) out += "pointerGaps has ${profile.pointerGaps.size} entries; it may only shrink (was $maxGaps)"
-    val onRibbon = ribbon.flatMap { t -> t.groups.flatMap { g -> g.items.map { it.id } } }.toSet()
+    val onRibbon = app.ribbon.flatMap { t -> t.groups.flatMap { g -> g.items.map { it.id } } }.toSet()
     for (c in commands) if (profile.isListed(c) && profile.isRibbonTab(c.tab) && c.id !in onRibbon) out += "${c.id} is on tab ${c.tab} but not on the ribbon"
-    for (t in ribbon) for (g in t.groups) if (g.items.isEmpty() && !drawsGroup(t.name, g.name)) out += "${t.name} › ${g.name} is empty"
+    for (t in app.ribbon) for (g in t.groups) if (g.items.isEmpty() && !app.drawsGroup(t.name, g.name)) out += "${t.name} › ${g.name} is empty"
     for (c in commands) {
         val form = parseParamForm(c.params)
         // The raw JSON box is a last resort: a command that needs input must get real controls.
-        if (profile.isListed(c) && c.needsInput && c.id !in ownDialogs && form.fields.isEmpty()) out += "${c.id} needs input but its form has no fields (add a params doc)"
+        if (profile.isListed(c) && c.needsInput && c.id !in app.ownDialogs && form.fields.isEmpty()) out += "${c.id} needs input but its form has no fields (add a params doc)"
         if (form.fields.map { it.name }.distinct().size != form.fields.size) out += "${c.id} has a field twice"
         for (f in form.fields) if (f.kind == FieldKind.Choice && f.options.isEmpty()) out += "${c.id}.${f.name} is a choice with nothing to choose"
     }
-    for (id in named.filterNot { it in ids }.distinct().sorted()) out += "the app names `$id`, which the engine does not have"
+    for (id in app.named.filterNot { it in ids }.distinct().sorted()) out += "the app names `$id`, which the engine does not have"
     return out
 }
 
 /**
- * The zoom that fits content of [contentW] × [contentH] surface units into a viewport of
- * [viewW] × [viewH] pixels, for a fit named `pageWidth`/`width`, `onePage`/`whole` or
+ * The zoom that fits [content] of that many surface units into a viewport of [view] pixels, for a fit named `pageWidth`/`width`, `onePage`/`whole` or
  * `multiplePages`, given [pxPerUnitAt100] pixels per unit at 100%. Null when [fit] names no fit or
  * the sizes are not usable.
  */
-fun fitZoom(fit: String, contentW: Float, contentH: Float, viewW: Float, viewH: Float, pxPerUnitAt100: Float): Float? {
-    if (!(contentW > 0f && contentH > 0f && viewW > 0f && viewH > 0f && pxPerUnitAt100 > 0f)) return null
-    val byWidth = viewW / (contentW * pxPerUnitAt100)
-    val byHeight = viewH / (contentH * pxPerUnitAt100)
+fun fitZoom(fit: String, content: Size, view: Size, pxPerUnitAt100: Float): Float? {
+    if (!(content.width > 0f && content.height > 0f && view.width > 0f && view.height > 0f && pxPerUnitAt100 > 0f)) return null
+    val byWidth = view.width / (content.width * pxPerUnitAt100)
+    val byHeight = view.height / (content.height * pxPerUnitAt100)
     val z = when (fit) {
         "pageWidth", "width" -> byWidth
         "onePage", "whole" -> minOf(byWidth, byHeight)

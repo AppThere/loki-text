@@ -13,15 +13,10 @@ expect class LocalFile(pathname: String) {
     fun getName(): String
     fun getPath(): String
     fun getParentFile(): LocalFile?
-    fun getAbsoluteFile(): LocalFile
     fun isFile(): Boolean
-    fun isDirectory(): Boolean
     fun exists(): Boolean
     fun delete(): Boolean
     fun mkdirs(): Boolean
-    fun renameTo(dest: LocalFile): Boolean
-    fun lastModified(): Long
-    fun listFiles(): Array<LocalFile>?
 }
 
 /** Bytes read from a file or a document provider: `java.io.InputStream` on the JVM. */

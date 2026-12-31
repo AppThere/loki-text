@@ -31,9 +31,8 @@ internal fun safeCopy(source: LocalFile, target: CopyTarget, backups: LocalFile)
     // may then say the file is as it was, unless it is read and found to hold the good version.
     var damagedBefore = mayBeDamaged(backups)
     val nothingWritten = if (damagedBefore) CopyFailure.FileMayBeDamaged else CopyFailure.EarlierVersionKept
-    if (!source.isFile()) return nothingWritten
     var aside = LocalFile(backups, if (damagedBefore) "attempt.bak" else "$LAST_GOOD.part")
-    if (!setAside(target, aside)) return nothingWritten
+    if (!source.isFile() || !setAside(target, aside)) return nothingWritten
     // It does where a try ended before it had written anything. Then this one starts as if none had.
     if (damagedBefore && same(aside, good)) {
         aside.delete()
@@ -41,11 +40,20 @@ internal fun safeCopy(source: LocalFile, target: CopyTarget, backups: LocalFile)
         damagedBefore = false
     }
     // Named as the good version only once all of it is here.
-    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.renameTo(it) } ?: run {
+    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.moveTo(it) }
+    if (before == null) {
         // A copy of the person's file, of no use now.
         aside.delete()
         return nothingWritten
     }
+    return writeOver(source, target, backups, before, damagedBefore)
+}
+
+/**
+ * The rest of [safeCopy], once what [target] held is set aside as [before]: writes [source] over it, and puts [before]
+ * back when that fails.
+ */
+private fun writeOver(source: LocalFile, target: CopyTarget, backups: LocalFile, before: LocalFile, damagedBefore: Boolean): CopyFailure? {
     if (write(source, target) == Wrote.All && holds(target, source)) {
         backups.deleteRecursively()
         return null

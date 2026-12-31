@@ -216,21 +216,25 @@ class IosFiles(private val config: FilesConfig) : UsersFiles {
 
     /** [failed] is told when there is nowhere to put what is to be saved: not when the person closes the picker. */
     private fun pickSave(suggestedName: String, failed: () -> Unit): String? {
-        fun cannot(): String? {
+        val name = safeName(suggestedName, config.defaultName)
+        val placeholder = placeholderFor(name)
+        if (placeholder == null) {
             failed()
             return null
         }
-        val name = safeName(suggestedName, config.defaultName)
-        val dir = stagingDir("save") ?: return cannot()
-        // The export picker moves an existing file, so it is given an empty one of the right name to place.
-        val placeholder = "$dir/placeholder/$name"
-        val fm = NSFileManager.defaultManager
-        if (!ensureDir("$dir/placeholder")) return cannot()
-        if (!fm.createFileAtPath(placeholder, contents = null, attributes = null)) return cannot()
         val dest = present { UIDocumentPickerViewController(forExportingURLs = listOf(NSURL.fileURLWithPath(placeholder)), asCopy = false) }
             ?: return null
-        val source = remember(dest) ?: return cannot()
-        return staging?.forSave(source, safeName(dest.lastPathComponent, name))?.getPath() ?: cannot()
+        val path = remember(dest)?.let { source -> staging?.forSave(source, safeName(dest.lastPathComponent, name))?.getPath() }
+        if (path == null) failed()
+        return path
+    }
+
+    /** The export picker moves an existing file, so it is given an empty one named [name] to place; null when there is nowhere to make one. */
+    private fun placeholderFor(name: String): String? {
+        val dir = stagingDir("save") ?: return null
+        val placeholder = "$dir/placeholder/$name"
+        val made = ensureDir("$dir/placeholder") && NSFileManager.defaultManager.createFileAtPath(placeholder, contents = null, attributes = null)
+        return placeholder.takeIf { made }
     }
 
     override fun source(path: String): String? = staging?.sourceOf(path)

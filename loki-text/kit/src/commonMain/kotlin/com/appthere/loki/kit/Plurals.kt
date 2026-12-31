@@ -15,15 +15,18 @@ class PluralRule(private val table: IntArray) {
 internal fun parsePlurals(text: String): Map<String, List<String>> =
     catalogRows(text).filter { it.context == "@plural" }.associate { it.english to it.translation.split('|') }
 
+/** A language's plural forms: its catalog's `@plural` [rows] and the [rule] that picks a form for a count. */
+class PluralTable(val rows: Map<String, List<String>>, val rule: PluralRule?)
+
 /**
- * [n] things in words: the form [rules] picks from the row for [one] and [other] (the English forms, with `{n}` for
- * the count), or the English one when there is no row, no rule or no such form. [values] fill other placeholders.
+ * [n] things in words: the form [table]'s rule picks from its row for [one] and [other] (the English forms, with `{n}`
+ * for the count), or the English one when there is no row, no rule or no such form. [values] fill other placeholders.
  */
-fun plural(rows: Map<String, List<String>>, rules: PluralRule?, n: Long, one: String, other: String, vararg values: Pair<String, Any>): String {
-    val translated = rules?.form(n)?.let { rows["$one|$other"]?.getOrNull(it) }
+fun plural(table: PluralTable, n: Long, one: String, other: String, vararg values: Pair<String, Any>): String {
+    val translated = table.rule?.form(n)?.let { table.rows["$one|$other"]?.getOrNull(it) }
     return fill(translated ?: if (n == 1L) one else other, arrayOf("n" to n, *values))
 }
 
 /** [plural] in the interface language. */
 fun trn(n: Int, one: String, other: String, vararg values: Pair<String, Any>): String =
-    plural(I18n.plurals, I18n.pluralRule, n.toLong(), one, other, *values)
+    plural(PluralTable(I18n.plurals, I18n.pluralRule), n.toLong(), one, other, *values)

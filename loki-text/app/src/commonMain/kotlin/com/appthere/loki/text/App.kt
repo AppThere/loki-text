@@ -91,6 +91,8 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
+import com.appthere.loki.text.engine.setViewport
+import com.appthere.loki.text.engine.tableSpot
 import com.appthere.loki.kit.*
 import com.appthere.loki.text.engine.EngineException
 import kotlinx.coroutines.Dispatchers
@@ -573,25 +575,67 @@ private fun AppContent(
         }
     }
 
-    // Runs a command, bridging the system clipboard: Copy and Cut hand the engine's text to it,
-    // and Paste passes its text in (the engine pastes its own richer copy when the text matches).
-    var lastCopied by remember { mutableStateOf<String?>(null) }
-    suspend fun runCommandNow(command: String, params: JsonObject) {
-        if (isReadAloud(command)) readAloudRevision++
-        if (isZotero(command)) {
-            perform { execute(command, params) }
-            if (status.isEmpty()) { zoteroBusy = true; zoteroRevision++ } else { zoteroFailure = status; status = "" }
-            return
+    // A command that opens one of this app's own dialogs, from what the engine says of the document now; false for others.
+    suspend fun opensOwnDialog(command: String, params: JsonObject): Boolean {
+        val bare = params.isEmpty()
+        when {
+            command == "format.fontDialog" -> {
+                // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
+                val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("format.state") as? JsonObject }.getOrNull() } }
+                fontDialog = fontFormFrom(state ?: JsonObject(emptyMap()))
+            }
+            command == "list.define" && params["levels"] == null -> {
+                val got = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("list.get") }.getOrNull() } }
+                listLevels = levelsFrom(got)
+            }
+            params.isEmpty() && command in setOf("para.defineBullet", "para.defineNumber", "para.setNumberingValue") -> listDialog = command
+            command == "styles.manage" -> manageStyles = true
+            command == "styles.create" && params["name"] == null -> { newStyleBase = null; newStyleOpen = true }
+            command == "styles.modify" && params["style"] == null -> {
+                // The style at the caret.
+                val id = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { (engine.execute("format.state") as? JsonObject)?.get("style")?.jsonPrimitive?.contentOrNull }.getOrNull() } }
+                val all = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseStyleEntries(engine.styleList("recommended")) }.getOrDefault(emptyList()) } }
+                all.firstOrNull { it.id == id }?.let { modifyStyle = it } ?: run { manageStyles = true }
+            }
+            command == "layout.pageSetup" && params["section"] == null -> {
+                val section = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("layout.section") as? JsonObject }.getOrNull() } }
+                pageDialog = pageFormFrom(section ?: JsonObject(emptyMap()))
+            }
+            // Insert › Symbol, Date & Time and Drop Cap, and Layout › Columns, with nothing chosen yet: this app's dialogs.
+            bare && command == "insert.symbol" -> symbolDialog = true
+            bare && command == "insert.dateTime" -> dateDialog = true
+            bare && command == "layout.columns" -> {
+                val section = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("layout.section") as? JsonObject }.getOrNull() } }
+                columnsDialog = columnsFormFrom(section ?: JsonObject(emptyMap()), selected = selection.rects.isNotEmpty())
+            }
+            bare && command == "insert.dropCap" -> {
+                val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.dropCap") as? JsonObject }.getOrNull() } }
+                dropCapDialog = dropCapFormFrom(state ?: JsonObject(emptyMap()))
+            }
+            bare && (command == "para.tabs" || command == "para.borders") -> {
+                val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.paraLines") as? JsonObject }.getOrNull() } }
+                // Without the paragraph's own values, OK would write the dialog's blanks over them.
+                if (state == null) status = tr("The paragraph's settings could not be read")
+                else if (command == "para.tabs") tabsDialog = tabsFormFrom(state) else bordersDialog = bordersFormFrom(state)
+            }
+            bare && command == "view.zoom" -> {
+                val view = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("view.state") as? JsonObject }.getOrNull() } }
+                zoomDialog = zoomFormFrom(view ?: JsonObject(emptyMap()))
+            }
+            command == "para.dialog" -> {
+                val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("para.state") as? JsonObject }.getOrNull() } }
+                paraDialog = paraFormFrom(state ?: JsonObject(emptyMap()))
+            }
+            else -> return false
         }
-        if (command == "format.fontDialog") {
-            // The engine only asks a UI to open it; this UI shows its own dialog from the selection's formatting.
-            val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("format.state") as? JsonObject }.getOrNull() } }
-            fontDialog = fontFormFrom(state ?: JsonObject(emptyMap()))
-            return
-        }
+        return true
+    }
+
+    // A command this app answers itself, with a dialog or pane of its own or the find bar, or Zotero's; false for the
+    // rest, which the engine runs.
+    suspend fun handledHere(command: String, params: JsonObject): Boolean {
         // Find, Replace and Go To live in a bar above the page. Commands with text go straight to the engine.
         val bare = params.isEmpty()
-        if (command == "app.openEmbeddedWith") { openEmbeddedWith(); return }
         val open: FindMode? = when {
             command == "edit.find" && bare || command == "edit.advancedFind" && bare -> FindMode.Find
             command == "edit.findReplace" -> if (params["tab"]?.jsonPrimitive?.contentOrNull == "find") FindMode.Find
@@ -600,68 +644,26 @@ private fun AppContent(
             (command == "edit.findNext" || command == "edit.findPrevious") && bare && findBar?.query.isNullOrEmpty() -> FindMode.Find
             else -> null
         }
-        if (open != null) {
-            findBar = (findBar ?: FindState()).copy(mode = open)
-            return
-        }
-        if ((command == "edit.findNext" || command == "edit.findPrevious") && bare) {
-            findBar?.let { b -> runCommandNow(command, findParams(b)) }
-            return
-        }
-        if (command == "list.define" && params["levels"] == null) {
-            val got = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("list.get") }.getOrNull() } }
-            listLevels = levelsFrom(got)
-            return
-        }
-        if (params.isEmpty() && command in setOf("para.defineBullet", "para.defineNumber", "para.setNumberingValue")) { listDialog = command; return }
-        if (command == "review.comments") { runCommandNow("view.commentsPane", JsonObject(emptyMap())); return }
         // Panes the engine only lists the contents of: this app keeps them open or closed.
-        if (bare) LOCAL_PANES[command]?.let { pane -> localPanes = if (pane in localPanes) localPanes - pane else localPanes + pane; return }
-        if (command == "tools.search" && bare) { showCommands = ""; return }
-        if (command == "styles.manage") { manageStyles = true; return }
-        if (command == "styles.create" && params["name"] == null) { newStyleBase = null; newStyleOpen = true; return }
-        if (command == "styles.modify" && params["style"] == null) {
-            // The style at the caret.
-            val id = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { (engine.execute("format.state") as? JsonObject)?.get("style")?.jsonPrimitive?.contentOrNull }.getOrNull() } }
-            val all = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseStyleEntries(engine.styleList("recommended")) }.getOrDefault(emptyList()) } }
-            all.firstOrNull { it.id == id }?.let { modifyStyle = it } ?: run { manageStyles = true }
-            return
+        val pane = if (bare) LOCAL_PANES[command] else null
+        when {
+            isZotero(command) -> {
+                perform { execute(command, params) }
+                if (status.isEmpty()) { zoteroBusy = true; zoteroRevision++ } else { zoteroFailure = status; status = "" }
+            }
+            command == "app.openEmbeddedWith" -> openEmbeddedWith()
+            open != null -> findBar = (findBar ?: FindState()).copy(mode = open)
+            pane != null -> localPanes = if (pane in localPanes) localPanes - pane else localPanes + pane
+            command == "tools.search" && bare -> showCommands = ""
+            else -> return opensOwnDialog(command, params)
         }
-        if (command == "layout.pageSetup" && params["section"] == null) {
-            val section = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("layout.section") as? JsonObject }.getOrNull() } }
-            pageDialog = pageFormFrom(section ?: JsonObject(emptyMap()))
-            return
-        }
-        // Insert › Symbol, Date & Time and Drop Cap, and Layout › Columns, with nothing chosen yet: this app's dialogs.
-        if (bare && command == "insert.symbol") { symbolDialog = true; return }
-        if (bare && command == "insert.dateTime") { dateDialog = true; return }
-        if (bare && command == "layout.columns") {
-            val section = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("layout.section") as? JsonObject }.getOrNull() } }
-            columnsDialog = columnsFormFrom(section ?: JsonObject(emptyMap()), selected = selection.rects.isNotEmpty())
-            return
-        }
-        if (bare && command == "insert.dropCap") {
-            val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.dropCap") as? JsonObject }.getOrNull() } }
-            dropCapDialog = dropCapFormFrom(state ?: JsonObject(emptyMap()))
-            return
-        }
-        if (bare && (command == "para.tabs" || command == "para.borders")) {
-            val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.paraLines") as? JsonObject }.getOrNull() } }
-            // Without the paragraph's own values, OK would write the dialog's blanks over them.
-            if (state == null) status = tr("The paragraph's settings could not be read")
-            else if (command == "para.tabs") tabsDialog = tabsFormFrom(state) else bordersDialog = bordersFormFrom(state)
-            return
-        }
-        if (bare && command == "view.zoom") {
-            val view = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("view.state") as? JsonObject }.getOrNull() } }
-            zoomDialog = zoomFormFrom(view ?: JsonObject(emptyMap()))
-            return
-        }
-        if (command == "para.dialog") {
-            val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("para.state") as? JsonObject }.getOrNull() } }
-            paraDialog = paraFormFrom(state ?: JsonObject(emptyMap()))
-            return
-        }
+        return true
+    }
+
+    // Runs a command, bridging the system clipboard: Copy and Cut hand the engine's text to it,
+    // and Paste passes its text in (the engine pastes its own richer copy when the text matches).
+    var lastCopied by remember { mutableStateOf<String?>(null) }
+    suspend fun runInEngine(command: String, params: JsonObject) {
         var p = params
         if (command.startsWith("edit.paste")) {
             val clip = withContext(Dispatchers.Default) { clipboardContent() }
@@ -691,6 +693,18 @@ private fun AppContent(
         keepUser(command, p, answer)
         if (status.isEmpty()) deletedManySummary(command, p, answer)?.let { status = it }
         if (command.startsWith("styles.") || command.startsWith("file.") || command.startsWith("design.")) stylesRevision++
+    }
+
+    // Runs a command: in this app ([handledHere]) or the engine ([runInEngine]).
+    suspend fun runCommandNow(command: String, params: JsonObject) {
+        if (isReadAloud(command)) readAloudRevision++
+        // Find Next and Previous on their own find the find bar's text again.
+        val findAgain = findBar?.takeIf { (command == "edit.findNext" || command == "edit.findPrevious") && params.isEmpty() && it.query.isNotEmpty() }
+        when {
+            findAgain != null -> runCommandNow(command, findParams(findAgain))
+            command == "review.comments" -> runCommandNow("view.commentsPane", JsonObject(emptyMap()))
+            !handledHere(command, params) -> runInEngine(command, params)
+        }
     }
 
     suspend fun runCommand(command: String, params: JsonObject = JsonObject(emptyMap())) = customizing(command) { runCommandNow(command, params) }
@@ -725,8 +739,8 @@ private fun AppContent(
         savesUnderWay++
         val outcome = try {
             saveToUsersFile(
-                engine, engineLock, command, params, usersFiles::prepare, usersFiles::destination,
-                onHeld = { unsaved = true; revision++ }, publish = usersFiles::publish,
+                engine, engineLock, command, params,
+                SaveSteps(usersFiles::prepare, usersFiles::destination, onHeld = { unsaved = true; revision++ }, publish = usersFiles::publish),
             )
         } catch (e: EngineException) {
             status = engineFailed(e)
@@ -997,7 +1011,7 @@ private fun AppContent(
     // a pixel of jitter in the window's size doesn't re-render.
     val fitTarget = pagePt?.takeIf { viewState.fit.isNotEmpty() }?.let { pg ->
         val gutter = 32f * screenDensity
-        fitZoom(viewState.fit, pg.width, pg.height, viewportPx.width - gutter, viewportPx.height - gutter, PAGE_SCALE * screenDensity.coerceIn(0.5f, 4f))
+        fitZoom(viewState.fit, Size(pg.width, pg.height), Size(viewportPx.width - gutter, viewportPx.height - gutter), PAGE_SCALE * screenDensity.coerceIn(0.5f, 4f))
             ?.let { ((it * 100f).roundToInt() / 100f).coerceIn(MIN_ZOOM, maxZoomFor(screenDensity)) }
     }
     // Read again when the interface language changes, for why commands are off.
@@ -1067,14 +1081,15 @@ private fun AppContent(
     // The gap in pixels changes when the window moves to a screen of another density.
     val currentGapPx by rememberUpdatedState(pageGapPx)
     LaunchedEffect(Unit) {
-        drawStripsInView(
-            engine, engineLock, pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx },
+        val shown = ShownPages(pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx })
+        val news = StripNews(
             outdated = { revision++ },
             drawFailed = { e ->
                 if (e != null) warnOnce("loki_render_slice", e, Unit)
                 status = tr(PAGES_NOT_SHOWN)
             },
         )
+        drawStripsInView(engine, engineLock, shown, news)
     }
 
     var showAbout by remember { mutableStateOf(false) }
@@ -1437,15 +1452,9 @@ private fun AppContent(
         }
     }
 
-    // What a command asked of the window: a picker, a dialog of this app's, the form of the command
-    // that takes the values, the theme, or closing.
-    suspend fun handleUiRequest(r: JsonObject) {
-        fun text(k: String) = (r[k] as? JsonPrimitive)?.contentOrNull
-        if ((r["close"] as? JsonPrimitive)?.booleanOrNull == true) { guarded(onClose); return }
-        text("interfaceTheme")?.let { setTheme(it); return }
-        if (text("toggle") == "split") { split = !split; return }
-        if (text("toggle") == "interfaceTheme") { setTheme(if (darkTheme) "light" else "dark"); return }
-        when (val open = text("open") ?: return) {
+    // What a command asked the window to open, for [handleUiRequest].
+    suspend fun openFromRequest(open: String, text: (String) -> String?) {
+        when (open) {
             "saveAs" -> runFileMenu("file.saveAs")
             "print" -> runFileMenu("file.print")
             "openFile" -> runFileMenu("file.open")
@@ -1465,6 +1474,21 @@ private fun AppContent(
             else -> (REQUEST_DIALOGS[open])?.let { id -> if (id in APP_DIALOGS) runCommand(id) else catalogById[id]?.let { commandForm = it } }
         }
     }
+    // What a command asked of the window: a picker, a dialog of this app's, the form of the command
+    // that takes the values, the theme, or closing.
+    suspend fun handleUiRequest(r: JsonObject) {
+        fun text(k: String) = (r[k] as? JsonPrimitive)?.contentOrNull
+        val theme = text("interfaceTheme")
+        val open = text("open")
+        when {
+            (r["close"] as? JsonPrimitive)?.booleanOrNull == true -> guarded(onClose)
+            theme != null -> setTheme(theme)
+            text("toggle") == "split" -> split = !split
+            text("toggle") == "interfaceTheme" -> setTheme(if (darkTheme) "light" else "dark")
+            open != null -> openFromRequest(open, ::text)
+        }
+    }
+
     // A command from the ribbon, a menu, a pane or the all-commands list.
     suspend fun runAny(id: String) { if (id in FILE_MENU_COMMANDS) runFileMenu(id) else runFromUi(id) }
     LaunchedEffect(Unit) { for (r in uiRequests) runCatching { handleUiRequest(r) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it } }

@@ -150,7 +150,7 @@ class CommandState(
  * indents and spacing in points, line spacing as a multiple, and the engine's names for the
  * section's margins and columns presets and its paper. A field is null when unknown.
  */
-class LayoutState(
+data class LayoutState(
     val indentLeft: Float?,
     val indentRight: Float?,
     val spaceBefore: Float?,
@@ -207,7 +207,7 @@ fun parseCommandState(state: JsonElement): CommandState {
  * it) and whether it is exact, the caret column's width in points, the cell alignment as
  * `table.cellAlign` names it, and the document's table styles as (id, name).
  */
-class TableState(
+data class TableState(
     val style: String?,
     val look: Map<String, Boolean>,
     val rowHeight: Float?,
@@ -317,7 +317,7 @@ fun parseRibbon(commands: JsonElement): List<RibbonTab> =
     }
 
 /** What the Styles gallery needs to draw one style's preview (from `styles.manage`). */
-class StylePreview(
+data class StylePreview(
     val id: String,
     val name: String,
     val sizePt: Float?,

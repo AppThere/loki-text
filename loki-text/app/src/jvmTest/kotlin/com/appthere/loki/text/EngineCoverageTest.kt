@@ -37,7 +37,7 @@ class EngineCoverageTest {
             FILE_MENU.mapNotNull { it?.id }.filterNot { it.startsWith("app.") } +
             GROUP_LAUNCHERS.values + NEEDS_INPUT + PARAM_DOCS.keys
         // The list of unreachable gestures may only shrink: lower this number as they are built.
-        val problems = coverageProblems(raw, LOKI_PROFILE, ribbon, ::hasCustomGroup, named, APP_DIALOGS, maxGaps = 10)
+        val problems = coverageProblems(raw, LOKI_PROFILE, AppCoverage(ribbon, ::hasCustomGroup, named, APP_DIALOGS), maxGaps = 10)
         assertEquals(emptyList(), problems, problems.joinToString("\n"))
     }
 

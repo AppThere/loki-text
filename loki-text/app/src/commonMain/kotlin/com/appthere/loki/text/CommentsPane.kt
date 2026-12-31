@@ -50,7 +50,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** One comment or reply from `review.comments`. [parent] is null for a comment that starts a thread. */
-internal class CommentCard(
+internal data class CommentCard(
     val id: Int,
     val parent: Int?,
     val author: String,

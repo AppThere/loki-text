@@ -46,14 +46,14 @@ class StripDrawingTest {
         val screen = PaneWindow(0, 1000)
         var pages = engine.drawPages(1f, listOf(screen), 0, 1)
         assertEquals(setOf(0, 1), pages.strips.keys.map { it.page }.toSet())
-        val job = launch { drawStripsInView(engine, Mutex(), { pages }, { pages = it }, { listOf(screen) }, { 0 }, {}, {}) }
+        val job = launch { drawStripsInView(engine, Mutex(), ShownPages({ pages }, { pages = it }, { listOf(screen) }, { 0 }), StripNews({}, {})) }
         assertTrue(waitFor { pages.strips.keys.any { it.page == 2 } }, "${pages.strips.keys}")
         job.cancel()
     }
 
     @Test fun scrollingDrawsTheStripsNowInView() = threePages { engine ->
         var pages = engine.topOfFirstPage()
-        val job = launch { drawStripsInView(engine, Mutex(), { pages }, { pages = it }, { listOf(farDown) }, { 0 }, {}, {}) }
+        val job = launch { drawStripsInView(engine, Mutex(), ShownPages({ pages }, { pages = it }, { listOf(farDown) }, { 0 }), StripNews({}, {})) }
         assertTrue(waitFor { pages.strips.keys.any { it.page == 2 } }, "${pages.strips.keys}")
         job.cancel()
     }
@@ -62,7 +62,7 @@ class StripDrawingTest {
         var pages = engine.topOfFirstPage()
         engine.insertText(" and more")
         var redraws = 0
-        val job = launch { drawStripsInView(engine, Mutex(), { pages }, { pages = it }, { listOf(farDown) }, { 0 }, { redraws++ }, {}) }
+        val job = launch { drawStripsInView(engine, Mutex(), ShownPages({ pages }, { pages = it }, { listOf(farDown) }, { 0 }), StripNews({ redraws++ }, {})) }
         assertTrue(waitFor { redraws > 0 }, "a new picture is asked for")
         assertTrue(pages.strips.keys.none { it.page == 2 }, "${pages.strips.keys}")
         job.cancel()
@@ -74,7 +74,7 @@ class StripDrawingTest {
         var pages = DrawnPages(real.sizes + real.sizes.last(), real.strips, real.scale, real.generation, real.layoutId, real.firstPt)
         var window by mutableStateOf(PaneWindow(3 * 792 + 10, 10))
         var failures = 0
-        val job = launch { drawStripsInView(engine, Mutex(), { pages }, { pages = it }, { listOf(window) }, { 0 }, {}, { failures++ }) }
+        val job = launch { drawStripsInView(engine, Mutex(), ShownPages({ pages }, { pages = it }, { listOf(window) }, { 0 }), StripNews({}, { failures++ })) }
         assertTrue(waitFor { failures > 0 }, "the failure is reported")
         // Scrolling within the same strip doesn't try it again.
         window = PaneWindow(window.top + 20, 10)
@@ -87,7 +87,7 @@ class StripDrawingTest {
     @Test fun aNewPageGapIsPlannedWith() = threePages { engine ->
         var pages = engine.topOfFirstPage()
         var gap by mutableStateOf(0)
-        val job = launch { drawStripsInView(engine, Mutex(), { pages }, { pages = it }, { listOf(farDown) }, { gap }, {}, {}) }
+        val job = launch { drawStripsInView(engine, Mutex(), ShownPages({ pages }, { pages = it }, { listOf(farDown) }, { gap }), StripNews({}, {})) }
         assertTrue(waitFor { pages.strips.keys.any { it.page == 2 } }, "${pages.strips.keys}")
         // Wider gaps push the third page below the window, which now shows the second.
         gap = 900

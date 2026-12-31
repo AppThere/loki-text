@@ -39,47 +39,51 @@ fun shapeOf(field: ParamField, defs: Map<String, String>): ParamShape? =
     if (field.kind != FieldKind.Json) null else shapeOfType(field.type, defs, 0)
 
 internal fun shapeOfType(type: String, defs: Map<String, String>, depth: Int): ParamShape? {
-    if (depth > MAX_DEPTH) return null
     // `X | null`: null is how a key is cleared, which a blank field already does.
     val alts = splitTopLevel(type.trim(), '|').map { it.trim() }.filter { it.isNotEmpty() && it != "null" }
-    if (alts.isEmpty()) return null
     // A list of strings or objects (`[string | {"text": …}]`): the object says more, so it is the one drawn.
-    val t = alts.firstOrNull { isStructured(it, defs) } ?: return null
-    if (alts.size > 1 && alts.count { isStructured(it, defs) } > 1) return null
-    defs[t]?.let { return shapeOfType(it, defs, depth + 1) }
+    val t = alts.firstOrNull { isStructured(it, defs) }
+    val oneDrawn = alts.size <= 1 || alts.count { isStructured(it, defs) } <= 1
+    if (depth > MAX_DEPTH || t == null || !oneDrawn) return null
+    val def = defs[t]
     val joined = splitTopLevel(t, '&').map { it.trim() }
-    if (joined.size > 1) return shapeOfJoined(joined, defs, depth)
-    val close = matchingClose(t, 0)
-    if (close != t.length - 1) return null
-    if (t.startsWith("{")) {
-        shapeOfNamedValues(t)?.let { return it }
-        val form = parseParamForm(t)
-        if (form.fields.isEmpty() || form.alternatives) return null
-        return ParamShape.Obj(ParamForm(form.fields, false, "", defs))
+    return when {
+        def != null -> shapeOfType(def, defs, depth + 1)
+        joined.size > 1 -> shapeOfJoined(joined, defs, depth)
+        matchingClose(t, 0) != t.length - 1 -> null
+        t.startsWith("{") -> shapeOfNamedValues(t) ?: parseParamForm(t).takeIf { it.fields.isNotEmpty() && !it.alternatives }
+            ?.let { ParamShape.Obj(ParamForm(it.fields, false, "", defs)) }
+        else -> shapeOfList(t, defs, depth)
     }
-    // A list: `[TabStop]`, `[{…}]`, `[pt]`, `[string]`; not tuples (`[[width pt, space pt], …]`) or positions.
+}
+
+/** A list: `[TabStop]`, `[{…}]`, `[pt]`, `[string]`; not tuples (`[[width pt, space pt], …]`) or positions. */
+private fun shapeOfList(t: String, defs: Map<String, String>, depth: Int): ParamShape? {
     val inner = t.substring(1, t.length - 1).trim().removeSuffix("…").removeSuffix("...").trim().removeSuffix(",").trim()
-    if (inner.isEmpty()) return null
     val parts = splitTopLevel(inner, ',').map { it.trim() }
-    // The values a list may hold, each named (`["comments", "revisions", …]`): a list of that choice.
-    if (parts.size > 1 && parts.all { it.length >= 2 && it.startsWith("\"") && it.endsWith("\"") }) {
-        val choice = parseParamForm("{\"value\": \"${parts.joinToString("|") { it.trim('"') }}\"}").fields.single()
-        return ParamShape.ListOf(ParamShape.Scalar(choice))
+    return when {
+        inner.isEmpty() -> null
+        // The values a list may hold, each named (`["comments", "revisions", …]`): a list of that choice.
+        parts.size > 1 && parts.all { it.length >= 2 && it.startsWith("\"") && it.endsWith("\"") } -> {
+            val choice = parseParamForm("{\"value\": \"${parts.joinToString("|") { it.trim('"') }}\"}").fields.single()
+            ParamShape.ListOf(ParamShape.Scalar(choice))
+        }
+        // Rows of any length (`[[cell, …], …]`).
+        parts.size == 1 && isOpenRow(inner) -> ParamShape.Grid()
+        // A list of fixed pairs (`[[width pt, space after pt], …]`).
+        parts.size == 1 && inner.startsWith("[") -> shapeOfTuple(inner)?.let { ParamShape.ListOf(it) }
+        parts.size > 1 -> null
+        else -> shapeOfListItem(inner, defs, depth)
     }
-    // Rows of any length (`[[cell, …], …]`).
-    if (parts.size == 1 && isOpenRow(inner)) return ParamShape.Grid()
-    // A list of fixed pairs (`[[width pt, space after pt], …]`).
-    if (parts.size == 1 && inner.startsWith("[")) {
-        val tuple = shapeOfTuple(inner) ?: return null
-        return ParamShape.ListOf(tuple)
-    }
-    if (parts.size > 1 || inner.startsWith("[")) return null
+}
+
+/** The one kind of value a list holds ([inner], between its brackets): an object, or a plain value but a path. */
+private fun shapeOfListItem(inner: String, defs: Map<String, String>, depth: Int): ParamShape? {
     val innerAlts = splitTopLevel(inner, '|').map { it.trim() }.filter { it.isNotEmpty() && it != "null" }
     val structured = innerAlts.firstOrNull { it.startsWith("{") || it in defs || splitTopLevel(it, '&').size > 1 }
     if (structured != null) return shapeOfType(structured, defs, depth + 1)?.let { ParamShape.ListOf(it) }
-    val item = parseParamForm("{\"value\": $inner}").fields.singleOrNull() ?: return null
-    if (item.kind == FieldKind.Json || item.kind == FieldKind.Path) return null
-    return ParamShape.ListOf(ParamShape.Scalar(item))
+    val item = parseParamForm("{\"value\": $inner}").fields.singleOrNull()?.takeIf { it.kind != FieldKind.Json && it.kind != FieldKind.Path }
+    return item?.let { ParamShape.ListOf(ParamShape.Scalar(it)) }
 }
 
 private fun isStructured(t: String, defs: Map<String, String>) = t.startsWith("{") || t.startsWith("[") || t in defs || splitTopLevel(t, '&').size > 1
@@ -111,19 +115,18 @@ private fun isOpenRow(t: String): Boolean {
 
 /** `[width pt, space after pt]`: each part a plain value named by its words; null for one with an open end (`[cell, …]`). */
 private fun shapeOfTuple(t: String): ParamShape.Tuple? {
-    if (matchingClose(t, 0) != t.length - 1) return null
-    val parts = splitTopLevel(t.substring(1, t.length - 1), ',').map { it.trim() }
+    val parts = if (matchingClose(t, 0) != t.length - 1) emptyList() else splitTopLevel(t.substring(1, t.length - 1), ',').map { it.trim() }
     if (parts.size < 2 || parts.any { it.isEmpty() || it == "…" || it == "..." }) return null
-    val fields = parts.mapIndexed { i, p ->
-        // "width pt": the name, then the type word; "x": a name alone is a number (the tuples are coordinates and sizes).
-        val words = p.split(' ').filter { it.isNotEmpty() }
-        val typeWord = words.last()
-        val name = (if (words.size > 1) words.dropLast(1) else words).joinToString(" ")
-        val f = parseParamForm("{\"v$i\": ${if (words.size > 1) typeWord else "number"}}").fields.singleOrNull() ?: return null
-        if (f.kind != FieldKind.Number && f.kind != FieldKind.Text) return null
-        ParamField(name, false, f.kind, f.options, "", f.type)
-    }
-    return ParamShape.Tuple(fields)
+    val fields = parts.mapIndexed { i, p -> tupleField(i, p) }
+    return if (null in fields) null else ParamShape.Tuple(fields.filterNotNull())
+}
+
+/** Part [i] of a tuple, [p]: "width pt" is the name, then the type word; "x", a name alone, is a number (the tuples are coordinates and sizes). */
+private fun tupleField(i: Int, p: String): ParamField? {
+    val words = p.split(' ').filter { it.isNotEmpty() }
+    val name = (if (words.size > 1) words.dropLast(1) else words).joinToString(" ")
+    val f = parseParamForm("{\"v$i\": ${if (words.size > 1) words.last() else "number"}}").fields.singleOrNull()
+    return f?.takeIf { it.kind == FieldKind.Number || it.kind == FieldKind.Text }?.let { ParamField(name, false, it.kind, it.options, "", it.type) }
 }
 
 private val lenient = Json { isLenient = true }

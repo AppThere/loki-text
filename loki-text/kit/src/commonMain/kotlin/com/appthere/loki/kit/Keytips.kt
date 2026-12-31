@@ -164,18 +164,6 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
 
     val tabCodes: Map<String, String> get() = tabKeytips(tabs, tabLetters)
 
-    /** The open tab's controls (not the fixed ones) with their keytips. */
-    private fun tabControls(): Pair<List<KeytipControl>, List<String>> {
-        val list = controls.filter { it.fixed == null }
-        return list to assignKeytips(list.map { it.label }, list.map { it.preferred })
-    }
-
-    fun codeOf(c: KeytipControl): String? = when {
-        c.fixed != null -> c.fixed.takeIf { phase == KeytipPhase.Tabs }
-        phase != KeytipPhase.Controls -> null
-        else -> tabControls().let { (list, codes) -> list.indexOf(c).takeIf { it >= 0 }?.let { codes[it] } }
-    }
-
     /** The letters typed of a legacy sequence so far, for the hint under the tabs; empty otherwise. */
     val legacyPending: String get() = if (phase == KeytipPhase.Tabs && legacy.keys.any { it.startsWith(typed) } && typed.isNotEmpty() && typed !in tabCodes.values) typed else ""
 
@@ -233,25 +221,42 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
         if (e.type == KeyEventType.KeyDown && takenForBox && letter == takenLetter) return true
         takenLetter = null
         takenForBox = false
-        if (e.type == KeyEventType.KeyDown) {
-            if (alt) { altArmed = true; return false }
-            altArmed = false
-            if (e.key == Key.F10 && !e.isAltPressed && !e.isCtrlPressed && !e.isShiftPressed) { toggle(); return true }
-            if (e.key == Key.PageDown && page(1) || e.key == Key.PageUp && page(-1)) return true
-            if (phase == KeytipPhase.Off) return false
-            if (e.key == Key.Escape) { back(); return true }
-            if (e.isCtrlPressed || e.isMetaPressed || !letter.isLetterOrDigit()) { off(); return false }
+        return when {
+            e.type == KeyEventType.KeyDown -> keyDown(e, alt, letter)
+            e.type == KeyEventType.KeyUp && alt -> altUp()
+            else -> false
+        }
+    }
+
+    /** A key going down, from [onKey]: [alt] is Alt itself, [letter] what the key types. */
+    private fun keyDown(e: KeyEvent, alt: Boolean, letter: Char): Boolean {
+        altArmed = alt
+        return when {
+            alt -> false
+            e.key == Key.F10 && !e.isAltPressed && !e.isCtrlPressed && !e.isShiftPressed -> { toggle(); true }
+            e.key == Key.PageDown && page(1) || e.key == Key.PageUp && page(-1) -> true
+            else -> phase != KeytipPhase.Off && keyWhileShown(e, letter)
+        }
+    }
+
+    /** A key going down while keytips show: Esc goes back a step, a letter or digit chooses, anything else ends them. */
+    private fun keyWhileShown(e: KeyEvent, letter: Char): Boolean = when {
+        e.key == Key.Escape -> { back(); true }
+        e.isCtrlPressed || e.isMetaPressed || !letter.isLetterOrDigit() -> { off(); false }
+        else -> {
             takenLetter = letter
             type(letter)
             takenForBox = gaveFocus
-            return true
+            true
         }
-        if (e.type == KeyEventType.KeyUp && alt) {
-            val wasArmed = altArmed
-            altArmed = false
-            if (wasArmed) { toggle(); return true }
-        }
-        return false
+    }
+
+    /** Alt let go: keytips' when it went down with nothing else pressed in between. */
+    private fun altUp(): Boolean {
+        val wasArmed = altArmed
+        altArmed = false
+        if (wasArmed) toggle()
+        return wasArmed
     }
 
     /** Alt on its own, or F10. */
@@ -266,24 +271,53 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
     fun type(ch: Char) {
         val now = typed + ch
         when (phase) {
-            KeytipPhase.Tabs -> {
-                val codes = tabCodes
-                codes.entries.firstOrNull { it.value == now }?.let { (tab, _) -> openTab(tab); phase = KeytipPhase.Controls; typed = ""; return }
-                controls.firstOrNull { it.fixed == now }?.let { press(it); return }
-                if (now == searchKeytip) { off(); onSearch(); return }
-                legacy[now]?.let { id -> off(); onCommand(id); return }
-                if (codes.values.any { it.startsWith(now) } || legacy.keys.any { it.startsWith(now) }) typed = now else off()
-            }
-            KeytipPhase.Controls -> {
-                val (list, codes) = tabControls()
-                val i = codes.indexOf(now)
-                if (i >= 0) { press(list[i]); return }
-                // A letter nothing has ends keytips; in a menu, which would be left open without them, it is dropped.
-                if (codes.any { it.isNotEmpty() && it.startsWith(now) }) typed = now else if (menu != null) typed = "" else off()
-            }
+            KeytipPhase.Tabs -> typeOnTabs(now)
+            KeytipPhase.Controls -> typeOnControls(now)
             KeytipPhase.Off -> {}
         }
     }
+
+    /** [now], typed while the tabs' keytips show: a tab, a fixed control, search or a legacy sequence, or the start of one. */
+    private fun typeOnTabs(now: String) {
+        val codes = tabCodes
+        val tab = codes.entries.firstOrNull { it.value == now }?.key
+        val fixed = controls.firstOrNull { it.fixed == now }
+        val legacyCommand = legacy[now]
+        when {
+            tab != null -> { openTab(tab); phase = KeytipPhase.Controls; typed = "" }
+            fixed != null -> press(fixed)
+            now == searchKeytip -> { off(); onSearch() }
+            legacyCommand != null -> { off(); onCommand(legacyCommand) }
+            codes.values.any { it.startsWith(now) } || legacy.keys.any { it.startsWith(now) } -> typed = now
+            else -> off()
+        }
+    }
+
+    /** [now], typed while the open tab's (or the menu's) controls show their keytips. */
+    private fun typeOnControls(now: String) {
+        val (list, codes) = tabControls()
+        val i = codes.indexOf(now)
+        when {
+            i >= 0 -> press(list[i])
+            // A letter nothing has ends keytips; in a menu, which would be left open without them, it is dropped.
+            codes.any { it.isNotEmpty() && it.startsWith(now) } -> typed = now
+            menu != null -> typed = ""
+            else -> off()
+        }
+    }
+}
+
+/** The open tab's controls (not the fixed ones) with their keytips. */
+private fun KeytipState.tabControls(): Pair<List<KeytipControl>, List<String>> {
+    val list = controls.filter { it.fixed == null }
+    return list to assignKeytips(list.map { it.label }, list.map { it.preferred })
+}
+
+/** The keytip [c] shows now, or null when it shows none. */
+fun KeytipState.codeOf(c: KeytipControl): String? = when {
+    c.fixed != null -> c.fixed.takeIf { phase == KeytipPhase.Tabs }
+    phase != KeytipPhase.Controls -> null
+    else -> tabControls().let { (list, codes) -> list.indexOf(c).takeIf { it >= 0 }?.let { codes[it] } }
 }
 
 /** The window's keytips, for the ribbon's controls; null where there are none (dialogs, the tests). */

@@ -1,5 +1,6 @@
 package com.appthere.loki.kit
 
+import androidx.compose.ui.geometry.Size
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -264,18 +265,18 @@ class CommandParamsTest {
             Triple("text.insert", "Editing", "{\"text\": string}"), Triple("view.state", "View", "{}"), Triple("odd.one", "Home › Odd", "{} | {}"),
         )
         val ribbon = parseRibbon(json, profile)
-        assertEquals(emptyList(), coverageProblems(json, profile, ribbon, { _, _ -> false }, listOf("format.bold"), setOf("odd.one"), maxGaps = 1))
+        assertEquals(emptyList(), coverageProblems(json, profile, AppCoverage(ribbon, { _, _ -> false }, listOf("format.bold"), setOf("odd.one")), maxGaps = 1))
         // Each kind of problem is reported in words.
-        val problems = coverageProblems(json, profile, ribbon.map { RibbonTab(it.name, it.groups + RibbonGroup("Empty", emptyList())) }, { _, _ -> false }, listOf("gone.away"), emptySet(), maxGaps = 0)
+        val problems = coverageProblems(json, profile, AppCoverage(ribbon.map { RibbonTab(it.name, it.groups + RibbonGroup("Empty", emptyList())) }, { _, _ -> false }, listOf("gone.away"), emptySet()), maxGaps = 0)
         assertTrue(problems.any { "odd.one needs input" in it }, problems.toString())
         assertTrue(problems.any { "gone.away" in it })
         assertTrue(problems.any { "may only shrink" in it })
         assertTrue(problems.any { "Home › Empty is empty" in it })
         // A profile that names a command the engine dropped is told so.
         val stale = CommandProfile(tabs = listOf("Home"), stateReaders = setOf("old.state"))
-        assertTrue(coverageProblems(json, stale, parseRibbon(json, stale), { _, _ -> false }, emptyList(), setOf("odd.one"), 0).any { "old.state" in it })
+        assertTrue(coverageProblems(json, stale, AppCoverage(parseRibbon(json, stale), { _, _ -> false }, emptyList(), setOf("odd.one")), 0).any { "old.state" in it })
         // A command on a tab that the app's ribbon leaves out.
-        assertTrue(coverageProblems(json, profile, emptyList(), { _, _ -> false }, emptyList(), setOf("odd.one"), 1).any { "format.bold is on tab Home but not on the ribbon" in it })
+        assertTrue(coverageProblems(json, profile, AppCoverage(emptyList(), { _, _ -> false }, emptyList(), setOf("odd.one")), 1).any { "format.bold is on tab Home but not on the ribbon" in it })
     }
 
     @Test
@@ -383,10 +384,10 @@ class CommandParamsTest {
 
     @Test
     fun fitsAreWorkedOutFromTheContentAndTheWindow() {
-        assertEquals(1f, fitZoom("pageWidth", 612f, 792f, 918f, 594f, 1.5f)!!, 0.001f)
-        assertEquals(0.5f, fitZoom("whole", 612f, 792f, 918f, 594f, 1.5f)!!, 0.001f)
-        assertNull(fitZoom("", 612f, 792f, 918f, 594f, 1.5f))
-        assertNull(fitZoom("width", 0f, 792f, 918f, 594f, 1.5f))
+        assertEquals(1f, fitZoom("pageWidth", Size(612f, 792f), Size(918f, 594f), 1.5f)!!, 0.001f)
+        assertEquals(0.5f, fitZoom("whole", Size(612f, 792f), Size(918f, 594f), 1.5f)!!, 0.001f)
+        assertNull(fitZoom("", Size(612f, 792f), Size(918f, 594f), 1.5f))
+        assertNull(fitZoom("width", Size(0f, 792f), Size(918f, 594f), 1.5f))
     }
 
     @Test

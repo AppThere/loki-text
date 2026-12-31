@@ -50,14 +50,16 @@ class RulerInfo(
 /** The ruler's numbers from `layout.section`; null when the section's sizes are not usable. */
 fun parseRulerInfo(e: JsonElement?): RulerInfo? {
     val o = e as? JsonObject ?: return null
-    fun n(k: String) = (o[k] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it >= 0f }
-    val w = n("pageW")?.takeIf { it > 0f && it <= 20_000f } ?: return null
-    val left = n("marginLeft") ?: return null
-    val right = n("marginRight") ?: return null
+    val w = o.size("pageW")?.takeIf { it > 0f && it <= 20_000f } ?: return null
+    val left = o.size("marginLeft") ?: return null
+    val right = o.size("marginRight") ?: return null
     if (left + right >= w) return null
-    val h = n("pageH")?.takeIf { it <= 20_000f } ?: 0f
-    return RulerInfo(w, left, right, h, n("marginTop") ?: 0f, n("marginBottom") ?: 0f)
+    val h = o.size("pageH")?.takeIf { it <= 20_000f } ?: 0f
+    return RulerInfo(w, left, right, h, o.size("marginTop") ?: 0f, o.size("marginBottom") ?: 0f)
 }
+
+/** The size at [k] in points; null when it is missing, not a number, infinite or negative. */
+private fun JsonObject.size(k: String) = (this[k] as? JsonPrimitive)?.floatOrNull?.takeIf { it.isFinite() && it >= 0f }
 
 /** One mark of the ruler: where it is from the page's left edge in points, how long (0 short, 1 half inch, 2 inch) and the inch number under an inch mark. */
 class RulerTick(val x: Float, val size: Int, val label: String)
@@ -157,17 +159,18 @@ internal fun rulerBand(y: Float, height: Float): RulerBand = when {
  * tab stops, at the bottom); a press near nothing in its band falls back to the rest.
  */
 internal fun rulerTargetAt(g: RulerGeometry, tabs: List<TabMark>, x: Float, band: RulerBand, reach: Float): RulerTarget {
-    fun margin(): RulerTarget? = when {
+    val margin = when {
         abs(x - g.textLeft) <= reach -> RulerTarget.Margin(left = true)
         abs(x - g.textRight) <= reach -> RulerTarget.Margin(left = false)
         else -> null
     }
-    if (band == RulerBand.Middle) margin()?.let { return it }
     val upper = band == RulerBand.Top
-    markerAt(g, x, upper, reach)?.let { return RulerTarget.Marker(it) }
-    if (!upper) tabs.withIndex().filter { abs(g.textLeft + it.value.pos - x) <= reach }.minByOrNull { abs(g.textLeft + it.value.pos - x) }
-        ?.let { return RulerTarget.Tab(it.index) }
-    return margin() ?: RulerTarget.Empty
+    val tab = if (upper) null else tabs.withIndex().filter { abs(g.textLeft + it.value.pos - x) <= reach }.minByOrNull { abs(g.textLeft + it.value.pos - x) }
+    return margin?.takeIf { band == RulerBand.Middle }
+        ?: markerAt(g, x, upper, reach)?.let { RulerTarget.Marker(it) }
+        ?: tab?.let { RulerTarget.Tab(it.index) }
+        ?: margin
+        ?: RulerTarget.Empty
 }
 
 /** `para.tabs` for a new left tab where the ruler was clicked; null outside the text area. */
