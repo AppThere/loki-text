@@ -301,17 +301,19 @@ internal fun HorizontalRuler(
                 drawLine(ink.copy(alpha = 0.7f), Offset(px, (size.height - h) / 2f), Offset(px, (size.height + h) / 2f), strokeWidth = 1f)
             }
         }
-        val marker = (shown?.first as? RulerTarget.Marker)?.marker
-        fun at(m: IndentMarker, pt: Float) = if (marker == m) snap(shown!!.second) else pt
-        fun color(m: IndentMarker) = if (marker == m) accent else ink
+        // The indent marker being dragged, and where it is.
+        val markerAt = (shown?.first as? RulerTarget.Marker)?.let { it.marker to snap(shown.second) }
+        fun at(m: IndentMarker, pt: Float) = markerAt?.takeIf { it.first == m }?.second ?: pt
+        fun color(m: IndentMarker) = if (markerAt?.first == m) accent else ink
         drawMarker(x(at(IndentMarker.FirstLine, g.firstLine)), top = true, color(IndentMarker.FirstLine), paper)
         drawMarker(x(at(IndentMarker.Left, g.left)), top = false, color(IndentMarker.Left), paper)
         drawMarker(x(at(IndentMarker.Right, g.right)), top = false, color(IndentMarker.Right), paper)
         // The tab stops, each drawn by its alignment; the one being dragged follows the pointer, and fades when it would come off.
         val draggedTab = (shown?.first as? RulerTarget.Tab)?.index
         tabs.forEachIndexed { i, t ->
-            val pt = if (i == draggedTab) snap(shown!!.second) else g.textLeft + t.pos
-            val c = if (i == draggedTab) (if (shown!!.third) accent.copy(alpha = 0.35f) else accent) else ink
+            val drag = shown?.takeIf { i == draggedTab }
+            val pt = if (drag != null) snap(drag.second) else g.textLeft + t.pos
+            val c = if (drag != null) (if (drag.third) accent.copy(alpha = 0.35f) else accent) else ink
             drawTabMark(x(pt), t.align, c)
         }
         // While dragging, a line down the ruler shows where it lands.

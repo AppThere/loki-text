@@ -171,9 +171,11 @@ internal fun OptionsDialog(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    val dirty = changes != null && changes.isNotEmpty()
-                    if (dirty) TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
-                    TextButton(onClick = { if (dirty) onApply(changes!!) else onDismiss() }) { Text(if (dirty) tr("OK") else tr("Close")) }
+                    val toApply = changes?.takeIf { it.isNotEmpty() }
+                    if (toApply != null) TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
+                    TextButton(onClick = { if (toApply != null) onApply(toApply) else onDismiss() }) {
+                        Text(if (toApply != null) tr("OK") else tr("Close"))
+                    }
                 }
             }
         }

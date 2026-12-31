@@ -78,7 +78,13 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
         return folder.takeIf { work.getName() == WORK && folder.getParentFile() == root.getAbsoluteFile().normalized() }
     }
 
-    private fun idOf(path: String): String = LocalFile(path).getParentFile()!!.getName()
+    private fun idOf(path: String): String = LocalFile(path).copyFolder().getName()
+
+    /**
+     * The folder of a working or sending copy. Each copy has one of its own (newCopy, publish), and every path here has
+     * passed folderOf, which needs it, so it is never missing; if it were, this fails with what went wrong.
+     */
+    private fun LocalFile.copyFolder(): LocalFile = checkNotNull(getParentFile()) { "The copy ${getPath()} has no folder" }
 
     /** Records which of the user's files [folder] is of. The other windows read it at any moment, so it is never part written. */
     private fun link(folder: LocalFile, source: String) {
@@ -160,7 +166,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
 
     /** [keep]s what the engine wrote in the working copy [working], which ends the record of that write. */
     private fun take(folder: LocalFile, working: LocalFile): Boolean =
-        keep(folder, working, working.getParentFile()!!.getName()).also { if (it) LocalFile(working.getParentFile()!!, WRITING).delete() }
+        keep(folder, working, working.copyFolder().getName()).also { if (it) LocalFile(working.copyFolder(), WRITING).delete() }
 
     /** Takes up the writes a run ended without sending: those the engine did make (rule 3). Leaves [except]'s alone. */
     private fun takeUpWrites(folder: LocalFile, except: String? = null) {
@@ -194,7 +200,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
         val there = unsent(folder) ?: return null
         val copy = newCopy(folder, there.file.getName())
         there.file.copyTo(copy)
-        replace(folder, LocalFile(there.folder, OWNER), copy.getParentFile()!!.getName())
+        replace(folder, LocalFile(there.folder, OWNER), copy.copyFolder().getName())
         prune(folder, copy)
         return copy
     }
@@ -252,8 +258,8 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
             takeUpWrites(folder, except = idOf(path))
             val working = LocalFile(path)
             // A window may hold a copy that has since been let go: it is made again, for the engine to write.
-            check(working.getParentFile()!!.isDirectory() || working.getParentFile()!!.mkdirs())
-            val record = LocalFile(working.getParentFile()!!, WRITING)
+            check(working.copyFolder().isDirectory() || working.copyFolder().mkdirs())
+            val record = LocalFile(working.copyFolder(), WRITING)
             val before = record.takeIf { it.isFile() }?.readText()
             replace(folder, record, "${working.getName()}\n${hash(working)}")
             val undo: () -> Unit = { lock.held { if (before == null) record.delete() else replace(folder, record, before) } }
@@ -265,7 +271,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     fun discard(path: String): Unit = lock.held {
         val folder = folderOf(path) ?: return
         unsent(folder)?.takeIf { it.owner == idOf(path) }?.let { forget(folder, it) }
-        LocalFile(LocalFile(path).getParentFile()!!, WRITING).delete()
+        LocalFile(LocalFile(path).copyFolder(), WRITING).delete()
         LocalFile(path).delete()
     }
 
@@ -345,7 +351,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
                 CopyFailure.FileMayBeDamaged -> PublishResult.FileMayBeDamaged
             }
         } finally {
-            own.getParentFile()!!.deleteRecursively()
+            own.copyFolder().deleteRecursively()
         }
     }
 }

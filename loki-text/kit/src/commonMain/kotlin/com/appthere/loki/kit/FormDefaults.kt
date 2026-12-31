@@ -35,14 +35,15 @@ fun fieldText(v: JsonElement?): String? = when (v) {
     is JsonPrimitive -> when {
         v.isString -> v.content
         v.booleanOrNull != null -> v.content
-        v.doubleOrNull != null -> {
-            val d = v.doubleOrNull!!
-            val r = (d * 100).roundToLong() / 100.0
-            if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
-        }
-        else -> v.content
+        else -> v.doubleOrNull?.let(::twoPlaces) ?: v.content
     }
     is JsonObject, is JsonArray -> v.toString()
+}
+
+/** [d] to two places, without a point when that makes it whole. */
+private fun twoPlaces(d: Double): String {
+    val r = (d * 100).roundToLong() / 100.0
+    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString()
 }
 
 /** The form fields' starting values from what [source]'s reader returned ([reported]). Fields the reader has no value for are left out. */
