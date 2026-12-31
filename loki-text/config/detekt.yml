@@ -15,6 +15,17 @@ naming:
     # beside its one class, so the class's name would describe less of the file.
     active: false
 
+complexity:
+  # Limits agreed for #252: loosened only where Compose needs it, detekt's defaults everywhere else.
+  LongParameterList:
+    # Composables take many optional parameters (modifier, colors, callbacks), as Compose's own do.
+    ignoreAnnotated: ['Composable']
+    ignoreDefaultParameters: true
+  TooManyFunctions:
+    # A file often keeps small private helpers beside the screen or command that uses them.
+    ignorePrivate: true
+    thresholdInFiles: 20
+
 potential-bugs:
   UnsafeCallOnNullableType:
     # Off in detekt's defaults: each `!!` throws on a null, which crashes the app unless something catches it (#253).
@@ -24,6 +35,11 @@ style:
   DestructuringDeclarationWithTooManyEntries:
     # A rectangle's four values (x, y, w, h, or a crop's left, top, right, bottom) read best taken apart together.
     maxDestructuringEntries: 4
+  ReturnCount:
+    # Early-exit guard checks keep code flat instead of nested; lambda returns don't end the function.
+    max: 3
+    excludeGuardClauses: true
+    excludeReturnFromLambda: true
   MaxLineLength:
     # The project has no line-length rule.
     active: false
