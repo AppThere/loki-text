@@ -5,13 +5,38 @@ import androidx.compose.runtime.Stable
 /** Another open window of the app, as Switch Windows and View Side by Side list it. */
 data class OpenWindow(val id: Int, val title: String)
 
+/** The app's other windows, as View › Window lists, arranges and scrolls them beside this one. */
+@Stable
+interface OtherWindows {
+    /** The app's other open windows. */
+    fun others(): List<OpenWindow>
+
+    /** Brings window [id] to the front. */
+    fun focus(id: Int)
+
+    /** Tiles every window on the screen; returns why it can't, or null when done. */
+    fun arrangeAll(): String?
+
+    /** Puts this window and window [other] side by side ([on]), or ends it; returns why it can't, or null when done. */
+    fun sideBySide(other: Int, on: Boolean): String?
+
+    /** Scrolls the window side by side with this one with it, while Synchronous Scrolling is on. */
+    fun setSyncScroll(on: Boolean)
+
+    /** This window scrolled to [fraction] of its length; the host passes it to the window beside it when scrolling is synchronous. */
+    fun scrolled(fraction: Float)
+
+    /** Where the window beside this one asks it to scroll (a fraction of its length), or null; changes as that window scrolls. */
+    val followScroll: Float?
+}
+
 /**
  * What the platform does with the app's windows, for View › Window and full screen. The desktop has several windows
  * it can move; Android has one window per document task, which the system places; [arrangeAll] and [sideBySide] say
  * why they can't when the platform doesn't let the app place windows.
  */
 @Stable
-interface WindowHost {
+interface WindowHost : OtherWindows {
     /**
      * The app draws [dark] or light under the system's bars, so a system that puts its clock and buttons over the app
      * (Android) can draw them to be read against it. A desktop window has bars of its own.
@@ -36,32 +61,11 @@ interface WindowHost {
     /** Puts this window in or out of full screen. */
     fun setFullScreen(on: Boolean)
 
-    /** The app's other open windows. */
-    fun others(): List<OpenWindow>
-
     /** Brings this window to the front, as Zotero asks when it has finished with its own. */
     fun toFront() {}
 
-    /** Brings window [id] to the front. */
-    fun focus(id: Int)
-
     /** This window's title, as the others list it. */
     fun setTitle(title: String)
-
-    /** Tiles every window on the screen; returns why it can't, or null when done. */
-    fun arrangeAll(): String?
-
-    /** Puts this window and window [other] side by side ([on]), or ends it; returns why it can't, or null when done. */
-    fun sideBySide(other: Int, on: Boolean): String?
-
-    /** Scrolls the window side by side with this one with it, while Synchronous Scrolling is on. */
-    fun setSyncScroll(on: Boolean)
-
-    /** This window scrolled to [fraction] of its length; the host passes it to the window beside it when scrolling is synchronous. */
-    fun scrolled(fraction: Float)
-
-    /** Where the window beside this one asks it to scroll (a fraction of its length), or null; changes as that window scrolls. */
-    val followScroll: Float?
 }
 
 /** The `view.switchWindows`-like list: this window first, then the others, for the Switch Windows menu. */

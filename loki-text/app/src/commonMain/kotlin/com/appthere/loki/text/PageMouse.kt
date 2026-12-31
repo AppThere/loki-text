@@ -20,7 +20,7 @@ import kotlin.math.abs
  */
 
 /** A press on a page: where (pixels of the page image), how many clicks in a row, and the keys held. */
-internal class MousePress(val page: Int, val pxPerPt: Float, val down: Offset, val clicks: Int, val shift: Boolean, val ctrl: Boolean, val alt: Boolean, val reachPt: Float) {
+internal data class MousePress(val page: Int, val pxPerPt: Float, val down: Offset, val clicks: Int, val shift: Boolean, val ctrl: Boolean, val alt: Boolean, val reachPt: Float) {
     val x get() = down.x / pxPerPt
     val y get() = down.y / pxPerPt
 }

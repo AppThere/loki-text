@@ -6,6 +6,9 @@ import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
 import java.util.concurrent.ConcurrentHashMap
 
+// Each function mirrors its C declaration in ffi/include/loki.h, which iOS binds as well, so the rendering calls keep
+// the C parameter lists, out-pointers and all.
+@Suppress("LongParameterList")
 private interface LokiAbi : Library {
     fun loki_session_new(): Pointer?
     fun loki_session_free(s: Pointer?)

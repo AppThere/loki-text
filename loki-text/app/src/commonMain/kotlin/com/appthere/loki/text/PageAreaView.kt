@@ -264,9 +264,8 @@ internal fun PageAreaView(
             val caretColor = if (darkPaper) Color.White else Color.Black
             val gridInk = if (darkPaper) Color.White.copy(alpha = 0.13f) else Color(0xFF6F79A7).copy(alpha = 0.28f)
             val stripsByPage = host.drawn.strips.entries.groupBy { it.key.page }
-            val area = PageArea(
-                scale, host.view.flat, host.view.gridlines, paper, pageFilter, caretColor, gridInk, inkTool, primary, areaFocus, pageGeo, host.origins,
-            )
+            val look = PageLook(scale, host.view.flat, host.view.gridlines, PageInks(paper, pageFilter, caretColor, gridInk))
+            val area = PageArea(look, inkTool, primary, areaFocus, pageGeo, host.origins)
             // Pages kept whole wherever they are: the first (the ruler lines up with it), and those something is going on in.
             val keptPages = setOfNotNull(
                 0, host.pointer.pressedPage, host.shownSelection.rects.firstOrNull()?.page, host.shownSelection.rects.lastOrNull()?.page, host.shownSelection.obj?.page,
@@ -316,8 +315,7 @@ private fun SelectionToolbar(host: PageAreaHost, previewFonts: Map<String, FontF
     var barSize by remember { mutableStateOf(IntSize(1, 1)) }
     val at = anchor?.let {
         miniToolbarOffset(
-            it.top, it.bottom, it.left, area.width, area.height,
-            barSize.width.toFloat(), barSize.height.toFloat(), MINI_BAR_GAP_DP * density.density, MINI_BAR_INSET_DP * density.density,
+            it, area, Size(barSize.width.toFloat(), barSize.height.toFloat()), MINI_BAR_GAP_DP * density.density, MINI_BAR_INSET_DP * density.density,
         )
     }
     if (at != null) {

@@ -13,7 +13,7 @@ class PluralsTest {
     private val rule = PluralRule(IntArray(200) { n -> if (n % 10 == 1 && n % 100 != 11) 0 else if (n % 10 in 2..4 && n % 100 !in 12..14) 1 else 2 })
 
     private fun said(n: Long, rows: Map<String, List<String>> = parsePlurals(catalog), by: PluralRule? = rule) =
-        plural(rows, by, n, "{n} day ago", "{n} days ago")
+        plural(PluralTable(rows, by), n, "{n} day ago", "{n} days ago")
 
     @Test fun pluralRowsAreReadApartFromTheOtherRows() {
         assertEquals(listOf("one {n}", "few {n}", "many {n}"), parsePlurals(catalog)["{n} day ago|{n} days ago"])
@@ -40,6 +40,6 @@ class PluralsTest {
     }
 
     @Test fun theOtherPlaceholdersAreFilledToo() {
-        assertEquals("Docs: 2 B", plural(parsePlurals(catalog), rule, 2, "{n} file in {folder}", "{n} files in {folder}", "folder" to "Docs"))
+        assertEquals("Docs: 2 B", plural(PluralTable(parsePlurals(catalog), rule), 2, "{n} file in {folder}", "{n} files in {folder}", "folder" to "Docs"))
     }
 }

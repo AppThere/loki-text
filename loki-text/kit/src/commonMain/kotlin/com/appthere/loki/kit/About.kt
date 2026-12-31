@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
  * What an app's About shows. The app gives the sentences already in the person's language (through `tr`), since they
  * name the app and its engine.
  */
-class AboutInfo(
+data class AboutInfo(
     val name: String,
     val version: String,
     /** One sentence saying what the app is built on ("… is built on WordCraft, an open-source word processing engine."). */

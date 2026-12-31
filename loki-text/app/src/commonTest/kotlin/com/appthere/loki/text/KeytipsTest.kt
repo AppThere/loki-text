@@ -3,6 +3,7 @@ package com.appthere.loki.text
 import com.appthere.loki.kit.KeytipPhase
 import com.appthere.loki.kit.KeytipControl
 import com.appthere.loki.kit.KeytipState
+import com.appthere.loki.kit.codeOf
 import com.appthere.loki.kit.assignKeytips
 import com.appthere.loki.kit.tabKeytips
 import kotlin.test.Test

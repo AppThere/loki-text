@@ -63,22 +63,33 @@ internal fun Engine.drawPages(scale: Float, panes: List<PaneWindow>, gap: Int, g
     return DrawnPages(sizes, strips, scale, generation, layoutId(), points.firstOrNull())
 }
 
+/** The picture of the pages as it is now ([pages]), how to [publish] a new one, and what the [panes] show of it [gap] pixels apart. */
+internal class ShownPages(
+    val pages: () -> DrawnPages,
+    val publish: (DrawnPages) -> Unit,
+    val panes: () -> List<PaneWindow>,
+    val gap: () -> Int,
+)
+
+/** What drawing strips tells the app. */
+internal class StripNews(
+    /** The engine has laid the document out again since the pages were published: a new picture is needed. */
+    val outdated: () -> Unit,
+    /** A strip couldn't be drawn, so part of a page is blank; the argument says why, when the engine did. */
+    val drawFailed: (Throwable?) -> Unit,
+)
+
 /**
  * Keeps what the panes show drawn as they scroll, until cancelled. One strip at a time, looking again after each, so a
  * scroll under way never throws drawing away, and an edit waits for one strip at most.
  */
-internal suspend fun drawStripsInView(
-    engine: Engine,
-    engineLock: Mutex,
-    pages: () -> DrawnPages,
-    publish: (DrawnPages) -> Unit,
-    panes: () -> List<PaneWindow>,
-    gap: () -> Int,
-    /** The engine has laid the document out again since [pages] were published: a new picture is needed. */
-    outdated: () -> Unit,
-    /** A strip couldn't be drawn, so part of a page is blank; the argument says why, when the engine did. */
-    drawFailed: (Throwable?) -> Unit,
-) {
+internal suspend fun drawStripsInView(engine: Engine, engineLock: Mutex, shown: ShownPages, news: StripNews) {
+    val pages = shown.pages
+    val publish = shown.publish
+    val panes = shown.panes
+    val gap = shown.gap
+    val outdated = news.outdated
+    val drawFailed = news.drawFailed
     // A strip the engine can't draw is left blank, not asked for again until there is a new picture of the pages.
     val failed = HashSet<Strip>()
     var failedIn = pages().generation

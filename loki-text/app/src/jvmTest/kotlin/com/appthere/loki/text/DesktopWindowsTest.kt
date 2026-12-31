@@ -12,14 +12,14 @@ class DesktopWindowsTest {
 
     @Test fun tilesCoverTheAreaWithoutOverlapping() {
         for (n in 1..7) {
-            val rects = (0 until n).map { tile(it, n, 0, 0, 1200, 800) }
+            val rects = (0 until n).map { tile(it, n, java.awt.Rectangle(0, 0, 1200, 800)) }
             assertTrue(rects.all { it[0] >= 0 && it[1] >= 0 && it[0] + it[2] <= 1200 && it[1] + it[3] <= 800 }, "inside for $n")
             for (a in rects) for (b in rects) if (a !== b) {
                 val apart = a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1]
                 assertTrue(apart, "overlap for $n")
             }
         }
-        val (left, right) = tile(0, 2, 0, 0, 1200, 800) to tile(1, 2, 0, 0, 1200, 800)
+        val (left, right) = tile(0, 2, java.awt.Rectangle(0, 0, 1200, 800)) to tile(1, 2, java.awt.Rectangle(0, 0, 1200, 800))
         assertTrue(left[0] < right[0] && left[1] == right[1], "two windows are side by side")
     }
 

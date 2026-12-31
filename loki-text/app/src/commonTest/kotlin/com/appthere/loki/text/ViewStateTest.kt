@@ -1,7 +1,7 @@
 package com.appthere.loki.text
 
+import androidx.compose.ui.geometry.Size
 import com.appthere.loki.kit.*
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -74,13 +74,13 @@ class ViewStateTest {
     @Test
     fun fitsAreWorkedOutFromThePageAndTheWindow() {
         // A Letter page (612 × 792 pt) at 1.5 px per point in a 918 × 594 px area.
-        assertEquals(1f, fitZoom("pageWidth", 612f, 792f, 918f, 594f, 1.5f)!!, 0.001f)
-        assertEquals(0.5f, fitZoom("onePage", 612f, 792f, 918f, 594f, 1.5f)!!, 0.001f)
-        assertEquals(0.25f, fitZoom("multiplePages", 612f, 792f, 918f, 594f, 1.5f)!!, 0.001f)
-        assertNull(fitZoom("", 612f, 792f, 918f, 594f, 1.5f))
-        assertNull(fitZoom("pageWidth", 0f, 792f, 918f, 594f, 1.5f))
-        assertNull(fitZoom("pageWidth", 612f, 792f, Float.NaN, 594f, 1.5f))
-        assertNull(fitZoom("onePage", 612f, 792f, 918f, -3f, 1.5f))
+        assertEquals(1f, fitZoom("pageWidth", Size(612f, 792f), Size(918f, 594f), 1.5f)!!, 0.001f)
+        assertEquals(0.5f, fitZoom("onePage", Size(612f, 792f), Size(918f, 594f), 1.5f)!!, 0.001f)
+        assertEquals(0.25f, fitZoom("multiplePages", Size(612f, 792f), Size(918f, 594f), 1.5f)!!, 0.001f)
+        assertNull(fitZoom("", Size(612f, 792f), Size(918f, 594f), 1.5f))
+        assertNull(fitZoom("pageWidth", Size(0f, 792f), Size(918f, 594f), 1.5f))
+        assertNull(fitZoom("pageWidth", Size(612f, 792f), Size(Float.NaN, 594f), 1.5f))
+        assertNull(fitZoom("onePage", Size(612f, 792f), Size(918f, -3f), 1.5f))
     }
 
     @Test

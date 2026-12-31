@@ -151,11 +151,8 @@ class PenPose(val tiltX: Float?, val tiltY: Float?, val rotation: Float?, val ba
 /** Tilt, rotation and the side button for [change], from the platform event behind [event]; null where the platform gives none. */
 expect fun penPose(event: PointerEvent, change: PointerInputChange): PenPose?
 
-/** What the art workspace hands its canvas: the tool in hand, the engine's state, and ways to act. */
-class WorkspaceContext(
-    val tool: String,
-    val state: kotlinx.serialization.json.JsonElement?,
-    val revision: Int,
+/** How the art canvas acts on the engine. */
+class WorkspaceCalls(
     /** Run a command; [then] gets its answer (null on failure, which is also shown). The canvas re-reads after it. */
     val run: (command: String, params: kotlinx.serialization.json.JsonObject, then: (kotlinx.serialization.json.JsonElement?) -> Unit) -> Unit,
     /** Call a method without re-reading after it (a question, or a stream of pointer events); [then] gets its answer, null on failure, which is not shown. */
@@ -163,6 +160,14 @@ class WorkspaceContext(
     /** Re-read the document now (the end of a streamed gesture). */
     val refresh: () -> Unit,
     val status: (String) -> Unit,
+)
+
+/** What the art workspace hands its canvas: the tool in hand, the engine's state, and [calls], the ways to act. */
+class WorkspaceContext(
+    val tool: String,
+    val state: kotlinx.serialization.json.JsonElement?,
+    val revision: Int,
+    val calls: WorkspaceCalls,
 )
 
 val LocalWorkspace = staticCompositionLocalOf<WorkspaceContext?> { null }

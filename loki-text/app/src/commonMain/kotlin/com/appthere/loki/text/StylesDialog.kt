@@ -43,7 +43,7 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.put
 
 /** One row of `styles.manage`: a style of any kind, with the formatting it sets itself. */
-internal class StyleEntry(
+internal data class StyleEntry(
     val id: String,
     val name: String,
     /** `paragraph`, `character`, `linked` or `table`. */

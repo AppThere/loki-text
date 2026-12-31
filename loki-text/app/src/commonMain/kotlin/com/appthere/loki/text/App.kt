@@ -91,6 +91,8 @@ import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
+import com.appthere.loki.text.engine.setViewport
+import com.appthere.loki.text.engine.tableSpot
 import com.appthere.loki.kit.*
 import com.appthere.loki.text.engine.EngineException
 import kotlinx.coroutines.Dispatchers
@@ -1009,7 +1011,7 @@ private fun AppContent(
     // a pixel of jitter in the window's size doesn't re-render.
     val fitTarget = pagePt?.takeIf { viewState.fit.isNotEmpty() }?.let { pg ->
         val gutter = 32f * screenDensity
-        fitZoom(viewState.fit, pg.width, pg.height, viewportPx.width - gutter, viewportPx.height - gutter, PAGE_SCALE * screenDensity.coerceIn(0.5f, 4f))
+        fitZoom(viewState.fit, Size(pg.width, pg.height), Size(viewportPx.width - gutter, viewportPx.height - gutter), PAGE_SCALE * screenDensity.coerceIn(0.5f, 4f))
             ?.let { ((it * 100f).roundToInt() / 100f).coerceIn(MIN_ZOOM, maxZoomFor(screenDensity)) }
     }
     // Read again when the interface language changes, for why commands are off.
@@ -1079,14 +1081,15 @@ private fun AppContent(
     // The gap in pixels changes when the window moves to a screen of another density.
     val currentGapPx by rememberUpdatedState(pageGapPx)
     LaunchedEffect(Unit) {
-        drawStripsInView(
-            engine, engineLock, pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx },
+        val shown = ShownPages(pages = { pages }, publish = { pages = it }, panes = { paneWindows.values.toList() }, gap = { currentGapPx })
+        val news = StripNews(
             outdated = { revision++ },
             drawFailed = { e ->
                 if (e != null) warnOnce("loki_render_slice", e, Unit)
                 status = tr(PAGES_NOT_SHOWN)
             },
         )
+        drawStripsInView(engine, engineLock, shown, news)
     }
 
     var showAbout by remember { mutableStateOf(false) }

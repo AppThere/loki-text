@@ -3,6 +3,7 @@ package com.appthere.loki.text
 import com.appthere.loki.kit.*
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import com.appthere.loki.text.engine.PageRect
 import com.appthere.loki.text.engine.parseSelectionGeometry
 import kotlin.test.Test
@@ -262,9 +263,10 @@ class RibbonTest {
 
     @Test
     fun theMiniToolbarSitsAboveTheSelectionAndFlipsBelowWhenTight() {
-        val bar = 300f to 80f
+        val bar = Size(300f, 80f)
+        fun line(top: Float, bottom: Float, left: Float) = androidx.compose.ui.geometry.Rect(left, top, left, bottom)
         fun at(top: Float, bottom: Float, left: Float, w: Float = 800f, h: Float = 600f) =
-            miniToolbarOffset(top, bottom, left, w, h, bar.first, bar.second, 8f, 4f)!!
+            miniToolbarOffset(line(top, bottom, left), Size(w, h), bar, 8f, 4f)!!
         // Room above: it goes above the line, centred on the start of the selection.
         val above = at(300f, 320f, 400f)
         assertEquals(300f - 8f - 80f, above.y); assertEquals(404f - 150f, above.x)
@@ -275,8 +277,8 @@ class RibbonTest {
         // Neither fits: pushed inside rather than off screen.
         val tight = at(30f, 50f, 100f, h = 100f)
         assertTrue(tight.y in 0f..20f)
-        assertEquals(null, miniToolbarOffset(Float.NaN, 1f, 1f, 800f, 600f, 300f, 80f, 8f, 4f))
-        assertEquals(null, miniToolbarOffset(1f, 2f, 1f, 0f, 600f, 300f, 80f, 8f, 4f))
+        assertEquals(null, miniToolbarOffset(line(Float.NaN, 1f, 1f), Size(800f, 600f), bar, 8f, 4f))
+        assertEquals(null, miniToolbarOffset(line(1f, 2f, 1f), Size(0f, 600f), bar, 8f, 4f))
     }
 
     @Test
@@ -401,7 +403,7 @@ class RibbonTest {
 
     @Test
     fun movingAndTheCommandsThatApplyAChange() {
-        val frame = com.appthere.loki.text.engine.ObjectFrame(2, 100f, 100f, 200f, 100f, 0f, true, "shape")
+        val frame = com.appthere.loki.text.engine.ObjectFrame(com.appthere.loki.text.engine.PageRect(2, 100f, 100f, 200f, 100f), 0f, true, "shape")
         val moved = moveFrame(frame.rect(), 10f, -5f)
         near(moved.x, 110f); near(moved.y, 95f)
         // A move sends only the place; a resize adds the sizes that changed.

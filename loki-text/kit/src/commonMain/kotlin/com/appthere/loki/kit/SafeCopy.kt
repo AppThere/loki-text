@@ -40,7 +40,7 @@ internal fun safeCopy(source: LocalFile, target: CopyTarget, backups: LocalFile)
         damagedBefore = false
     }
     // Named as the good version only once all of it is here.
-    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.renameTo(it) }
+    val before = if (damagedBefore || aside == good) aside else good.takeIf { aside.moveTo(it) }
     if (before == null) {
         // A copy of the person's file, of no use now.
         aside.delete()

@@ -2,6 +2,7 @@ package com.appthere.loki.text
 
 import com.appthere.loki.kit.TranslationSource
 import com.appthere.loki.text.engine.Engine
+import com.appthere.loki.text.engine.pluralRule
 import com.appthere.loki.text.res.Res
 
 /**

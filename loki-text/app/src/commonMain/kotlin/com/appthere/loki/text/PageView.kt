@@ -70,16 +70,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** The colours a page is drawn in: its paper, the tint over its pictures, the caret's colour and the gridlines'. */
+internal class PageInks(val paper: Color, val filter: ColorFilter?, val caret: Color, val grid: Color)
+
+/** How the pages of one area look: the scale they are rendered at, flat or with shadows, gridlines or not, and their [inks]. */
+internal class PageLook(val scale: Float, val flat: Boolean, val gridlines: Boolean, val inks: PageInks)
+
 /** What every page of one page area has in common. */
 internal class PageArea(
-    /** The scale the pages are rendered at; a page measures its own once it is on screen. */
-    val scale: Float,
-    val flat: Boolean,
-    val gridlines: Boolean,
-    val paper: Color,
-    val filter: ColorFilter?,
-    val caretColor: Color,
-    val gridInk: Color,
+    val look: PageLook,
     val inkTool: InkTool?,
     /** The main area: the one that follows the caret and says where its pages are on screen. */
     val primary: Boolean,
@@ -88,7 +87,16 @@ internal class PageArea(
     val geo: MutableMap<Int, Pair<Float, Float>>,
     /** Where each page of the main area sits on screen. */
     val origins: MutableMap<Int, Offset>,
-)
+) {
+    /** The scale the pages are rendered at; a page measures its own once it is on screen. */
+    val scale get() = look.scale
+    val flat get() = look.flat
+    val gridlines get() = look.gridlines
+    val paper get() = look.inks.paper
+    val filter get() = look.inks.filter
+    val caretColor get() = look.inks.caret
+    val gridInk get() = look.inks.grid
+}
 
 /** What the pointer is doing on the pages, shared by every page of a window. */
 internal class PagePointer {
@@ -137,8 +145,17 @@ internal class PagePointer {
     }
 }
 
+/** What a press at a page point can do besides moving the caret; each returns true when it did, or opened, something. */
+internal interface PagePresses {
+    suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    /** Selects an embedded object at ([page], [at]) and opens its prompt; returns true when one was opened. */
+    suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    suspend fun openContextMenu(page: Int, at: Offset)
+}
+
 /** What a page asks of the app. Everything read here is as it is now, not as it was when a gesture began. */
-internal interface PageHost {
+internal interface PageHost : PagePresses {
     /** The window's scope: work a gesture starts goes on when its page is no longer built. */
     val appScope: CoroutineScope
     val pointer: PagePointer
@@ -161,14 +178,9 @@ internal interface PageHost {
     suspend fun edit(block: Engine.() -> Unit)
     /** Returns once the engine calls already queued have been made. */
     suspend fun awaitEngine()
-    suspend fun selectObjectAt(page: Int, at: Offset, pxPerPt: Float): Boolean
-    /** Selects an embedded object at ([page], [at]) and opens its prompt; returns true when one was opened. */
-    suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean
     /** Applies the active sticky highlighter colour if text is currently selected. */
     suspend fun applyHighlighterIfSelected()
-    suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean
     suspend fun hasIssueAtCaret(): Boolean
-    suspend fun openContextMenu(page: Int, at: Offset)
 }
 
 /**

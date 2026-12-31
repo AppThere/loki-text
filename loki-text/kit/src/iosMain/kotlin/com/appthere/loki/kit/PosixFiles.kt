@@ -54,23 +54,8 @@ actual class LocalFile actual constructor(pathname: String) {
         }
     }
 
-    actual fun getAbsoluteFile(): LocalFile {
-        if (path.startsWith("/")) return this
-        val here = memScoped {
-            val buffer = allocArray<ByteVar>(4096)
-            getcwd(buffer, 4096.convert())?.toKString()
-        }
-        return if (here == null) this else LocalFile("$here/$path")
-    }
-
-    actual fun isDirectory(): Boolean {
-        val dir = opendir(path) ?: return false
-        closedir(dir)
-        return true
-    }
-
     actual fun exists(): Boolean = access(path, F_OK) == 0
-    actual fun isFile(): Boolean = exists() && !isDirectory()
+    actual fun isFile(): Boolean = exists() && !isFolder()
     actual fun delete(): Boolean = remove(path) == 0
 
     /** True only when this call made the folder. */
@@ -80,26 +65,45 @@ actual class LocalFile actual constructor(pathname: String) {
         return mkdir(path, 511.convert()) == 0
     }
 
-    actual fun renameTo(dest: LocalFile): Boolean = rename(path, dest.path) == 0
-    actual fun lastModified(): Long = modifiedMillis(path)
-
-    actual fun listFiles(): Array<LocalFile>? {
-        val dir = opendir(path) ?: return null
-        try {
-            val found = mutableListOf<LocalFile>()
-            while (true) {
-                val name = (readdir(dir) ?: break).pointed.d_name.toKString()
-                if (name != "." && name != "..") found += LocalFile(this, name)
-            }
-            return found.toTypedArray()
-        } finally {
-            closedir(dir)
-        }
-    }
-
     override fun equals(other: Any?): Boolean = other is LocalFile && other.path == path
     override fun hashCode(): Int = path.hashCode()
     override fun toString(): String = path
+}
+
+/** Room for the working folder's path, which getcwd fills. */
+private const val CWD_BUFFER = 4096
+
+internal actual fun LocalFile.absolute(): LocalFile {
+    val path = getPath()
+    if (path.startsWith("/")) return this
+    val here = memScoped {
+        val buffer = allocArray<ByteVar>(CWD_BUFFER)
+        getcwd(buffer, CWD_BUFFER.convert())?.toKString()
+    }
+    return if (here == null) this else LocalFile("$here/$path")
+}
+
+internal actual fun LocalFile.isFolder(): Boolean {
+    val dir = opendir(getPath()) ?: return false
+    closedir(dir)
+    return true
+}
+
+internal actual fun LocalFile.moveTo(dest: LocalFile): Boolean = rename(getPath(), dest.getPath()) == 0
+internal actual fun LocalFile.modifiedAt(): Long = modifiedMillis(getPath())
+
+internal actual fun LocalFile.children(): Array<LocalFile>? {
+    val dir = opendir(getPath()) ?: return null
+    try {
+        val found = mutableListOf<LocalFile>()
+        while (true) {
+            val name = (readdir(dir) ?: break).pointed.d_name.toKString()
+            if (name != "." && name != "..") found += LocalFile(this, name)
+        }
+        return found.toTypedArray()
+    } finally {
+        closedir(dir)
+    }
 }
 
 actual abstract class ByteInput {
@@ -224,7 +228,7 @@ internal actual fun LocalFile.writeText(text: String) {
 internal actual fun LocalFile.copyTo(target: LocalFile): LocalFile {
     check(exists()) { "no file at ${getPath()}" }
     check(!target.exists()) { "there is a file at ${target.getPath()} already" }
-    if (isDirectory()) {
+    if (isFolder()) {
         check(target.mkdirs()) { "couldn't make ${target.getPath()}" }
     } else {
         target.getParentFile()?.mkdirs()
@@ -237,14 +241,14 @@ internal actual fun LocalFile.deleteRecursively(): Boolean {
     // A file, an empty folder or a link goes at once; only a folder with something in it is walked.
     if (delete()) return true
     var all = true
-    for (inside in listFiles().orEmpty()) all = inside.deleteRecursively() && all
+    for (inside in children().orEmpty()) all = inside.deleteRecursively() && all
     return (delete() || !exists()) && all
 }
 
 internal actual fun LocalFile.walk(): Sequence<LocalFile> = sequence {
-    if (isDirectory()) {
+    if (isFolder()) {
         yield(this@walk)
-        for (inside in listFiles().orEmpty()) yieldAll(inside.walk())
+        for (inside in children().orEmpty()) yieldAll(inside.walk())
     } else if (exists()) {
         yield(this@walk)
     }

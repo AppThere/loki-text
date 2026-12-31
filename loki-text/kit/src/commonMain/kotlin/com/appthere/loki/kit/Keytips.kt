@@ -164,18 +164,6 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
 
     val tabCodes: Map<String, String> get() = tabKeytips(tabs, tabLetters)
 
-    /** The open tab's controls (not the fixed ones) with their keytips. */
-    private fun tabControls(): Pair<List<KeytipControl>, List<String>> {
-        val list = controls.filter { it.fixed == null }
-        return list to assignKeytips(list.map { it.label }, list.map { it.preferred })
-    }
-
-    fun codeOf(c: KeytipControl): String? = when {
-        c.fixed != null -> c.fixed.takeIf { phase == KeytipPhase.Tabs }
-        phase != KeytipPhase.Controls -> null
-        else -> tabControls().let { (list, codes) -> list.indexOf(c).takeIf { it >= 0 }?.let { codes[it] } }
-    }
-
     /** The letters typed of a legacy sequence so far, for the hint under the tabs; empty otherwise. */
     val legacyPending: String get() = if (phase == KeytipPhase.Tabs && legacy.keys.any { it.startsWith(typed) } && typed.isNotEmpty() && typed !in tabCodes.values) typed else ""
 
@@ -317,6 +305,19 @@ class KeytipState private constructor(private val menu: KeytipMenu?) {
             else -> off()
         }
     }
+}
+
+/** The open tab's controls (not the fixed ones) with their keytips. */
+private fun KeytipState.tabControls(): Pair<List<KeytipControl>, List<String>> {
+    val list = controls.filter { it.fixed == null }
+    return list to assignKeytips(list.map { it.label }, list.map { it.preferred })
+}
+
+/** The keytip [c] shows now, or null when it shows none. */
+fun KeytipState.codeOf(c: KeytipControl): String? = when {
+    c.fixed != null -> c.fixed.takeIf { phase == KeytipPhase.Tabs }
+    phase != KeytipPhase.Controls -> null
+    else -> tabControls().let { (list, codes) -> list.indexOf(c).takeIf { it >= 0 }?.let { codes[it] } }
 }
 
 /** The window's keytips, for the ribbon's controls; null where there are none (dialogs, the tests). */

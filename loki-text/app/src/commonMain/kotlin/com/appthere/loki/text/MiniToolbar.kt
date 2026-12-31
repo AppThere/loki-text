@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.buildJsonObject
@@ -44,14 +45,15 @@ internal fun visibleAnchorRect(rects: List<Rect>, viewport: Rect): Rect? {
 }
 
 /**
- * Where the top-left corner of a [barW] × [barH] bar goes for a selection line spanning
- * [anchorTop]..[anchorBottom] starting at [anchorLeft], inside a [viewportW] × [viewportH] viewport:
- * above the line if it fits, else below, else pushed inside. Null for numbers that aren't usable.
+ * Where the top-left corner of a [bar] goes for a selection line [anchor] (its top, bottom and left count), inside a
+ * [viewport]: above the line if it fits, else below, else pushed inside. Null for numbers that aren't usable.
  */
-internal fun miniToolbarOffset(
-    anchorTop: Float, anchorBottom: Float, anchorLeft: Float,
-    viewportW: Float, viewportH: Float, barW: Float, barH: Float, gap: Float, inset: Float,
-): Offset? {
+internal fun miniToolbarOffset(anchor: Rect, viewport: Size, bar: Size, gap: Float, inset: Float): Offset? {
+    val anchorTop = anchor.top
+    val anchorBottom = anchor.bottom
+    val anchorLeft = anchor.left
+    val (viewportW, viewportH) = viewport
+    val (barW, barH) = bar
     val nums = listOf(anchorTop, anchorBottom, anchorLeft, viewportW, viewportH, barW, barH, gap, inset)
     if (nums.any { !it.isFinite() } || viewportW <= 0f || viewportH <= 0f || barW <= 0f || barH <= 0f) return null
     // Centred on the start of the selection, kept inside the viewport.

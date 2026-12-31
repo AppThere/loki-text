@@ -73,9 +73,9 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
 
     /** The user's file's folder that [path] is a working copy in, if it is one. */
     private fun folderOf(path: String): LocalFile? {
-        val work = LocalFile(path).getAbsoluteFile().normalized().getParentFile()?.getParentFile() ?: return null
+        val work = LocalFile(path).absolute().normalized().getParentFile()?.getParentFile() ?: return null
         val folder = work.getParentFile() ?: return null
-        return folder.takeIf { work.getName() == WORK && folder.getParentFile() == root.getAbsoluteFile().normalized() }
+        return folder.takeIf { work.getName() == WORK && folder.getParentFile() == root.absolute().normalized() }
     }
 
     private fun idOf(path: String): String = LocalFile(path).copyFolder().getName()
@@ -97,15 +97,15 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
         runCatching { folderOf(path)?.let { LocalFile(it, SOURCE_FILE) }?.takeIf { it.isFile() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
 
     private fun isStaged(path: String): Boolean {
-        val file = LocalFile(path).getAbsoluteFile().normalized()
-        return (listOf(root) + legacy).any { file.isIn(it.getAbsoluteFile().normalized()) }
+        val file = LocalFile(path).absolute().normalized()
+        return (listOf(root) + legacy).any { file.isIn(it.absolute().normalized()) }
     }
 
     private class Unsent(val folder: LocalFile, val file: LocalFile, val owner: String)
 
     private fun unsent(folder: LocalFile): Unsent? = runCatching {
         val at = LocalFile(folder, "$UNSENT/${LocalFile(folder, "$UNSENT/$CURRENT").readText()}")
-        val file = LocalFile(at, DOCUMENT).listFiles().orEmpty().single()
+        val file = LocalFile(at, DOCUMENT).children().orEmpty().single()
         Unsent(at, file, LocalFile(at, OWNER).readText())
     }.getOrNull()
 
@@ -113,7 +113,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     private fun replace(folder: LocalFile, file: LocalFile, text: String) {
         val part = LocalFile(folder, "$INCOMING${fresh()}").apply { writeText(text) }
         // Java's rename may put a file where an empty folder was, which is not replacing a file.
-        check(!file.isDirectory() && part.renameTo(file)) { part.delete(); "couldn't replace ${file.getName()}" }
+        check(!file.isFolder() && part.moveTo(file)) { part.delete(); "couldn't replace ${file.getName()}" }
     }
 
     private fun hash(file: LocalFile): String {
@@ -170,7 +170,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
 
     /** Takes up the writes a run ended without sending: those the engine did make (rule 3). Leaves [except]'s alone. */
     private fun takeUpWrites(folder: LocalFile, except: String? = null) {
-        val copies = LocalFile(folder, WORK).listFiles().orEmpty().sortedBy { it.getName() }
+        val copies = LocalFile(folder, WORK).children().orEmpty().sortedBy { it.getName() }
         for (copy in copies) {
             if (copy.getName() == except) continue
             val record = runCatching { LocalFile(copy, WRITING).takeIf { it.isFile() }?.readLines() }.getOrNull() ?: continue
@@ -189,7 +189,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
     /** Lets the oldest working copies go: not [latest], one that owns the unsent version, or one with a write under way. */
     private fun prune(folder: LocalFile, latest: LocalFile) {
         val owner = unsent(folder)?.owner
-        val spare = LocalFile(folder, WORK).listFiles().orEmpty()
+        val spare = LocalFile(folder, WORK).children().orEmpty()
             .filter { it.getName() != owner && it != latest.getParentFile() && !LocalFile(it, WRITING).exists() }
             .sortedByDescending { it.getName() }
         spare.drop((keep - 1).coerceAtLeast(0)).forEach { it.deleteRecursively() }
@@ -224,7 +224,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
             lock.held {
                 // A save elsewhere may have left an unsent version while this was on its way.
                 openUnsent(folder) ?: newCopy(folder, name).also {
-                    check(incoming.renameTo(it))
+                    check(incoming.moveTo(it))
                     prune(folder, it)
                 }
             }
@@ -258,7 +258,7 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
             takeUpWrites(folder, except = idOf(path))
             val working = LocalFile(path)
             // A window may hold a copy that has since been let go: it is made again, for the engine to write.
-            check(working.copyFolder().isDirectory() || working.copyFolder().mkdirs())
+            check(working.copyFolder().isFolder() || working.copyFolder().mkdirs())
             val record = LocalFile(working.copyFolder(), WRITING)
             val before = record.takeIf { it.isFile() }?.readText()
             replace(folder, record, "${working.getName()}\n${hash(working)}")
@@ -284,23 +284,23 @@ class Staging(private val root: LocalFile, private val legacy: List<LocalFile>, 
      * window or a recent entry still finds it. What is unsent stays, and so does everything in [backups].
      */
     fun tidy(now: Long) {
-        for (folder in root.listFiles().orEmpty()) lock.held {
+        for (folder in root.children().orEmpty()) lock.held {
             runCatching {
-                folder.listFiles().orEmpty()
-                    .filter { (it.getName().startsWith(INCOMING) || it.getName().startsWith(SENDING)) && it.lastModified() < now - CUT_OFF_AFTER }
+                folder.children().orEmpty()
+                    .filter { (it.getName().startsWith(INCOMING) || it.getName().startsWith(SENDING)) && it.modifiedAt() < now - CUT_OFF_AFTER }
                     .forEach { it.deleteRecursively() }
                 takeUpWrites(folder)
                 // Named but unreadable counts as there, with every version beside it.
                 if (LocalFile(folder, "$UNSENT/$CURRENT").exists()) {
                     val current = unsent(folder)?.folder ?: return@runCatching
                     // Left by a keep that a run ended part way; one that failed cleans up after itself.
-                    LocalFile(folder, UNSENT).listFiles().orEmpty()
-                        .filter { it.isDirectory() && it != current && it.lastModified() < now - CUT_OFF_AFTER }
+                    LocalFile(folder, UNSENT).children().orEmpty()
+                        .filter { it.isFolder() && it != current && it.modifiedAt() < now - CUT_OFF_AFTER }
                         .forEach { it.deleteRecursively() }
                     return@runCatching
                 }
                 val work = LocalFile(folder, WORK)
-                if (work.walk().all { it.lastModified() < now - KEPT_FOR }) {
+                if (work.walk().all { it.modifiedAt() < now - KEPT_FOR }) {
                     work.deleteRecursively()
                     LocalFile(folder, UNSENT).deleteRecursively()
                 }

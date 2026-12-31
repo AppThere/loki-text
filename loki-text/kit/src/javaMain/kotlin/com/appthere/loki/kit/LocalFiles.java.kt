@@ -23,6 +23,11 @@ actual typealias LocalFile = File
 actual typealias ByteInput = InputStream
 actual typealias ByteOutput = OutputStream
 
+internal actual fun LocalFile.absolute(): LocalFile = absoluteFile
+internal actual fun LocalFile.isFolder(): Boolean = isDirectory
+internal actual fun LocalFile.moveTo(dest: LocalFile): Boolean = renameTo(dest)
+internal actual fun LocalFile.modifiedAt(): Long = lastModified()
+internal actual fun LocalFile.children(): Array<LocalFile>? = listFiles()
 internal actual fun LocalFile.normalized(): LocalFile = kotlinNormalize()
 internal actual fun LocalFile.isIn(other: LocalFile): Boolean = kotlinStartsWith(other)
 internal actual fun LocalFile.readText(): String = kotlinReadText()
