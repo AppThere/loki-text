@@ -18,6 +18,8 @@ A merge with no conflicts can still undo these. Check each against `git diff mai
   outside service or takes a secret runs only in upstream: `if: github.repository == 'storytold/wordcraft'`.
   Say in the PR when upstream changes what a workflow trusts, such as an action moving from a commit to a branch.
   `loki-text.yml` is the fork's own.
+  Take upstream's action refs as they are in every workflow that `actions.lock` lists: GitHub doesn't start one whose
+  refs differ from the lock, even when both name the same commit.
 
 ## Bring Loki Text up to date
 
