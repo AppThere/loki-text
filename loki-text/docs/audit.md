@@ -1,7 +1,8 @@
 # Loki Text: audit of missing and incorrect behavior
 
 An audit, made on 2026-12-12 against `main` at `abc6b9a4`, of what Loki Text does differently from what its labels, keys,
-options or guides say. It came out of writing the user guide. Nothing here has been fixed yet. Each finding has a GitHub issue (#130 to #147).
+options or guides say. It came out of writing the user guide. Each finding has a GitHub issue (#130 to #147), and most are
+fixed since: the [summary](#summary) says which. Each finding below is kept as it was found.
 
 Each finding says what is wrong, where it is in the code, how someone would run into it, how serious it is and a
 suggested fix. **Verified in code** means the code was read (and, for the shortcut findings, checked against the
@@ -11,6 +12,9 @@ means the code points to the problem but only running the app on that platform c
 **Re-checked on 2026-12-20** against `main` at `a4d5c7a54` (1,296 commits after `abc6b9a4`): 16 of the 18 findings still hold, and
 L6 and L7 are fixed. Where a reference below was re-verified its line number is current; see
 [Re-check on 2026-12-20](#re-check-on-2026-12-20).
+
+**Re-checked on 2027-01-01** against `main` at `968997d27`: 13 of the 18 findings are fixed, 4 are fixed in part or not yet
+confirmed (M6, M7, M8, L6), and 1 still holds (L3); see [Re-check on 2027-01-01](#re-check-on-2027-01-01).
 
 Paths are relative to `loki-text/`. `kit/…/Shortcuts.kt` is `kit/src/commonMain/kotlin/com/appthere/loki/kit/Shortcuts.kt`,
 and `app/…/X.kt` is `app/src/commonMain/kotlin/com/appthere/loki/text/X.kt`.
@@ -25,26 +29,26 @@ Severity:
 
 | # | Finding | Severity | Status | Issue |
 |---|---|---|---|---|
-| H1 | Password-protected documents can't be opened | High | Verified in code | #130 |
-| H2 | "SmartArt" still shown as a feature name | High | Verified in code | #131 |
-| M1 | 28 Alt shortcuts never run off a Mac | Medium | Verified in code; needs a device test | #132 |
-| M2 | Ctrl+Shift+> and Ctrl+Shift+< (font size) and Alt+Shift+> never run | Medium | Verified in code | #133 |
-| M3 | Decorative Text style gallery and diagram color menu lost after an engine rename | Medium | Verified in code | #134 |
-| M4 | Markdown Source view can be turned on but has no editor | Medium | Verified in code; needs a device test | #135 |
-| M5 | On a Mac, Control and Command are treated as the same key | Medium | Verified in code; needs a device test | #136 |
-| M6 | On Windows, AltGr characters can run Ctrl+Alt shortcuts | Medium | Needs a device test | #137 |
-| M7 | Copy and paste between apps is plain text only | Medium | Verified in code | #138 |
-| M8 | Desktop printing has no printer choice | Medium | Needs a device test | #139 |
-| M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Verified in code | #140 |
-| L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Verified in code | #141 |
-| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Fixed; the website's guide is left | #147 |
-| L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Needs a device test | #142 |
-| L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Verified in code; needs a device test | #143 |
-| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Fixed; rarer messages stay in English | #144 |
-| L6 | Other names that may belong to another company's product | Low | Fixed on `main` (#181); the naming review is left | #145 |
-| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Fixed on `main`; #146 is closed | #146 |
+| H1 | Password-protected documents can't be opened | High | Fixed (#187) | #130 |
+| H2 | "SmartArt" still shown as a feature name | High | Fixed (#186) | #131 |
+| M1 | 28 Alt shortcuts never run off a Mac | Medium | Fixed (#189) | #132 |
+| M2 | Ctrl+Shift+> and Ctrl+Shift+< (font size) and Alt+Shift+> never run | Medium | Fixed (#190) | #133 |
+| M3 | Decorative Text style gallery and diagram color menu lost after an engine rename | Medium | Fixed (#188) | #134 |
+| M4 | Markdown Source view can be turned on but has no editor | Medium | Fixed (#191): it can't be turned on; there is still no editor | #135 |
+| M5 | On a Mac, Control and Command are treated as the same key | Medium | Fixed (#192) | #136 |
+| M6 | On Windows, AltGr characters can run Ctrl+Alt shortcuts | Medium | Fixed in code (#193); needs a test on Windows | #137 |
+| M7 | Copy and paste between apps is plain text only | Medium | Fixed on the desktop and Android (#194); iOS is still plain text | #138 |
+| M8 | Desktop printing has no printer choice | Medium | Fixed in code (#196, #197); needs a test on all three systems | #139 |
+| M9 | "Use the Insert key to switch to overtype" does nothing | Medium | Fixed (#198) | #140 |
+| L1 | Shortcut labels always say Ctrl, even on a Mac or iPad | Low | Fixed (#199) | #141 |
+| L2 | Ctrl+Shift+S is Apply Styles, not Save As; the fallback key table disagrees | Low | Fixed (#205); the website's guide is left | #147 |
+| L3 | On a Mac, Command+M is both Minimize and Increase Indent | Low | Still holds; needs a device test | #142 |
+| L4 | Esc doesn't collapse the selection, and Shift+Insert doesn't paste | Low | Fixed (#195) | #143 |
+| L5 | Engine messages reach the status bar untranslated and naming WordCraft | Low | Fixed (#223); rarer messages stay in English | #144 |
+| L6 | Other names that may belong to another company's product | Low | Renamed (#181); the naming review is left | #145 |
+| L7 | `parity.md` contradicts itself on Customize Keyboard | Low | Fixed (#117) | #146 |
 
-Count: 2 High, 9 Medium, 7 Low when written; on 2026-12-20, 2 High, 9 Medium and 5 Low still hold. [Already known](#already-known-from-paritymd) lists what `parity.md` already records.
+Count: 2 High, 9 Medium, 7 Low when written; on 2027-01-01, 1 Low (L3) still holds, and 3 Medium and 1 Low are left in part. [Already known](#already-known-from-paritymd) lists what `parity.md` already records.
 
 ## High
 
@@ -297,8 +301,7 @@ These are recorded in [parity.md](parity.md) under "What is left" and elsewhere,
 - Print preview may show a far page as only its number. Alignment guides snap only to the page.
 - The desktop app doesn't check for updates, and there are no published releases.
 - iOS is largely untried (document picker, printing, Read Aloud, clipboard, a real device), has no app icon and no
-  signing. The desktop app hasn't been tried as a whole. The Format Shape pane, interface size, most mouse and pen
-  gestures and several keytip cases aren't tried on a device.
+  signing. The desktop app hasn't been tried as a whole. Several keytip cases aren't tried on a device.
 - Zotero is tried only against a stand-in, has no shortcuts, and can't be added to the ribbon or given keys.
 
 ## How this was checked
@@ -324,3 +327,20 @@ Each finding was read again against `main` at `a4d5c7a54`. Nothing was run in th
 - **Not re-verified:** the line numbers of the engine references not named above (for example `format.rs`, `references.rs`,
   `md_source.rs`, `smart_art.rs`, `chart.rs`, `citations.rs` and `crates/zotero/`), and `docs/ui-parity.md:362` in L2, where
   the only Go To line found was a changelog entry at line 388. Search by the names given; the lines may have moved.
+
+## Re-check on 2027-01-01
+
+Each finding was checked against `main` at `968997d27`, which has the upstream syncs of 22 and 26 December: by its
+issue, the pull request that fixed it and, for most, the code. Nothing was run in the app. The findings above keep the
+places and line numbers they had when they were read; the app's large files have been split since (#269), so search by
+the names given.
+
+- **Fixed (13):** H1, H2, M1 to M5, M9, L1, L2, L4, L5 and L7. Their issues are closed. H1 was also tried in the running
+  desktop app on Linux (#130). M4 is fixed by greying the command out with the reason; a source editor would be new work.
+- **Fixed in code, not confirmed:** M6 (#137 wants AltGr typed on Windows) and M8 (#139 wants the printer chosen on all three
+  desktop systems).
+- **Fixed in part:** M7. iOS still copies and pastes plain text only (`PlatformServices.ios.kt`), so #138 stays open. L6: the
+  labels are renamed, and the trademark searches are left in #145.
+- **Still holds:** L3. Increase Indent is `Mod+M` in `crates/engine/src/cmd/para.rs` and Window › Minimize is `Mod+M` in
+  `app/…/AppMenus.kt` (#142).
+- **Outside this repository:** L2's shortcut table in the website's user guide was not checked here.
