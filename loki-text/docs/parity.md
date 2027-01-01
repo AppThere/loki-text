@@ -303,6 +303,7 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
   * Review › Changes: Accept and Reject are buttons with a menu that decide the change and move to the next (#103).
   * The Numbering gallery has `a. b. c.` and ticks the preset of the caret's list (#105). Bullets and Numbering both
     have Change List Level, which ticks the caret's level (#288), as a plain list where upstream now draws tiles.
+    A bullet made with Define New Bullet stays in the Bullets menu (#286).
   * A mouse or pen resting on a tracked change shows its kind, author and time (#106).
 * **From the WordCraft sync of 13 December** (#158): five new commands, Set As Default for the font, the paragraph
   and Page Setup, New Documents Based on This Template (Modify Style) and Reset Default Formatting (File › Options ›

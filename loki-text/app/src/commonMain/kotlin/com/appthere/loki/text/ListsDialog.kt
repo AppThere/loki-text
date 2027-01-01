@@ -361,11 +361,11 @@ private fun ListLevelsPreview(levels: List<LevelForm>, level: Int) {
     }
 }
 
-/** The first character (a whole surrogate pair counts as one) of [text], or null when it is blank. */
+/** The first character (a whole surrogate pair counts as one) of [text], or null when it is blank or half a pair. */
 internal fun firstSymbol(text: String): String? {
     val t = text.trim()
     if (t.isEmpty()) return null
-    return if (t[0].isHighSurrogate() && t.length > 1 && t[1].isLowSurrogate()) t.substring(0, 2) else t.substring(0, 1)
+    return if (t[0].isHighSurrogate() && t.length > 1 && t[1].isLowSurrogate()) t.substring(0, 2) else t.substring(0, 1).takeUnless { it[0].isSurrogate() }
 }
 
 /** `para.defineBullet` params; null for a blank symbol. */
@@ -378,9 +378,9 @@ internal fun numberParams(format: String, text: String, start: String): JsonObje
     return buildJsonObject { put("format", format); put("text", text); put("start", n) }
 }
 
-/** Define New Bullet: the symbol the list uses. */
+/** Define New Bullet: the symbol the list uses, one character. */
 @Composable
-internal fun DefineBulletDialog(onApply: (JsonObject) -> Unit, onDismiss: () -> Unit) {
+internal fun DefineBulletDialog(onApply: (String) -> Unit, onDismiss: () -> Unit) {
     var symbol by remember { mutableStateOf("★") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -390,10 +390,10 @@ internal fun DefineBulletDialog(onApply: (JsonObject) -> Unit, onDismiss: () -> 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (g in listOf("•", "○", "■", "◆", "★", "✓", "➢", "–")) FilterChip(symbol == g, { symbol = g }, label = { Text(g) })
                 }
-                OutlinedTextField(symbol, { symbol = it.take(2) }, label = { Text(tr("Symbol")) }, singleLine = true)
+                OutlinedTextField(symbol, { symbol = it.trimStart().take(2) }, label = { Text(tr("Symbol")) }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(enabled = bulletParams(symbol) != null, onClick = { bulletParams(symbol)?.let(onApply) }) { Text(tr("OK")) } },
+        confirmButton = { TextButton(enabled = firstSymbol(symbol) != null, onClick = { firstSymbol(symbol)?.let(onApply) }) { Text(tr("OK")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
