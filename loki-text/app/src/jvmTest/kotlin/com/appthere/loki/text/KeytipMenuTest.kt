@@ -202,6 +202,25 @@ class KeytipMenuTest {
         onNodeWithText("Square", substring = true).assertDoesNotExist()
         assertEquals(KeytipPhase.Off, keytips.phase)
     }
+
+    // A row with a menu of its own: its letter opens that menu, Esc comes back to the row, and a choice closes both.
+    @Test fun aMenuInASplitButtonsMenuIsReachedUsedAndLeftByKeys() = runComposeUiTest {
+        val keytips = keytipState().apply { tabs = listOf("Home") }
+        val picked = ArrayList<String>()
+        val more = MenuChoice("Levels", more = listOf(MenuChoice("Deep", "para.listLevel")))
+        window(keytips) { SplitMenuButton("para.bullets", "Bullets", false, null, listOf(MenuChoice("Square", "para.bullets"), more), onClick = {}) { picked += it.label } }
+        homeTab(keytips)
+        press(Key.U)
+        press(Key.L)
+        onNodeWithText("Deep", substring = true).assertExists()
+        press(Key.Escape)
+        onNodeWithText("Deep", substring = true).assertDoesNotExist()
+        onNodeWithText("Square", substring = true).assertExists()
+        press(Key.L)
+        press(Key.D)
+        assertEquals(listOf("Deep"), picked)
+        onNodeWithText("Square", substring = true).assertDoesNotExist()
+    }
 }
 
 /** The event that carries the character a key typed, which the desktop sends after the key goes down. */

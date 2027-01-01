@@ -7,8 +7,10 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.put
 
 /**
  * The formatting at the selection that the Home tab's controls show: the font and size in their boxes, (for the colour
@@ -121,6 +123,14 @@ internal fun numberingPreset(listGet: JsonElement?): String? {
     val first = ((listGet as? JsonObject)?.get("levels") as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
     return NUMBERINGS.firstOrNull { it.format == first["format"].text() && it.text == first["text"].text() }?.kind
 }
+
+/** Change List Level in the Bullets and Numbering menus: [now] is the caret's level from 0, ticked; null greys it out. */
+internal fun listLevelChoice(now: Int?) = MenuChoice(
+    tr("Change List Level"), enabled = now != null,
+    more = (0 until LIST_LEVELS).map { k ->
+        MenuChoice(trf("Level {n}", "n" to k + 1), "para.listLevel", buildJsonObject { put("level", k) }, checked = k == now)
+    },
+)
 
 /** The Multilevel List menu: label and `list.multilevelPreset` preset. */
 val MULTILEVEL_PRESETS = listOf(

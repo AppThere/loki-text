@@ -158,6 +158,9 @@ fn layout_state(sess: &Session) -> Value {
         "firstLine": para.as_ref().map_or(Value::Null, |r| num(r.indent_first)),
         // The paragraph's tab stops for the ruler, in points from the text column's left edge.
         "tabs": para.as_ref().map_or(Value::Null, |r| serde_json::to_value(&r.tabs).unwrap_or(Value::Null)),
+        // The level (from 0) `para.listLevel` would change: null outside a list, and in one that is the style's doing,
+        // whose level the command leaves alone. As the desktop's Change List Level asks (`ribbon/home.rs`).
+        "listLevel": sess.doc.para_at(&sess.sel.focus).and_then(|p| p.props.numbering).filter(|n| n.num != 0).map(|n| n.level),
         "spaceBefore": para.as_ref().map_or(Value::Null, |r| num(r.space_before)),
         "spaceAfter": para.as_ref().map_or(Value::Null, |r| num(r.space_after)),
         "lineSpacing": multiple.map_or(Value::Null, num),

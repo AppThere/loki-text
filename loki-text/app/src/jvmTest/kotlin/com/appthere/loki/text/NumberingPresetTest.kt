@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
@@ -22,7 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The Numbering gallery knows which of its presets the caret's list is (#105), read from the engine's own lists. */
+/** The Bullets and Numbering menus know the caret's list: its preset (#105), read from the engine's own lists, and its level. */
 @OptIn(ExperimentalTestApi::class)
 class NumberingPresetTest {
     @Test fun everyPresetIsReadBackFromItsList() = Engine().use { engine ->
@@ -55,5 +56,29 @@ class NumberingPresetTest {
         val presets = NUMBERINGS.map { it.label }
         val selected = onAllNodes(isSelected()).fetchSemanticsNodes().flatMap { it.config.getOrElse(SemanticsProperties.Text) { emptyList() } }.map { it.text }
         assertEquals(listOf("✓ a. b. c."), selected.filter { t -> presets.any { t.endsWith(it) } }, "one preset ticked")
+    }
+
+    // Change List Level (#288): the caret's level is ticked, and choosing another moves the paragraph there.
+    @Test fun changeListLevelTicksTheCaretsLevelAndMovesIt() = runComposeUiTest {
+        val file = File.createTempFile("loki-level-", ".docx").apply { delete(); deleteOnExit() }
+        Engine().use { engine ->
+            engine.insertText("An item")
+            engine.execute("para.bullets")
+            engine.execute("para.listLevel", buildJsonObject { put("level", 2) })
+            engine.execute("file.saveAs", buildJsonObject { put("path", file.path) })
+        }
+        setContent { Box(Modifier.size(1400.dp, 800.dp)) { App(initialPath = file.path) } }
+        fun openLevels() {
+            waitUntil("the Bullets menu button", 40_000) { onAllNodes(hasContentDescription("Bullets options") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasContentDescription("Bullets options") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            waitUntil("Change List Level", 20_000) { onAllNodes(hasText("Change List Level", substring = true) and hasClickAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodes(hasText("Change List Level", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        }
+        openLevels()
+        waitUntil("level 3 ticked", 20_000) { onAllNodes(hasText("✓ Level 3") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Level 1", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil("the menus to close", 20_000) { onAllNodes(hasText("Level 1", substring = true)).fetchSemanticsNodes().isEmpty() }
+        openLevels()
+        waitUntil("level 1 ticked", 20_000) { onAllNodes(hasText("✓ Level 1") and isSelected()).fetchSemanticsNodes().isNotEmpty() }
     }
 }

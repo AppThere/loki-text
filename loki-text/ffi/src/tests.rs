@@ -103,6 +103,27 @@ fn command_state_says_which_document_is_open() {
     unsafe { loki_session_free(s) };
 }
 
+/// The caret's list level (#288), which Change List Level ticks: none outside a list, and one undo step to change.
+#[test]
+fn command_state_says_the_carets_list_level() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{cmd}: {r}");
+    };
+    let level = || call(s, "loki.commandState", None)["result"]["layout"]["listLevel"].clone();
+    run("text.insert", r#"{"text":"An item"}"#);
+    assert_eq!(level(), Value::Null, "not in a list");
+    run("para.bullets", "{}");
+    assert_eq!(level(), 0);
+    run("para.listLevel", r#"{"level":3}"#);
+    assert_eq!(level(), 3);
+    run("edit.undo", "{}");
+    assert_eq!(level(), 0, "one undo step");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
 #[test]
 fn command_state_says_whether_the_insert_key_switches_overtype() {
     let s = loki_session_new();
