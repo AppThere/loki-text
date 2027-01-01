@@ -148,7 +148,7 @@ class SaveInAppTest {
         val broken = File.createTempFile("loki-broken-", ".docx").apply { writeText("not a document"); deleteOnExit() }
         open(Window(Files().apply { unsent = true }, broken.path))
         waitUntil("the window", 40_000) { onAllNodesWithContentDescription("Menu").fetchSemanticsNodes().isNotEmpty() }
-        repeat(6) { waitForIdle(); Thread.sleep(500) }
+        awaitAppIdle()
         // The status bar says why it failed, in place of the page count: so the open was tried, and did fail.
         assertEquals(false, shows("Page 1 of 1"))
         assertEquals(false, shows("never reached your file"))

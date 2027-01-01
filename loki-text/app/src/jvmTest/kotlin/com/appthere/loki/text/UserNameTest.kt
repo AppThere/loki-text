@@ -43,8 +43,8 @@ class UserNameTest {
 
     private fun ComposeUiTest.awaitWindows(count: Int) {
         waitUntil("the windows", 40_000) { onAllNodesWithContentDescription("Search all commands").fetchSemanticsNodes().size == count }
-        // Long enough for each window's start-up, on its engine's own thread.
-        repeat(10) { waitForIdle(); Thread.sleep(100) }
+        // Each window's start-up runs on its engine's own thread.
+        awaitAppIdle()
     }
 
     private fun ComposeUiTest.choose(command: String, label: String, window: Int) {
@@ -106,7 +106,7 @@ class UserNameTest {
         assertEquals(UserName.NOT_SET, nameShown(), "while the document is protected")
         close("Close")
         choose("file.new", "New", 0)
-        repeat(10) { waitForIdle(); Thread.sleep(100) }
+        awaitAppIdle()
         openOptions(0)
         assertEquals("Ada Lovelace", nameShown(), "in the next document")
     }

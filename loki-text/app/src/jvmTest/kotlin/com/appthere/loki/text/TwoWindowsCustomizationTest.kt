@@ -26,8 +26,9 @@ class TwoWindowsCustomizationTest {
     @AfterTest fun forgetTheKeys() = AppSettings.update { it.copy(keys = null, ribbon = null) }
 
     private fun ComposeUiTest.openKeyboardDialog(window: Int) {
+        awaitAppIdle()
         onAllNodesWithContentDescription("Search all commands")[window].performClick()
-        waitForIdle()
+        waitUntil("the command search", 10_000) { onAllNodes(hasSetTextAction() and hasText("Search commands")).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasSetTextAction() and hasText("Search commands")).performTextInput("Customize Keyboard")
         waitForIdle()
         onAllNodes(hasText("Customize Keyboard", substring = true) and hasClickAction() and !hasSetTextAction()).onFirst().performClick()

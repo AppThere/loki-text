@@ -18,7 +18,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -63,7 +62,7 @@ internal class DocumentWindow(
     val engine = Engine()
     // The engine is freed after any call already under way: off the UI thread, behind the lock every engine call takes, so
     // a render or recovery tick still running when the window closes never touches a freed session.
-    val engineLock = Mutex()
+    val engineLock = EngineWork.lock()
     var revision by mutableStateOf(0)
     var pages by mutableStateOf(DrawnPages.NONE)
     // What each page area shows (true: the main one; false: the second pane of a split), so those strips are drawn.
