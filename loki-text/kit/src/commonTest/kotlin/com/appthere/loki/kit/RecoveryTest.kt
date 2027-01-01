@@ -16,6 +16,13 @@ class RecoveryTest {
         assertEquals(listOf(RecoveryCopy("a1", "Report.docx", "2026-11-23T10:44:12Z"), RecoveryCopy("b2", "Untitled", "")), s.copies)
     }
 
+    /** The local time the engine binding gives (#275), not the UTC one beside it. */
+    @Test fun aCopyShowsItsLocalTime() {
+        val s = parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"documents":[
+            {"id":"a1","name":"Report.docx","savedAt":"2027-01-01T07:47:12Z","when":"2027-01-01 02:47"}]}"""))
+        assertEquals("2027-01-01 02:47", savedAtLabel(s.copies.single().savedAt))
+    }
+
     @Test fun negativeOrMissingRetainedBackupCountIsZero() {
         assertEquals(0, parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"retainedBackupCount":-2,"documents":[]}""")).retainedBackupCount)
         assertEquals(0, parseRecoveryState(Json.parseToJsonElement("""{"enabled":true,"busy":false,"documents":[]}""")).retainedBackupCount)

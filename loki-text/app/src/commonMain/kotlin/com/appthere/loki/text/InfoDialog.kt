@@ -77,11 +77,13 @@ internal fun parseDocInfo(r: JsonElement?): DocInfo? {
     fun int(k: String) = (o[k] as? JsonPrimitive)?.intOrNull ?: 0
     fun flag(k: String) = (o[k] as? JsonPrimitive)?.booleanOrNull == true
     val p = o["properties"] as? JsonObject ?: JsonObject(emptyMap())
+    // In local time, which the engine binding gives beside the time the document keeps; that one when it names no zone.
+    fun time(k: String) = str(p, k + "When").ifEmpty { str(p, k) }
     return DocInfo(
         path = (o["path"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull,
         dirty = flag("dirty"), pages = int("pages"), words = int("words"), paragraphs = int("paragraphs"), sections = int("sections"),
         comments = int("comments"), trackChanges = flag("trackChanges"), encrypted = flag("encrypted"),
-        created = str(p, "created"), modified = str(p, "modified"), lastModifiedBy = str(p, "lastModifiedBy"),
+        created = time("created"), modified = time("modified"), lastModifiedBy = str(p, "lastModifiedBy"),
         properties = DocProperties(
             str(p, "title"), str(p, "subject"), str(p, "creator"), str(p, "keywords"), str(p, "description"), str(p, "category"),
         ),

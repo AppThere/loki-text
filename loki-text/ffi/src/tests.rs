@@ -897,6 +897,7 @@ fn unsaved_work_survives_the_session_and_can_be_restored() {
         match r["result"]["documents"].as_array().and_then(|d| d.first()) {
             Some(d) => {
                 id = d["id"].as_str().unwrap_or_default().to_string();
+                assert!(is_stamp(&d["when"]), "the time to show, in local time: {d}");
                 true
             }
             None => false,
@@ -910,6 +911,28 @@ fn unsaved_work_survives_the_session_and_can_be_restored() {
     // SAFETY: freed once.
     unsafe { loki_session_free(b) };
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A time with a zone shows in the user's (#275), across midnight too; one without has nothing to convert it by.
+#[test]
+fn times_with_a_zone_show_in_the_users() {
+    let new_york = chrono::FixedOffset::west_opt(5 * 3600).unwrap();
+    assert_eq!(super::stamp_in(&new_york, "2027-01-01T07:47:12Z").as_deref(), Some("2027-01-01 02:47"));
+    assert_eq!(super::stamp_in(&new_york, "2027-01-01T02:10:00.5Z").as_deref(), Some("2026-12-31 21:10"));
+    for unzoned in ["2027-01-01T07:47:12", "2027-01-01", "yesterday", ""] {
+        assert_eq!(super::stamp_in(&new_york, unzoned), None, "{unzoned:?}");
+    }
+}
+
+/// `file.info` gives the document's times to show beside the ones it keeps; one it doesn't have stays away.
+#[test]
+fn info_carries_its_local_times() {
+    let mut info = json!({"words": 3, "properties": {"created": "2027-01-01T07:47:12Z", "modified": ""}});
+    super::add_shown_times("file.info", &mut info);
+    let p = &info["properties"];
+    assert!(is_stamp(&p["createdWhen"]), "{p}");
+    assert_eq!(p["created"], "2027-01-01T07:47:12Z", "what the document keeps is left alone");
+    assert!(p.get("modifiedWhen").is_none(), "{p}");
 }
 
 #[test]

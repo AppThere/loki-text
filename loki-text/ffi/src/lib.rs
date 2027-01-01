@@ -384,6 +384,7 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
     }
     // Times the engine lists as written, which this adds the local reading of; only for the document on screen.
     let local_times = command == "review.comments" && params.get("doc").is_none_or(Value::is_null);
+    let command = command.to_owned();
     match catch_unwind(AssertUnwindSafe(|| session.inner.call(method, params))) {
         Ok(Ok(mut result)) => {
             if method == "engine.commands"
@@ -394,6 +395,7 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
             if local_times {
                 add_local_times(&session.inner.session.doc, &mut result);
             }
+            add_shown_times(&command, &mut result);
             reply(json!({"ok": true, "result": result}))
         }
         Ok(Err(e)) => refused(e),
@@ -410,6 +412,37 @@ fn add_local_times(doc: &wordcraft_doc::Document, list: &mut Value) {
             o.insert("when".into(), json!(local_time::comment_time(c)));
         }
     }
+}
+
+/// Gives the recovery copies `file.recover` lists (`when`) and the properties `file.info` reports (`createdWhen`,
+/// `modifiedWhen`) their times as the user reads them, beside the UTC ones the engine keeps (#275). A time without a zone
+/// gets none: the app shows it as written.
+fn add_shown_times(command: &str, result: &mut Value) {
+    let show = |of: &mut Value, time: &str, shown: &str| {
+        if let (Some(t), Some(o)) = (of.get(time).and_then(Value::as_str).and_then(|t| stamp_in(&chrono::Local, t)), of.as_object_mut()) {
+            o.insert(shown.into(), json!(t));
+        }
+    };
+    match command {
+        "file.recover" => {
+            for copy in result.get_mut("documents").and_then(Value::as_array_mut).into_iter().flatten() {
+                show(copy, "savedAt", "when");
+            }
+        }
+        "file.info" => {
+            if let Some(p) = result.get_mut("properties") {
+                show(p, "created", "createdWhen");
+                show(p, "modified", "modifiedWhen");
+            }
+        }
+        _ => {}
+    }
+}
+
+/// An ISO-8601 time as `YYYY-MM-DD HH:MM` in the zone `tz`; `None` unless it says which zone it is in itself.
+fn stamp_in<Z: chrono::TimeZone>(tz: &Z, iso: &str) -> Option<String> {
+    let t = chrono::DateTime::parse_from_rfc3339(iso).ok()?;
+    Some(t.with_timezone(tz).naive_local().format("%Y-%m-%d %H:%M").to_string())
 }
 
 /// Why Loki Text refuses a command the engine itself would run (its id and params): it asks for something this app
