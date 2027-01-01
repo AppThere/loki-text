@@ -42,6 +42,15 @@ class PaneRow(val title: String, val detail: String = "", val tap: PaneAction? =
 /** What a pane shows: its [rows] (or [empty], when there are none) under the [header] actions. */
 class PaneContent(val rows: List<PaneRow>, val empty: String, val header: List<PaneAction> = emptyList())
 
+/** The top of a task pane: its [title] and the button that closes it, which [close] names. */
+@Composable
+fun PaneTitle(title: String, onClose: () -> Unit, modifier: Modifier = Modifier, close: String = kt("Close {title} pane").replace("{title}", title)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = close, modifier = Modifier.size(18.dp)) }
+    }
+}
+
 /**
  * A task pane that lists [content]: a title with a close button, the header actions, an [error]
  * line when the last action failed, and the rows (each at least a finger tall). [onAction] gets
@@ -50,10 +59,7 @@ class PaneContent(val rows: List<PaneRow>, val empty: String, val header: List<P
 @Composable
 fun PaneList(title: String, content: PaneContent, error: String, onAction: (PaneAction) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) { Icon(Lucide.X, contentDescription = kt("Close {title} pane").replace("{title}", title), modifier = Modifier.size(18.dp)) }
-        }
+        PaneTitle(title, onClose)
         if (content.header.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 for (a in content.header) TextButton({ onAction(a) }) { Text(a.label, maxLines = 1) }
