@@ -1,7 +1,7 @@
 # Loki Text: parity with the WordCraft desktop front end
 
-Status: 26 December 2026 (after the WordCraft sync of 26 December, which added no commands and two Multilevel List
-presets, and the move of shared code into Loki Kit, ending with #180). Measured against the engine's own command list (699 commands) and the egui front end
+Status: 1 January 2027 (after the WordCraft sync of 26 December, which added no commands and two Multilevel List
+presets, and the move of shared code into Loki Kit, ending with #180). Measured against the engine's own command list (700 commands) and the egui front end
 (`crates/ui-egui`). Checked by `:app:jvmTest` (`EngineCoverageTest`)
 and looked at with the off-screen screenshot harness at phone (390 dp), tablet (760–800 dp) and
 desktop (1280 dp) widths, light and dark. Android release builds are built and tried on devices (a
@@ -22,7 +22,7 @@ Everything in WordCraft is a command, so parity here is a question with a number
 
 | | Before | Now |
 |---|---|---|
-| Commands with a way to them | roughly 500 of 678 by a source scan, and fewer on a phone (value controls were desktop-only) | 699 of 699, at every size |
+| Commands with a way to them | roughly 500 of 678 by a source scan, and fewer on a phone (value controls were desktop-only) | 700 of 700, at every size |
 | Commands outside the ribbon tabs (File › Info/Export/Options, Navigation, Reading…) | 5 (the File menu) | all, in the all-commands list |
 | Commands that take a value | only those with a hand-built control | every one: its control, or a form built from its params doc |
 | Not reachable | not counted | none: `POINTER_GAPS` is empty (below) |
@@ -352,8 +352,9 @@ Roughly largest first. Do not assume any of these are solved without checking.
    * Not tried by hand: Export a Copy on the desktop (it is tried on an Android emulator by
      `scripts/device/check.py`), and the tip on a tracked change with a real mouse (only `ChangeTipAppTest`).
    * The root CI gate passes on `main` again (last on 16 December, after #180): upstream's fix for its flaky
-     status-bar test came in with #123, and the sync of 13 December (#158) brought upstream's later changes. Whether
-     `RibbonButtonNamesTest` still fails now and then in CI is watched in #115.
+     status-bar test came in with #123, and the sync of 13 December (#158) brought upstream's later changes. The
+     interface tests can still fail now and then by waiting for state that arrives late (#225); the one watched in
+     #115, `RibbonButtonNamesTest`, was fixed by #116.
    * Not tried on a device: keytips in menus, on the smaller ribbons and in the size boxes (menus and size boxes are
      tested only by `KeytipMenuTest` on the JVM). Tried on an Android 13 Chromebook for #49: the Format Shape pane,
      interface size, the mouse gestures above and the Quick Access Toolbar's keytip numbers. Still to
