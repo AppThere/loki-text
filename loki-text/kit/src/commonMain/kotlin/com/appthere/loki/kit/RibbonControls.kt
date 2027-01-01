@@ -140,6 +140,11 @@ fun RibbonButton(
     toggleable: Boolean = false,
     /** Whether pressing it opens a menu, which keytips then go on into. */
     opensMenu: Boolean = false,
+    /**
+     * The name drawn on a large or labelled button, when [label] is too long for it: a shorter name that [label] starts
+     * with, so what is read out begins with what is seen. [label] is still its name, in the tooltip and to a screen reader.
+     */
+    caption: String = label,
     onClick: () -> Unit,
 ) {
     val tip = if (shortcut.isEmpty()) label else "$label  (${displayShortcut(shortcut)})"
@@ -156,7 +161,9 @@ fun RibbonButton(
         Surface(onClick = onClick, enabled = disabledReason == null, shape = CONTROL_SHAPE, color = bg,
             modifier = Modifier.alpha(if (disabledReason == null) 1f else 0.45f).semantics {
                 // An icon alone says nothing, and the tooltip that does isn't part of the button.
-                if (size == ButtonSize.Icon) contentDescription = label
+                // A shorter caption than the name (or none) isn't the button's whole name: say it, as a screen reader
+                // reads a name in place of the text drawn.
+                if (size == ButtonSize.Icon || caption != label) contentDescription = label
                 if (toggleable) toggleableState = ToggleableState(checked)
             },
         ) {
@@ -167,7 +174,7 @@ fun RibbonButton(
                 ) {
                     LocalCommandIcon.current(iconId, 28.dp)
                     Text(
-                        label,
+                        caption,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -177,7 +184,7 @@ fun RibbonButton(
                 }
                 ButtonSize.Labeled -> Row(Modifier.height(CONTROL_HEIGHT).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     LocalCommandIcon.current(iconId, 16.dp)
-                    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
+                    Text(caption, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
                 }
                 ButtonSize.Icon -> Box(Modifier.size(CONTROL_HEIGHT + 4.dp), contentAlignment = Alignment.Center) { LocalCommandIcon.current(iconId, 18.dp) }
             }
@@ -410,7 +417,10 @@ fun ColorSplitButton(
 /** One row of a [SplitMenuButton]: [command] runs with [params]. A blank [command] makes it a heading. */
 class MenuChoice(val label: String, val command: String = "", val params: JsonObject = JsonObject(emptyMap()), val checked: Boolean = false)
 
-/** An icon button that runs its command when pressed, with a chevron that opens a list of variants. */
+/**
+ * A button that runs its command when pressed, with a chevron that opens a list of variants. [size] is the button's, as
+ * [RibbonButton] draws it: an icon alone by default, or with its name beside or under it.
+ */
 @Composable
 fun SplitMenuButton(
     iconId: String,
@@ -419,12 +429,15 @@ fun SplitMenuButton(
     disabledReason: String?,
     choices: List<MenuChoice>,
     onClick: () -> Unit,
+    size: ButtonSize = ButtonSize.Icon,
+    /** A shorter name to draw, as [RibbonButton]'s `caption`. */
+    caption: String = label,
     onPick: (MenuChoice) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RibbonButton(iconId, label, ButtonSize.Icon, disabledReason = disabledReason, checked = checked, onClick = onClick)
+            RibbonButton(iconId, label, size, disabledReason = disabledReason, checked = checked, caption = caption, onClick = onClick)
             SplitArrow(label, disabledReason) { open = true }
         }
         KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {

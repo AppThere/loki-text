@@ -335,9 +335,8 @@ Roughly largest first. Do not assume any of these are solved without checking.
    * Update checks: the desktop app doesn't check. No releases are published to look for, and the builds are not
      packaged for an updater.
 4. **Smaller gaps.** Alignment guides snap to the page, not to other objects. The tip on a tracked change shows the
-   time in UTC (as the Comments pane does), not local time as upstream does, and only for a mouse or pen. The split
-   buttons on the full ribbon (Accept, Reject, Delete) show icons without their names. Export a Copy's name waits for
-   a Craft owner's confirmation (#110).
+   time in UTC (as the Comments pane does), not local time as upstream does, and only for a mouse or pen. Export a
+   Copy's name waits for a Craft owner's confirmation (#110).
 5. **Platforms and testing.**
    * iOS: builds for devices and the simulator and opens on the simulator's start screen. Not tried yet:
      opening and saving through the document picker (Save asks for the place first, then writes back

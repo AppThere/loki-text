@@ -21,10 +21,13 @@ internal val REVIEW_GROUPS = setOf("Comments", "Changes")
 
 /**
  * One side of Review › Changes, Accept or Reject, as Word draws it: a button that decides the change and moves to the
- * next ([next]), with a menu of that, the change alone ([one]) and every change ([all]). Fallbacks for the labels are
- * the engine's, used only if it has none.
+ * next ([next]), with a menu of that, the change alone ([one]) and every change ([all]). The button shows [caption], as
+ * Word's does; its name is still [next]'s. Fallbacks for the labels are the engine's, used only if it has none.
  */
-private class Decide(val next: String, val nextLabel: String, val one: String, val oneLabel: String, val all: String, val allLabel: String)
+private class Decide(val next: String, val nextLabel: String, val one: String, val oneLabel: String, val all: String, val allLabel: String) {
+    /** Accept or Reject: the word that starts [nextLabel]. */
+    val caption = nextLabel.substringBefore(' ')
+}
 
 private val ACCEPT = Decide("review.acceptAndNext", "Accept and Move to Next", "review.accept", "Accept This Change", "review.acceptAll", "Accept All Changes")
 private val REJECT = Decide("review.rejectAndNext", "Reject and Move to Next", "review.reject", "Reject This Change", "review.rejectAll", "Reject All Changes")
@@ -81,6 +84,7 @@ private fun CommentsGroup(env: RibbonEnv, items: List<RibbonItem>) {
                 disabledReason = env.reason("review.deleteComment"),
                 choices = DELETE_CHOICES.map { (label, params) -> MenuChoice(tr(label), "review.deleteComment", params) },
                 onClick = { env.onRun("review.deleteComment") },
+                size = ButtonSize.Labeled,
             ) { c -> env.onRunWith(c.command, c.params) }
             for (item in buttons.take(2)) StatefulLabeledButton(item, env.state, env.onRun)
         }
@@ -91,7 +95,7 @@ private fun CommentsGroup(env: RibbonEnv, items: List<RibbonItem>) {
     }
 }
 
-/** Review › Changes: the Accept and Reject split buttons, then Previous and Next Change. */
+/** Review › Changes: the Accept and Reject split buttons, large and with their names, then Previous and Next Change. */
 @Composable
 private fun ChangesGroup(env: RibbonEnv, items: List<RibbonItem>) {
     @Composable fun decide(d: Decide) {
@@ -103,6 +107,9 @@ private fun ChangesGroup(env: RibbonEnv, items: List<RibbonItem>) {
             disabledReason = env.reason(d.next),
             choices = listOf(MenuChoice(nextLabel, d.next), MenuChoice(tr(d.oneLabel), d.one), MenuChoice(env.label(d.all, d.allLabel), d.all)),
             onClick = { env.onRun(d.next) },
+            size = ButtonSize.Big,
+            // The name that starts Accept and Move to Next, in the reader's language; the whole name when it doesn't.
+            caption = tr(d.caption).takeIf { nextLabel.startsWith(it) } ?: nextLabel,
         ) { c -> env.onRun(c.command) }
     }
     val rest = items.filter { it.id !in CHANGES_PLACED }
