@@ -4,6 +4,8 @@ import android.content.Intent
 import java.io.File
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.widget.FrameLayout
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -12,7 +14,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.appthere.loki.kit.HostActivity
 import com.appthere.loki.kit.tr
 
@@ -81,11 +86,11 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     }
 
     override fun setFullScreen(on: Boolean) {
-        val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (on) {
             controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else controller.show(WindowInsetsCompat.Type.systemBars())
     }
 
     override fun setTitle(title: String) { runCatching { activity.setTaskDescription(taskDescription(title)) } }
@@ -113,7 +118,14 @@ class MainActivity : ComponentActivity() {
     internal var leaving: (() -> Unit)? = null
 
     internal val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() { closeRequests++ }
+        // Android 16 offers Back to whoever began to listen last. This begins with the first unsaved change, when the
+        // keyboard is already up and listening, so the Back meant to hide the keyboard comes here (#210).
+        override fun handleOnBackPressed() {
+            val keyboard = WindowInsetsCompat.Type.ime()
+            if (ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(keyboard) == true) {
+                WindowCompat.getInsetsController(window, window.decorView).hide(keyboard)
+            } else closeRequests++
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,7 +141,9 @@ class MainActivity : ComponentActivity() {
         val restored = savedInstanceState?.getString(STATE_DOCUMENT)
         document = restored
         val initial = restoredDocument(restored, intent?.getStringExtra(EXTRA_PATH))
-        setContent {
+        val page = ComposeView(this)
+        setContentView(backFirst(page))
+        page.setContent {
             // A window opened by New (a new document task) or for a file goes straight to the page; a launch shows the start screen.
             // A window that had no file starts on the start screen, where unsaved work is offered back.
             val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
@@ -148,24 +162,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * [page] in a layout that takes a Back key before Compose does: Compose uses one that nothing else handles to clear
+     * the page's focus, so once the keyboard was down the first Back would only do that. While [back] is on (closing
+     * would ask), Back goes straight to it. With no view focused the key doesn't come here, and the activity sends it to
+     * the dispatcher itself. Dialogs, menus and the keyboard are windows of their own, and still take Back first. Android
+     * 16 sends the Back of an app that targets it (API 36) to [back] with no key event, so this is for Android 15 and
+     * earlier.
+     */
+    private fun backFirst(page: View): View = object : FrameLayout(this) {
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
+    }.apply { addView(page) }
+
     /** The window's document as saved state keeps it: its path, or empty for none; null before the app has said. */
     internal var document: String? = null
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         document?.let { outState.putString(STATE_DOCUMENT, it) }
-    }
-
-    // Compose takes a Back key nothing else handles to clear the page's focus, so once the keyboard was down the first
-    // Back would only do that. While closing would ask, Back goes straight to the question. Dialogs, menus and the
-    // keyboard are windows of their own, and still take Back first. Android 16 sends the Back of an app that targets it
-    // (API 36) to `back` with no key event, so this is for Android 15 and earlier, which still send the key. Android
-    // Lint reports this override as RestrictedApi, because androidx's ComponentActivity marks its own override of
-    // Activity.dispatchKeyEvent restricted; app/lint-baseline.xml keeps that finding until Back takes another way (#230).
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
-        return true
     }
 
     // Recents doesn't pause the window (seen on API 36): another window becomes the top one, and a swipe there ends

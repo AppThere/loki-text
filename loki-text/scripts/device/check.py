@@ -15,8 +15,8 @@ import sys
 import time
 import zipfile
 
-from device import (DRIVE, PKG, adb, crashes, focus_page, force_stop, has, key, launch, mode, recovery_copies, root,
-                    swipe_away, tap, tasks, typing, wait, drive_bytes, drive_text)
+from device import (DRIVE, PKG, adb, crashes, focus_page, force_stop, has, hide_keyboard, key, keyboard_shown, launch,
+                    mode, recovery_copies, root, swipe_away, tap, tasks, typing, wait, drive_bytes, drive_text)
 
 
 class Failed(Exception):
@@ -57,16 +57,19 @@ def words(n):
 
 def back_asks_and_cancel_keeps_the_window():
     fresh('back cancel')
-    key('BACK')  # The keyboard goes first.
+    expect(keyboard_shown(), 'the keyboard is not up after typing')
+    hide_keyboard()
+    expect(not keyboard_shown(), 'Back did not hide the keyboard')
+    expect(not has('Save changes?'), 'hiding the keyboard asked')
     key('BACK')
-    expect(within(3, lambda: has('Save changes?')), 'the second Back did not ask (the first only hides the keyboard)')
+    expect(within(3, lambda: has('Save changes?')), 'Back did not ask')
     tap('Cancel')
     expect(tasks() and not has('Save changes?'), 'Cancel did not keep the window')
 
 
 def back_dont_save_closes_and_keeps_nothing():
     fresh('given up')
-    key('BACK')
+    hide_keyboard()
     key('BACK')
     expect(within(3, lambda: has('Save changes?')), 'Back did not ask')
     tap("Don't save")
@@ -209,6 +212,8 @@ def main(words_given):
         if not adb('shell', 'pm', 'path', package).strip():
             sys.exit(f'{package} is not installed: see README.md')
     root()
+    # An emulator has a hardware keyboard, with which Android may keep the one on screen down.
+    adb('shell', 'settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     adb('logcat', '-b', 'crash', '-c')
     chosen = [c for c in CHECKS if not words_given or any(w in c.__name__ for w in words_given)]
     failed = []
