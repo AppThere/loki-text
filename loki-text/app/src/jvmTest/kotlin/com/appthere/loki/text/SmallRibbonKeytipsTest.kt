@@ -50,8 +50,8 @@ class SmallRibbonKeytipsTest {
     // gave nothing the keyboard (#225).
     private fun ComposeUiTest.clickThePage() = onNode(page, useUnmergedTree = true).performMouseInput { click(Offset(200f, 20f)) }
 
-    /** Long enough for the engine, on its own thread, to answer whatever the last step asked of it. */
-    private fun ComposeUiTest.settle() = repeat(10) { waitForIdle(); Thread.sleep(100) }
+    /** Until the engine, on its own thread, has answered whatever the last step asked of it. */
+    private fun ComposeUiTest.settle() = awaitAppIdle()
 
     private fun ComposeUiTest.press(key: Key) {
         keysToFocused { pressKey(key) }

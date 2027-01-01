@@ -81,10 +81,7 @@ class KeptViewAppTest {
         AppSettings.update { it.copy(view = kept) }
         var width by mutableStateOf(400.dp)
         setContent { Box(Modifier.size(width, 800.dp)) { App() } }
-        fun settle() {
-            repeat(3) { waitForIdle(); Thread.sleep(700) }
-            waitForIdle()
-        }
+        fun settle() = awaitAppIdle()
         waitForNode("Search all commands")
         settle()
         assertEquals(kept, AppSettings.value.view, "narrow")
