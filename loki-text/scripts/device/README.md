@@ -78,7 +78,7 @@ Each of these cost a run on the emulator to find.
 
 - **Back with a page focused.** The first Back with the keyboard up only hides it. After that, Compose takes a Back key
   nothing else handles to clear the page's focus, so a Back the app wants must be taken before Compose sees it
-  (`BackFirst` in `MainActivity.kt`). That holds on Android 15 and earlier, where three-button navigation and the back
+  (`backFirst` in `MainActivity.kt`). That holds on Android 15 and earlier, where three-button navigation and the back
   gesture send the key, as `key('BACK')` does. On Android 16 the app, which targets API 36, gets no key: Back goes to
   the `OnBackPressedCallback` while it is on, and otherwise home with the predictive animation. Run the Back checks on
   an API 36 image and on an earlier one.
