@@ -426,12 +426,32 @@ pub(crate) fn unsupported(command: &str, params: &Value) -> Option<&'static str>
     )
 }
 
+/// What the selection from `a` to `b` shades, by page: the cells chosen in a table, the pieces of a column selection,
+/// else its text and the whole table rows in it. As upstream's `selection_page_rects` (`crates/ui-egui/src/canvas.rs`,
+/// change the two together).
+fn selected_rects(
+    sess: &wordcraft_engine::Session,
+    l: &wordcraft_layout::DocLayout,
+    a: &wordcraft_doc::Pos,
+    b: &wordcraft_doc::Pos,
+) -> Vec<(usize, wordcraft_geom::Rect)> {
+    use wordcraft_engine::cmd::table_mouse;
+    let (doc, hint) = (&sess.doc, sess.page_hint);
+    if let Some(range) = sess.cell_range() {
+        table_mouse::cell_rects(l, doc, range)
+    } else if let Some(pieces) = sess.column_segments() {
+        pieces.iter().flat_map(|(from, to)| l.selection_rects(doc, from, to, hint)).collect()
+    } else {
+        table_mouse::selection_rects(l, doc, a, b, hint)
+    }
+}
+
 /// Where the caret and selection are drawn, in points from each page's top-left: `caret` is
 /// `{page, x, top, height, width}` (null when the focus has no place on a page) and `rects` the
 /// selection's `{page, x, y, w, h}` boxes (empty for a caret). Handled here rather than by the
 /// engine because the engine's replies carry positions, not geometry.
 fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
-    let (anchor, focus, hint) = (sess.sel.anchor.clone(), sess.sel.focus.clone(), sess.page_hint);
+    let (focus, hint) = (sess.sel.focus.clone(), sess.page_hint);
     let collapsed = sess.sel.is_collapsed();
     // Read before the layout is borrowed: the selection's ends, and the object it holds (if it is one).
     let (a, b) = sess.sel.ordered();
@@ -450,10 +470,7 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
     let rects: Vec<Value> = if collapsed {
         Vec::new()
     } else {
-        l.selection_rects(&sess.doc, &anchor, &focus, hint)
-            .into_iter()
-            .map(|(pg, r)| json!({"page": pg, "x": r.x, "y": r.y, "w": r.w, "h": r.h}))
-            .collect()
+        selected_rects(sess, &l, &a, &b).into_iter().map(|(pg, r)| json!({"page": pg, "x": r.x, "y": r.y, "w": r.w, "h": r.h})).collect()
     };
     // The selected picture, shape or text box, when the selection is exactly that object: its frame (page
     // points, before rotation), the turn about its centre, and whether it floats (an inline one is moved by the text).

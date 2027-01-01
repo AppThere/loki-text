@@ -433,6 +433,49 @@ fn grabbing_an_end_keeps_the_selection_and_moves_the_other_side() {
     unsafe { loki_session_free(s) };
 }
 
+/// What is highlighted is what is selected (#49): one column of a table, or a block of text, not the text that runs
+/// from its first corner to its last.
+#[test]
+fn a_column_or_a_block_highlights_only_itself() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+        assert!(r.get("error").is_none(), "{cmd}: {r}");
+        r
+    };
+    let rects = || call(s, "loki.selection", None)["result"]["rects"].as_array().cloned().unwrap_or_default();
+    let num = |r: &Value, k: &str| r[k].as_f64().unwrap();
+
+    for _ in 0..3 {
+        run("text.insert", r#"{"text":"alpha beta gamma delta"}"#);
+        run("text.newParagraph", "{}");
+    }
+    // A block two inches wide at most, over the three lines.
+    let caret = |cmd: &str| {
+        run(cmd, "{}");
+        call(s, "loki.selection", None)["result"]["caret"].clone()
+    };
+    let top = caret("caret.docStart");
+    let (x, y, line) = (num(&top, "x"), num(&top, "top"), num(&top, "height"));
+    let (left, right) = (x + 20.0, x + 60.0);
+    run(
+        "select.column",
+        &json!({"from": {"page": 0, "x": left, "y": y + line / 2.0}, "to": {"page": 0, "x": right, "y": y + line * 1.5}}).to_string(),
+    );
+    let block = rects();
+    assert!(block.len() >= 2, "a piece of each line: {block:?}");
+    let slack = line; // the corners fall between characters
+    assert!(block.iter().all(|r| num(r, "x") > left - slack && num(r, "x") + num(r, "w") < right + slack), "{block:?}");
+
+    run("caret.docEnd", "{}");
+    run("insert.table", r#"{"rows":3,"cols":3}"#);
+    run("table.selectColumn", "{}");
+    let column = rects();
+    assert_eq!(column.len(), 3, "a cell of each row: {column:?}");
+    assert!(column.iter().all(|r| num(r, "x") == num(&column[0], "x") && num(r, "w") > 0.0), "{column:?}");
+    unsafe { loki_session_free(s) };
+}
+
 #[test]
 fn shape_format_menus_send_params_the_engine_accepts() {
     let s = loki_session_new();

@@ -147,7 +147,8 @@ private fun DocumentWindow.WindowColumn(titleBar: TitleBarConfig?, sizeClass: Si
                 status = status.ifEmpty { if (savesUnderWay > 0) tr("Saving…") else if (zoteroBusy) tr("Waiting for Zotero…") else "" },
                 page = selection.caret?.page?.plus(1),
                 counts = counts,
-                selected = selection.rects.isNotEmpty(),
+                // A selected picture or shape has no words: the counts are then the document's.
+                selected = selection.rects.isNotEmpty() && selection.obj == null,
                 flat = flat,
                 sizeClass = sizeClass,
                 zoom = zoom,

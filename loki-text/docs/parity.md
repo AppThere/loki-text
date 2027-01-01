@@ -97,8 +97,10 @@ commands; a finger's drag still scrolls.
 
 They are covered by `PageMouseTest` (a fake host records the commands) and
 `pointer_hit_tests_report_positions_and_table_spots` (the hit-testing against a real table). Column
-border and move-handle drags show the real result as they go (`loki.preview`, below). Most gestures have
-not been tried on a device with a mouse or pen; a live column drag has.
+border and move-handle drags show the real result as they go (`loki.preview`, below). What a selection
+shades is the engine's too: the cells, the block or the text chosen (`selected_rects` in `ffi/src/lib.rs`).
+All but Create Link were tried on an Android 13 Chromebook (#49) with mouse events sent over adb, and a
+plain drag with a pen's; not with Shift held, nor with a real pen.
 
 ## What is done beyond the command list
 
@@ -350,9 +352,9 @@ Roughly largest first. Do not assume any of these are solved without checking.
    * The root CI gate passes on `main` again (last on 16 December, after #180): upstream's fix for its flaky
      status-bar test came in with #123, and the sync of 13 December (#158) brought upstream's later changes. Whether
      `RibbonButtonNamesTest` still fails now and then in CI is watched in #115.
-   * Not tried on a device: the Format Shape pane, interface size, most mouse and pen gestures, and
-     the Quick Access Toolbar's keytip numbers, and keytips in menus, on the smaller ribbons and in the size boxes
-     (menus and size boxes are tested only by `KeytipMenuTest` on the JVM).
+   * Not tried on a device: keytips in menus, on the smaller ribbons and in the size boxes (menus and size boxes are
+     tested only by `KeytipMenuTest` on the JVM). Tried on an Android 13 Chromebook for #49: the Format Shape pane,
+     interface size, the mouse gestures above and the Quick Access Toolbar's keytip numbers.
 
 ## Checking it
 

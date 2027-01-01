@@ -218,10 +218,12 @@ private val TOUCH_TARGET = 40.dp
 private val KNOB = 6.dp
 private const val ROTATE_GAP_DP = 28f
 
-/** The command that applies [to] to a frame that was [from]: Move or Resize (`arrange.bounds`) with only what changed. */
+/**
+ * The command that applies [to] to a frame that was [from]: Move or Resize (`arrange.bounds`) with only what changed. An
+ * object in the text goes where the text puts it: giving it a place would take it out of the text.
+ */
 internal fun boundsParams(from: ObjectFrame, to: FrameRect): JsonObject = buildJsonObject {
-    put("page", from.page)
-    put("x", to.x); put("y", to.y)
+    if (from.floating) { put("page", from.page); put("x", to.x); put("y", to.y) }
     if (to.w != from.w) put("width", to.w)
     if (to.h != from.h) put("height", to.h)
 }
@@ -353,9 +355,10 @@ private fun FrameBody(
                     }
                     show()
                     drag(first.id) { change ->
+                        // Read before it is taken: a consumed change reports no movement.
+                        total += rotateVec(change.positionChange(), latestFrame.rotation)
                         change.consume()
                         copy = currentEvent.keyboardModifiers.let { it.isCtrlPressed || it.isMetaPressed }
-                        total += rotateVec(change.positionChange(), latestFrame.rotation)
                         show()
                     }
                     val f = latestFrame
