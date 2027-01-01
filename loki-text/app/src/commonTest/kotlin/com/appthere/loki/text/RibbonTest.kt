@@ -407,15 +407,33 @@ class RibbonTest {
         val moved = moveFrame(frame.rect(), 10f, -5f)
         near(moved.x, 110f); near(moved.y, 95f)
         // A move sends only the place; a resize adds the sizes that changed.
-        val move = boundsParams(frame, moved)
+        val move = moveParams(frame, moved)
         assertTrue("x" in move && "y" in move && "width" !in move && "height" !in move)
         assertEquals("2", move["page"].toString())
-        val resize = boundsParams(frame, resizeFrame(frame.rect(), FrameHandle.Right, 50f, 0f, false))
-        assertTrue("width" in resize && "height" !in resize)
+        val resize = resizeCommand(frame, resizeFrame(frame.rect(), FrameHandle.Right, 50f, 0f, false))!!.second
+        assertTrue("x" in resize && "width" in resize && "height" !in resize)
         // An object in the text has no place of its own: a place sent with its new size would make it float (#49).
         val inText = com.appthere.loki.text.engine.ObjectFrame(com.appthere.loki.text.engine.PageRect(2, 100f, 100f, 200f, 100f), 0f, false, "shape")
-        val grown = boundsParams(inText, resizeFrame(inText.rect(), FrameHandle.Left, -50f, 0f, false))
+        val grown = resizeCommand(inText, resizeFrame(inText.rect(), FrameHandle.Left, -50f, 0f, false))!!.second
         assertTrue("width" in grown && "x" !in grown && "y" !in grown && "page" !in grown)
+        // A floating object in a table cell can't be moved, so the engine would refuse a place; a chart takes only a size (#277).
+        val box = com.appthere.loki.text.engine.PageRect(2, 100f, 100f, 200f, 100f)
+        val inCell = com.appthere.loki.text.engine.ObjectFrame(box, 0f, true, "shape", movable = false)
+        val (cellCommand, cellParams) = resizeCommand(inCell, resizeFrame(inCell.rect(), FrameHandle.Left, -50f, 0f, false))!!
+        assertEquals("arrange.bounds", cellCommand)
+        assertEquals(setOf("width"), cellParams.keys)
+        val chart = com.appthere.loki.text.engine.ObjectFrame(box, 0f, true, "object", sizeOnly = true)
+        val (chartCommand, chartParams) = resizeCommand(chart, resizeFrame(chart.rect(), FrameHandle.Left, -50f, 0f, false))!!
+        assertEquals("picture.size", chartCommand)
+        assertEquals(setOf("width", "lockAspect"), chartParams.keys)
+        // Dragged along its own edge, a side handle changes nothing.
+        assertEquals(null, resizeCommand(chart, resizeFrame(chart.rect(), FrameHandle.Left, 0f, 30f, false)))
+        // The bridge's own words for the two: the Format Shape pane offers a place only where one is taken.
+        fun told(more: String) = parseSelectionGeometry(
+            Json.parseToJsonElement("""{"object":{"page":0,"x":1,"y":1,"w":9,"h":9,"floating":true,$more}}""") as kotlinx.serialization.json.JsonObject,
+        ).obj!!.takesPlace
+        assertTrue(told(""""movable":true,"sizeOnly":false"""))
+        assertTrue(!told(""""movable":false,"sizeOnly":false""") && !told(""""movable":true,"sizeOnly":true"""))
     }
 
     @Test

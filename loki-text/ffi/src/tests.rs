@@ -636,6 +636,42 @@ fn a_selected_object_reports_its_frame_and_can_be_picked_by_point() {
     unsafe { loki_session_free(s) };
 }
 
+/// What a resize of the selected object may send (#277): the engine refuses a place for an object in a table cell, and
+/// `arrange.bounds` for a chart, so the frame says which it is.
+#[test]
+fn a_selected_object_says_what_a_resize_may_send() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+    let object = || call(s, "loki.selection", None)["result"]["object"].clone();
+    let shape = r#"{"kind":"rectangle","width":60,"height":30}"#;
+    run("insert.shape", shape);
+    run("arrange.wrap", r#"{"wrap":"square"}"#);
+    let o = object();
+    assert!(o["floating"] == true && o["movable"] == true && o["sizeOnly"] == false, "in the text: {o}");
+    run("select.collapse", r#"{"end":true}"#);
+
+    run("insert.chart", r#"{"type":"column","width":200,"height":120}"#);
+    let o = object();
+    assert_eq!(o["sizeOnly"], true, "a chart: {o}");
+    assert_eq!(run("arrange.bounds", r#"{"width":240}"#)["ok"], false, "Move or Resize refuses a chart");
+    let sized = run("picture.size", r#"{"width":240,"lockAspect":false}"#);
+    assert_eq!(sized["ok"], true, "{sized}");
+    assert!(object()["w"].as_f64().unwrap() > o["w"].as_f64().unwrap(), "{}", object());
+
+    run("select.all", "{}");
+    run("edit.delete", "{}");
+    run("insert.table", r#"{"rows":2,"cols":2}"#);
+    run("insert.shape", shape);
+    run("arrange.wrap", r#"{"wrap":"square"}"#);
+    let o = object();
+    assert!(o["floating"] == true && o["movable"] == false && o["sizeOnly"] == false, "in a table cell: {o}");
+    assert_eq!(run("arrange.bounds", r#"{"page":0,"x":100,"y":100,"width":80}"#)["ok"], false, "a place is refused there");
+    let sized = run("arrange.bounds", r#"{"width":80}"#);
+    assert_eq!(sized["ok"], true, "{sized}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
 #[test]
 fn a_header_or_footer_is_entered_by_point_and_left_again() {
     let s = loki_session_new();

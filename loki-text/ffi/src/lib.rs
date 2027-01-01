@@ -524,6 +524,8 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
         selected_rects(sess, &l, &a, &b).into_iter().map(|(pg, r)| json!({"page": pg, "x": r.x, "y": r.y, "w": r.w, "h": r.h})).collect();
     // The selected picture, shape or text box, when the selection is exactly that object: its frame (page
     // points, before rotation), the turn about its centre, and whether it floats (an inline one is moved by the text).
+    // `movable` and `sizeOnly` say what a resize may send, as upstream's `movable` and `size_only` do
+    // (`crates/ui-egui/src/objects.rs`): one in a table cell takes no new place, and a chart or SmartArt only a size.
     let object = if a.story == b.story && a.path == b.path && b.off == a.off + wordcraft_doc::para::OBJ.len_utf8() {
         picked.and_then(|(pos, o)| {
             let hit = l.object(&pos, hint)?;
@@ -536,6 +538,9 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
             } else {
                 "object"
             };
+            let movable = pos.path.depth() == 0 && (pos.story == wordcraft_doc::StoryRef::Body || hf.is_some());
+            let size_only =
+                matches!(&o, wordcraft_doc::para::InlineObject::Graphic { graphic, .. } if graphic.chart.is_some() || graphic.smart_art.is_some());
             let r = hit.rect;
             let finite = [r.x, r.y, r.w, r.h, hit.spin.deg].iter().all(|n| n.is_finite());
             // A connector is dragged by its two ends, not framed: where they are (page points).
@@ -546,7 +551,7 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
                 }
                 _ => Value::Null,
             };
-            finite.then(|| json!({"page": hit.page, "x": r.x, "y": r.y, "w": r.w, "h": r.h, "rotation": hit.spin.deg, "floating": hit.floating(), "kind": kind, "ends": ends}))
+            finite.then(|| json!({"page": hit.page, "x": r.x, "y": r.y, "w": r.w, "h": r.h, "rotation": hit.spin.deg, "floating": hit.floating(), "movable": movable, "sizeOnly": size_only, "kind": kind, "ends": ends}))
         })
     } else {
         None
