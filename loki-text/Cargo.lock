@@ -2563,6 +2563,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 name = "loki-ffi"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "craft 0.1.0 (git+https://github.com/storytold/craft-libs?rev=7097741460d683b4ddf1ba78026e7759f2d5ee21)",
  "craft-xml 0.1.0 (git+https://github.com/storytold/craft-libs?rev=c09cc994ba803972cbf7ae7f0c911035a6f43ce4)",
  "craft-zip",

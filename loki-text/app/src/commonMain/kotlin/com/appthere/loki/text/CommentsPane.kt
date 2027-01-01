@@ -75,7 +75,9 @@ internal fun parseComments(list: JsonElement?): List<CommentCard> = (list as? Js
         id = (o["id"] as? JsonPrimitive)?.intOrNull ?: return@mapNotNull null,
         parent = (o["parent"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull,
         author = o["author"].str(),
-        date = o["date"].str(),
+        // The time to show, in local time (`when`, read by the engine binding as the desktop reads it); the time as
+        // written when that isn't a date.
+        date = o["when"].str().ifEmpty { o["date"].str() },
         resolved = (o["resolved"] as? JsonPrimitive)?.booleanOrNull == true,
         text = o["text"].str(),
         anchor = o["anchor"] as? JsonObject,
@@ -169,12 +171,6 @@ internal fun replyStep(thread: CommentThread, text: String) = DialogStep("review
 /** Resolve ([resolved]) or reopen [thread], said outright: left out, the engine toggles, which a stale list could get wrong. */
 internal fun resolveStep(thread: CommentThread, resolved: Boolean) =
     DialogStep("review.resolveComment", buildJsonObject { put("id", thread.root.id); put("value", resolved) })
-
-/** `2026-11-08T14:30:07Z` as `2026-11-08 14:30 UTC`; anything else as given. */
-internal fun commentDate(iso: String): String {
-    val m = Regex("""^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})""").find(iso) ?: return iso
-    return "${m.groupValues[1]} ${m.groupValues[2]}" + if (iso.endsWith("Z")) " UTC" else ""
-}
 
 /**
  * The Comments pane: every comment with its replies, with Go to, Reply, Edit, Resolve and Delete,
@@ -317,7 +313,7 @@ private fun CommentBody(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(c.author, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Text(commentDate(c.date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Text(c.date, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
         if (c.resolved) Text(tr("Resolved"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
     }
     if (editing != null && CommentAction.Edit in actions) {

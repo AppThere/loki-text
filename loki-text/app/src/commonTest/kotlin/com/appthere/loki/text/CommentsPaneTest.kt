@@ -45,11 +45,11 @@ class CommentsPaneTest {
         commentThreads(loop)
     }
 
+    /** A comment shows the local time the engine binding gives it (#234), and the time as written when it has none. */
     @Test
     fun dates() {
-        assertEquals("2026-11-08 14:30 UTC", commentDate("2026-11-08T14:30:07Z"))
-        assertEquals("2026-11-08 14:30", commentDate("2026-11-08T14:30:07"))
-        assertEquals("yesterday", commentDate("yesterday"))
+        val shown = parseComments(Json.parseToJsonElement("""[{"id":0,"date":"2026-11-08T14:30:07Z","when":"2026-11-08 09:30"},{"id":1,"date":"yesterday","when":""}]"""))
+        assertEquals(listOf("2026-11-08 09:30", "yesterday"), shown.map { it.date })
     }
 
     /** A resolved thread is read-only (#101): its comment offers Reopen and Delete, its replies Delete, none Edit. */
