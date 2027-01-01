@@ -42,12 +42,18 @@ class ObjectFrame(
     val box: PageRect, val rotation: Float, val floating: Boolean, val kind: String,
     /** A connector's start and end in page points (a connector is dragged by its ends, not framed); null for anything else. */
     val ends: List<Pair<Float, Float>>? = null,
+    /** Whether where it sits allows a new place: a table cell doesn't. [takesPlace] is the whole answer. */
+    val movable: Boolean = true,
+    /** A chart or SmartArt: it takes a new size, never a new place. */
+    val sizeOnly: Boolean = false,
 ) {
     val page get() = box.page
     val x get() = box.x
     val y get() = box.y
     val w get() = box.w
     val h get() = box.h
+    /** Whether a command may give it a place on the page; the engine refuses one for any other object. */
+    val takesPlace get() = floating && movable && !sizeOnly
 }
 
 /** What is under a page point (`loki.hit`): positions are the engine's own JSON, handed back to commands as they are. */
@@ -92,6 +98,7 @@ private fun parseObjectFrame(o: JsonObject): ObjectFrame? {
         o["floating"]?.jsonPrimitive?.booleanOrNull ?: false, o["kind"]?.jsonPrimitive?.contentOrNull ?: "object",
         (o["ends"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { eo -> eo.finite("x")?.let { ex -> eo.finite("y")?.let { ex to it } } } }
             ?.takeIf { it.size == 2 },
+        movable = o["movable"]?.jsonPrimitive?.booleanOrNull ?: true, sizeOnly = o["sizeOnly"]?.jsonPrimitive?.booleanOrNull ?: false,
     )
 }
 

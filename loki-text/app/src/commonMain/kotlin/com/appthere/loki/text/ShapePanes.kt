@@ -156,7 +156,8 @@ private val LINE_WIDTHS = listOf(0.5f, 1f, 2.25f, 4.5f)
 
 /**
  * Shape Format › Format Shape: the selected shape's fill and line (a colour, or none; the line's width) and its size and
- * place on the page. Each choice is one command: `shape.fill`, `shape.outline` or `arrange.bounds`.
+ * place on the page, where it may have one. Each choice is one command: `shape.fill`, `shape.outline`, `arrange.bounds`,
+ * or `picture.size` for a chart.
  */
 @Composable
 internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject) -> Result<JsonElement?>, modifier: Modifier) {
@@ -182,23 +183,23 @@ internal fun FormatShapePane(obj: ObjectFrame?, run: suspend (String, JsonObject
         HorizontalDivider()
         Text(tr("Size and position"), style = MaterialTheme.typography.titleSmall)
         // Inches, as the rulers show them; sent in points.
-        @Composable fun inch(label: String, pt: Float, set: (Float) -> JsonObject) {
+        @Composable fun inch(label: String, pt: Float, set: (Float) -> Pair<String, JsonObject>) {
             var text by remember(pt) { mutableStateOf(formatInches(pt)) }
             OutlinedTextField(
                 text, { text = it }, singleLine = true, label = { Text(trf("{what} (in)", "what" to tr(label))) },
                 modifier = Modifier.width(140.dp).onFocusChanged {
                     if (!it.isFocused) text.trim().removeSuffix("\"").toFloatOrNull()?.takeIf { v -> v.isFinite() && v >= 0f }?.let { v ->
-                        if (formatInches(v * 72f) != formatInches(pt)) go("arrange.bounds", set(v * 72f))
+                        if (formatInches(v * 72f) != formatInches(pt)) set(v * 72f).let { (id, params) -> go(id, params) }
                     }
                 },
             )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            inch("Width", obj.w) { v -> buildJsonObject { put("width", v) } }
-            inch("Height", obj.h) { v -> buildJsonObject { put("height", v) } }
-            if (obj.floating) {
-                inch("Left", obj.x) { v -> buildJsonObject { put("page", obj.page); put("x", v); put("y", obj.y) } }
-                inch("Top", obj.y) { v -> buildJsonObject { put("page", obj.page); put("x", obj.x); put("y", v) } }
+            inch("Width", obj.w) { v -> sizeCommand(obj, buildJsonObject { put("width", v) }) }
+            inch("Height", obj.h) { v -> sizeCommand(obj, buildJsonObject { put("height", v) }) }
+            if (obj.takesPlace) {
+                inch("Left", obj.x) { v -> "arrange.bounds" to buildJsonObject { put("page", obj.page); put("x", v); put("y", obj.y) } }
+                inch("Top", obj.y) { v -> "arrange.bounds" to buildJsonObject { put("page", obj.page); put("x", obj.x); put("y", v) } }
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)

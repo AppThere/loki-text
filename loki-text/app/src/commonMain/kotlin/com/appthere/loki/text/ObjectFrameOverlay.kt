@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.appthere.loki.text.engine.ObjectFrame
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.PI
@@ -218,15 +219,29 @@ private val TOUCH_TARGET = 40.dp
 private val KNOB = 6.dp
 private const val ROTATE_GAP_DP = 28f
 
+/** The place of [to], on the page of [from], for a floating object moved or copied there. */
+internal fun moveParams(from: ObjectFrame, to: FrameRect): JsonObject = buildJsonObject { put("page", from.page); put("x", to.x); put("y", to.y) }
+
 /**
- * The command that applies [to] to a frame that was [from]: Move or Resize (`arrange.bounds`) with only what changed. An
- * object in the text goes where the text puts it: giving it a place would take it out of the text.
+ * The command that gives a frame that was [from] the size of [to], and its parameters: the sides that changed and, where
+ * it may have one, the place that keeps the far side still. An object in the text goes where the text puts it (a place
+ * would take it out of the text), and one in a table cell can't be moved. Null when the size is as it was.
  */
-internal fun boundsParams(from: ObjectFrame, to: FrameRect): JsonObject = buildJsonObject {
-    if (from.floating) { put("page", from.page); put("x", to.x); put("y", to.y) }
-    if (to.w != from.w) put("width", to.w)
-    if (to.h != from.h) put("height", to.h)
+internal fun resizeCommand(from: ObjectFrame, to: FrameRect): Pair<String, JsonObject>? {
+    val sides = buildJsonObject {
+        if (to.w != from.w) put("width", to.w)
+        if (to.h != from.h) put("height", to.h)
+    }
+    return when {
+        sides.isEmpty() -> null
+        from.takesPlace -> "arrange.bounds" to JsonObject(moveParams(from, to) + sides)
+        else -> sizeCommand(from, sides)
+    }
 }
+
+/** The command that sets [sides] (`width`, `height`) of [of] and nothing else: a chart or SmartArt has one of its own. */
+internal fun sizeCommand(of: ObjectFrame, sides: JsonObject): Pair<String, JsonObject> =
+    if (of.sizeOnly) "picture.size" to JsonObject(sides + ("lockAspect" to JsonPrimitive(false))) else "arrange.bounds" to sides
 
 /**
  * The frame of the selected object over its page: an outline turned with the object, eight resize handles and a
@@ -277,7 +292,7 @@ fun BoxScope.ObjectFrameOverlay(
                 .handleDrag(
                     h,
                     onMove = { total -> preview = resizeFrame(latestFrame.rect(), h, total.x / latestScale, total.y / latestScale, keepAspect = latestFrame.kind == "image" && h.corner) },
-                    onEnd = { preview?.let { onCommit("arrange.bounds", boundsParams(latestFrame, it)) }; preview = null },
+                    onEnd = { preview?.let { resizeCommand(latestFrame, it) }?.let { (id, params) -> onCommit(id, params) }; preview = null },
                     onCancel = { preview = null },
                 ),
         )
@@ -366,7 +381,7 @@ private fun FrameBody(
                         // Dropped where the pointer ended, in page points.
                         onDropAt(f.x + f.w / 2f + total.x / latestScale, f.y + f.h / 2f + total.y / latestScale, copy)
                     } else {
-                        at?.let { p -> if (copy) onCommit("arrange.copyTo", buildJsonObject { put("page", f.page); put("x", p.x); put("y", p.y) }) else onCommit("arrange.bounds", boundsParams(f, p)) }
+                        at?.let { p -> if (copy) onCommit("arrange.copyTo", moveParams(f, p)) else onCommit("arrange.bounds", moveParams(f, p)) }
                     }
                     onPreview(null)
                     onSnapped(null)
