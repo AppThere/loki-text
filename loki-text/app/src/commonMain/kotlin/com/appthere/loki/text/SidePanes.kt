@@ -205,8 +205,13 @@ internal fun PaneHost(
                 HorizontalDivider()
             }
             if (kind == PaneKind.Comments) CommentsPane(revision, run, { onClose(kind) }, Modifier.fillMaxWidth().weight(1f))
-            else if (kind == PaneKind.SmartArtText) SmartArtTextPane(state.smartArt, run, Modifier.fillMaxWidth().weight(1f))
-            else if (kind == PaneKind.FormatShape) FormatShapePane(obj, run, Modifier.fillMaxWidth().weight(1f))
+            else if (kind == PaneKind.SmartArtText) {
+                PaneTitle(tr(kind.title), { onClose(kind) }, Modifier.padding(start = 12.dp, top = 8.dp, end = 8.dp), close = tr("Close Text Pane"))
+                SmartArtTextPane(state.smartArt, run, Modifier.fillMaxWidth().weight(1f))
+            } else if (kind == PaneKind.FormatShape) {
+                PaneTitle(tr(kind.title), { onClose(kind) }, Modifier.padding(start = 12.dp, top = 8.dp, end = 8.dp))
+                FormatShapePane(obj, run, Modifier.fillMaxWidth().weight(1f))
+            }
             else DataPane(kind, revision, state, run, onUi, { onClose(kind) }, Modifier.fillMaxWidth().weight(1f))
         }
     }
