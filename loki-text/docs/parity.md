@@ -1,7 +1,6 @@
 # Loki Text: parity with the WordCraft desktop front end
 
-Status: 1 January 2027 (after the WordCraft sync of 26 December, which added no commands and two Multilevel List
-presets, and the move of shared code into Loki Kit, ending with #180). Measured against the engine's own command list (700 commands) and the egui front end
+Status: 1 January 2027 (after the WordCraft sync of 1 January, which added no commands, and the move of shared code into Loki Kit, ending with #180). Measured against the engine's own command list (700 commands) and the egui front end
 (`crates/ui-egui`). Checked by `:app:jvmTest` (`EngineCoverageTest`)
 and looked at with the off-screen screenshot harness at phone (390 dp), tablet (760–800 dp) and
 desktop (1280 dp) widths, light and dark. Android release builds are built and tried on devices (a
@@ -305,6 +304,9 @@ come with each. What is still missing is gathered in [What is left](#what-is-lef
     have Change List Level, which ticks the caret's level (#288), as a plain list where upstream now draws tiles.
     A bullet made with Define New Bullet stays in the Bullets menu (#286).
   * A mouse or pen resting on a tracked change shows its kind, author and time (#106).
+* **From the WordCraft sync of 1 January**: no new commands. The engine's fixes to layout, tables, the caret, paste,
+  equations and failed commands come with it. Two options have no controls here yet: a default document zoom
+  (`file.options` `defaultZoom`, #285), and changing one part of a shadow or glow (`shape.effects` `merge`, #287).
 * **From the WordCraft sync of 13 December** (#158): five new commands, Set As Default for the font, the paragraph
   and Page Setup, New Documents Based on This Template (Modify Style) and Reset Default Formatting (File › Options ›
   Advanced). The app has no code of its own for them: they are in their groups' command lists and the all-commands
