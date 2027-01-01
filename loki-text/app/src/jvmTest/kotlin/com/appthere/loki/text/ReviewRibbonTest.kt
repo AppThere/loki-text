@@ -105,7 +105,7 @@ class ReviewRibbonTest {
     // Review › Comments (#104): Delete is a button with a menu, and Delete All Resolved Comments says how many went.
     @Test fun deleteHasAMenuThatDeletesTheResolvedOnes() = runComposeUiTest {
         openReview(document = ::commented)
-        onAllNodes(hasContentDescription("Delete") and hasClickAction()).onFirst().assertExists()
+        onAllNodes(hasText("Delete") and hasClickAction()).onFirst().assertExists()
         onAllNodes(hasContentDescription("Delete options") and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         waitUntil("the Delete menu", 10_000) { onAllNodes(hasText("Delete All Comments in Document", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Delete All Resolved Comments", substring = true)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
