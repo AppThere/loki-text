@@ -23,6 +23,10 @@ use wordcraft_mcp::{Backend, Headless};
 
 mod dialogs;
 mod embedded;
+// The desktop front end's reading of comment and change times, shared so both show the same time: the UTC time a
+// document keeps wins and shows in the user's zone (chrono's local zone), and a time without one shows as written.
+#[path = "../../../crates/ui-egui/src/local_time.rs"]
+mod local_time;
 mod plurals;
 mod pointer;
 mod publish;
@@ -378,6 +382,8 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
         }
         return reply(json!({"ok": true, "result": null}));
     }
+    // Times the engine lists as written, which this adds the local reading of; only for the document on screen.
+    let local_times = command == "review.comments" && params.get("doc").is_none_or(Value::is_null);
     match catch_unwind(AssertUnwindSafe(|| session.inner.call(method, params))) {
         Ok(Ok(mut result)) => {
             if method == "engine.commands"
@@ -385,10 +391,24 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
             {
                 list.extend(zotero::command_list());
             }
+            if local_times {
+                add_local_times(&session.inner.session.doc, &mut result);
+            }
             reply(json!({"ok": true, "result": result}))
         }
         Ok(Err(e)) => refused(e),
         Err(_) => err("internal error (panic caught); the document may have been restored"),
+    }
+}
+
+/// Gives each comment that `review.comments` lists its time as the user reads it (`when`, `YYYY-MM-DD HH:MM` in local
+/// time, empty when it has no date), read as the desktop front end reads it: the engine lists only the time as written.
+fn add_local_times(doc: &wordcraft_doc::Document, list: &mut Value) {
+    for entry in list.as_array_mut().into_iter().flatten() {
+        let when = entry.get("id").and_then(Value::as_u64).and_then(|id| u32::try_from(id).ok()).and_then(|id| doc.comments.get(&id));
+        if let (Some(c), Some(o)) = (when, entry.as_object_mut()) {
+            o.insert("when".into(), json!(local_time::comment_time(c)));
+        }
     }
 }
 

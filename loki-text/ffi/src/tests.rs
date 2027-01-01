@@ -1350,6 +1350,29 @@ fn pages_never_get_subpixel_edges_whatever_is_stored() {
     }
 }
 
+/// A time as the front end shows it: `YYYY-MM-DD HH:MM`.
+fn is_stamp(v: &Value) -> bool {
+    let shape = "dddd-dd-dd dd:dd";
+    v.as_str()
+        .is_some_and(|t| t.len() == shape.len() && t.chars().zip(shape.chars()).all(|(c, p)| if p == 'd' { c.is_ascii_digit() } else { c == p }))
+}
+
+/// `review.comments` gives each comment the time to show (#234): the one it was made at, in local time, not the UTC
+/// time the document keeps beside it.
+#[test]
+fn comments_carry_their_local_time() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+    run("text.insert", r#"{"text":"Some text"}"#);
+    run("edit.selectAll", "{}");
+    assert_eq!(run("review.newComment", r#"{"text":"Check this"}"#)["ok"], true);
+    let list = run("review.comments", "{}")["result"].clone();
+    let first = &list[0];
+    assert!(is_stamp(&first["when"]), "{list}");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
 /// `loki.changeAt` (#106): the tracked change under a page point, with its author and date, for the hover tip; nothing
 /// on text that has no change.
 #[test]
@@ -1370,6 +1393,7 @@ fn change_at_names_the_tracked_change_under_a_point() {
     let inserted = point_after(2);
     assert_eq!(inserted["kind"], "inserted", "{inserted}");
     assert!(inserted["author"].is_string() && inserted["date"].is_string(), "{inserted}");
+    assert!(is_stamp(&inserted["when"]), "the time to show, in local time: {inserted}");
     assert_eq!(point_after(8)["kind"], Value::Null, "plain text has no change");
     // With markup hidden the page marks nothing, so nothing is named.
     run("review.showMarkup", "{}");

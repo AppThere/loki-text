@@ -17,7 +17,8 @@ fn point(v: &Value) -> Option<(usize, f32, f32)> {
 }
 
 /// `loki.changeAt` (#106): `{page, x, y}` → the tracked change under that page point, for the hover tip:
-/// `{kind, author, date, dateUtc}`, `kind` one of `inserted`, `deleted`, `movedTo`, `movedFrom`, `formatted`; or
+/// `{kind, author, date, dateUtc, when}` (`when` is the time to show: `YYYY-MM-DD HH:MM` in local time, read as the
+/// desktop reads it, or empty), `kind` one of `inserted`, `deleted`, `movedTo`, `movedFrom`, `formatted`; or
 /// `{kind: null}`. The front end words and formats it. As upstream's tip (`revision_under` in
 /// `crates/ui-egui/src/canvas/revision_tip.rs`, change the two together): only changes the page marks count (none while
 /// markup is hidden; insertions, deletions and moves while it shows them; formatting while it shows formatting), and
@@ -54,7 +55,7 @@ pub fn change_at(sess: &mut Session, v: &Value) -> Value {
             let rev = doc.revisions.get(usize::try_from(rev).ok()?)?;
             let (from, to) = (wordcraft_doc::Pos { off: a, ..pos.clone() }, wordcraft_doc::Pos { off: b, ..pos.clone() });
             let hit = l.selection_rects(doc, &from, &to, page).into_iter().any(|(pi, r)| pi == page && r.contains(at));
-            hit.then(|| json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc}))
+            hit.then(|| json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc, "when": crate::local_time::revision_time(rev)}))
         });
     found.unwrap_or(none)
 }

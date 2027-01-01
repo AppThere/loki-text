@@ -2,15 +2,12 @@ package com.appthere.loki.text
 
 import com.appthere.loki.kit.*
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -289,18 +286,8 @@ private fun BordersButton(env: RibbonEnv) {
                 }
             }
             Text(tr("Line color"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-            FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 6) {
-                for (sw in FONT_COLORS) {
-                    val picked = color?.param == sw.param
-                    KeytipTarget(sw.name, { color = sw }) {
-                        Box(
-                            Modifier.padding(2.dp).size(26.dp)
-                                .background(sw.color, RoundedCornerShape(4.dp))
-                                .border(if (picked) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
-                                .clickable { color = sw },
-                        )
-                    }
-                }
+            FlowRow(Modifier.padding(horizontal = 8.dp).selectableGroup(), maxItemsInEachRow = 6) {
+                for (sw in FONT_COLORS) ColorSwatch(sw.color, tr(sw.name), 26.dp, chosen = color?.param == sw.param) { color = sw }
             }
             MenuTextRow(tr("Borders and Shading…")) { open = false; env.onRun("para.borders") }
             Text(tr("Apply to"), style = head, color = dim, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
