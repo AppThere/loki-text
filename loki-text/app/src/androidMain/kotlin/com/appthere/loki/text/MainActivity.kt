@@ -1,18 +1,22 @@
 package com.appthere.loki.text
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import java.io.File
 import android.os.Bundle
 import android.view.KeyEvent
+import android.widget.FrameLayout
 import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.ComposeView
 import com.appthere.loki.kit.HostActivity
 import com.appthere.loki.kit.tr
 
@@ -100,6 +104,22 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     private fun legacyTaskDescription(title: String) = android.app.ActivityManager.TaskDescription(title)
 }
 
+/**
+ * Around everything the window shows, to take a Back key before Compose does: Compose uses one that nothing else handles
+ * to clear the page's focus, so once the keyboard was down the first Back would only do that. While [back] is on (closing
+ * would ask), Back goes straight to it. With no view focused the key doesn't come here, and the activity sends it to the
+ * dispatcher itself. Dialogs, menus and the keyboard are windows of their own, and still take Back first. Android 16
+ * sends the Back of an app that targets it (API 36) to [back] with no key event, so this is for Android 15 and earlier.
+ */
+@SuppressLint("ViewConstructor") // Only made here, never from a layout file.
+private class BackFirst(context: Context, private val back: OnBackPressedCallback, private val dispatcher: OnBackPressedDispatcher) : FrameLayout(context) {
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) dispatcher.onBackPressed()
+        return true
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private val windowHost by lazy { AndroidWindowHost(this) }
 
@@ -129,7 +149,9 @@ class MainActivity : ComponentActivity() {
         val restored = savedInstanceState?.getString(STATE_DOCUMENT)
         document = restored
         val initial = restoredDocument(restored, intent?.getStringExtra(EXTRA_PATH))
-        setContent {
+        val page = ComposeView(this)
+        setContentView(BackFirst(this, back, onBackPressedDispatcher).apply { addView(page) })
+        page.setContent {
             // A window opened by New (a new document task) or for a file goes straight to the page; a launch shows the start screen.
             // A window that had no file starts on the start screen, where unsaved work is offered back.
             val fresh = initial == null && (restored != null || (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_NEW_DOCUMENT == 0)
@@ -154,18 +176,6 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         document?.let { outState.putString(STATE_DOCUMENT, it) }
-    }
-
-    // Compose takes a Back key nothing else handles to clear the page's focus, so once the keyboard was down the first
-    // Back would only do that. While closing would ask, Back goes straight to the question. Dialogs, menus and the
-    // keyboard are windows of their own, and still take Back first. Android 16 sends the Back of an app that targets it
-    // (API 36) to `back` with no key event, so this is for Android 15 and earlier, which still send the key. Android
-    // Lint reports this override as RestrictedApi, because androidx's ComponentActivity marks its own override of
-    // Activity.dispatchKeyEvent restricted; app/lint-baseline.xml keeps that finding until Back takes another way (#230).
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_BACK || !back.isEnabled) return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
-        return true
     }
 
     // Recents doesn't pause the window (seen on API 36): another window becomes the top one, and a swipe there ends

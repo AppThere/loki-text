@@ -127,6 +127,16 @@ def key(name):
     time.sleep(1)
 
 
+def keyboard_shown():
+    return 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method')
+
+
+def hide_keyboard():
+    """Back, as a user hides the keyboard, if it is up: with it down, Back would go to the app."""
+    if keyboard_shown():
+        key('BACK')
+
+
 def shot(name):
     os.makedirs(SHOTS, exist_ok=True)
     path = os.path.join(SHOTS, name + '.png')
