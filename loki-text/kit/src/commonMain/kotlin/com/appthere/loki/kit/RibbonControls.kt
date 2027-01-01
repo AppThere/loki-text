@@ -10,7 +10,9 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -396,14 +398,31 @@ fun ColorSplitButton(
             FlowRow(Modifier.widthIn(max = 36.dp * 4 + 16.dp).padding(horizontal = 8.dp), maxItemsInEachRow = 4) {
                 for (sw in palette) {
                     val pick = { last = sw; open = false; onApply(sw.param) }
-                    KeytipTarget(sw.name, pick) {
-                        Box(Modifier.padding(2.dp).size(32.dp).background(sw.color, RoundedCornerShape(4.dp)).clickable(onClickLabel = sw.name, onClick = pick))
-                    }
+                    ColorSwatch(sw.color, tr(sw.name), 32.dp, onPick = pick)
                 }
             }
             MenuTextRow(noneLabel) { open = false; onApply(null) }
             if (custom) MenuTextRow("More Colors…") { open = false; picking = true }
         }
+    }
+}
+
+/**
+ * One colour of a menu's palette: a box of [color], reached by keytip under [name], the colour's name, which is also
+ * what a screen reader hears. With [chosen] it is one of a group of radio buttons that says whether it is the chosen
+ * colour, which a thicker border also shows; without, it is a button that applies the colour.
+ */
+@Composable
+fun ColorSwatch(color: Color, name: String, size: Dp, chosen: Boolean? = null, onPick: () -> Unit) {
+    val shape = RoundedCornerShape(4.dp)
+    val press = if (chosen == null) Modifier.clickable(role = Role.Button, onClick = onPick) else Modifier.selectable(chosen, role = Role.RadioButton, onClick = onPick)
+    KeytipTarget(name, onPick) {
+        Box(
+            Modifier.padding(2.dp).size(size).background(color, shape)
+                .border(if (chosen == true) 3.dp else 0.dp, MaterialTheme.colorScheme.primary, shape)
+                .then(press)
+                .semantics { contentDescription = name },
+        )
     }
 }
 
