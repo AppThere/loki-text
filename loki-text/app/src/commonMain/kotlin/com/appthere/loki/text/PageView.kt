@@ -155,6 +155,8 @@ internal interface PagePresses {
     /** Selects an embedded object at ([page], [at]) and opens its prompt; returns true when one was opened. */
     suspend fun activateEmbeddedAt(page: Int, at: Offset, pxPerPt: Float): Boolean
     suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean
+    /** Follows the hyperlink at ([page], [at]), or says why it can't; false when there is none. */
+    suspend fun followLinkAt(page: Int, at: Offset, pxPerPt: Float): Boolean
     suspend fun openContextMenu(page: Int, at: Offset)
 }
 
@@ -350,6 +352,7 @@ private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, unit: Stri
     when {
         pointer.pressOwned -> Unit
         pointer.linkMode -> linkTextBoxAt(i, o, pxPerPt)
+        followIfLink(unit, i, o, pxPerPt) -> Unit
         twice && activateEmbeddedAt(i, o, pxPerPt) -> keyboard?.hide()
         twice && enterHeaderFooterAt(i, o, pxPerPt) -> Unit
         twice && shownSelection.hf != null -> edit { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }
@@ -361,6 +364,10 @@ private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, unit: Stri
         }
     }
 }
+
+/** Ctrl+click on a hyperlink follows it; anywhere else it selects the sentence, which is the [unit] it asks for. */
+private suspend fun PageHost.followIfLink(unit: String?, i: Int, o: Offset, pxPerPt: Float): Boolean =
+    unit == "sentence" && followLinkAt(i, o, pxPerPt)
 
 /** Puts the caret at [o] on page [i] and selects the [unit] there, if any, which a highlighter then marks. */
 private suspend fun PageHost.placeCaretAt(i: Int, o: Offset, pxPerPt: Float, unit: String?) {

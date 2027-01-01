@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,6 +145,7 @@ private fun AppContent(
     w.pickFailure = pickFailure
     w.pickFailed = LocalPickFailed.current
     w.usersFiles = LocalUsersFiles.current
+    w.openUrl = LocalUriHandler.current::openUri
     w.themeChoice = themeChoice
     w.darkTheme = darkTheme
     // The choice is kept for the next launch.

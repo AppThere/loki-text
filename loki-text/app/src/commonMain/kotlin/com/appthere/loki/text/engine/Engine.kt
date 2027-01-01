@@ -151,6 +151,18 @@ class Engine(private val native: NativeSession = nativeSession()) : EngineClient
 // Questions about the document that need only the engine's calls, kept beside the class so it stays to what drawing
 // the pages needs.
 
+/**
+ * Where the hyperlink at a page point leads (`loki.linkAt`): [kind] is bookmark (in this document) or url (a web or
+ * email address), [to] says which; or invalid or refused, for a link that isn't followed.
+ */
+internal class LinkTarget(val kind: String, val to: String)
+
+/** The hyperlink at a page point (points from the page's top-left), or null. */
+internal fun Engine.linkAt(page: Int, x: Float, y: Float): LinkTarget? {
+    val r = call("loki.linkAt", buildJsonObject { put("page", page); put("x", x); put("y", y) }) as? JsonObject
+    return r?.get("kind")?.jsonPrimitive?.contentOrNull?.let { LinkTarget(it, r["to"]?.jsonPrimitive?.contentOrNull.orEmpty()) }
+}
+
 /** Which `@plural` form each count takes in [lang] (a catalog's code), or null for a language without rules. */
 internal fun Engine.pluralRule(lang: String): PluralRule? {
     val table = call("loki.pluralTable", buildJsonObject { put("lang", lang) }) as? JsonArray ?: return null

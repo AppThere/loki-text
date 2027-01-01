@@ -37,27 +37,93 @@ pub fn change_at(sess: &mut Session, v: &Value) -> Value {
     let (doc, markup) = (&sess.doc, &sess.prefs.markup);
     let Some(para) = doc.para_at(&pos) else { return none };
     let para_change = para.props.fmt_change.as_ref().filter(|_| markup.formatting).map(|c| (c.rev, "formatted"));
-    let at = wordcraft_geom::Point::new(x, y);
     let is_move = |i: u32| doc.move_name(Some(i)).is_some();
-    // The caret position falls between characters: the one under the point is on either side of it.
-    let found =
-        [(pos.off, para.next_boundary(pos.off)), (para.prev_boundary(pos.off), pos.off)].into_iter().filter(|(a, b)| a < b).find_map(|(a, b)| {
-            let props = para.props_of_char(a);
-            let mark = if markup.insertions_deletions {
-                props
-                    .del
-                    .map(|i| (i, if is_move(i) { "movedFrom" } else { "deleted" }))
-                    .or(props.ins.map(|i| (i, if is_move(i) { "movedTo" } else { "inserted" })))
-            } else {
-                None
-            };
-            let (rev, kind) = mark.or(props.fmt_change.as_ref().filter(|_| markup.formatting).map(|c| (c.rev, "formatted"))).or(para_change)?;
-            let rev = doc.revisions.get(usize::try_from(rev).ok()?)?;
-            let (from, to) = (wordcraft_doc::Pos { off: a, ..pos.clone() }, wordcraft_doc::Pos { off: b, ..pos.clone() });
-            let hit = l.selection_rects(doc, &from, &to, page).into_iter().any(|(pi, r)| pi == page && r.contains(at));
-            hit.then(|| json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc, "when": crate::local_time::revision_time(rev)}))
-        });
+    let found = on_char_under(doc, &l, (page, x, y), &pos, |a| {
+        let props = para.props_of_char(a);
+        let mark = if markup.insertions_deletions {
+            props
+                .del
+                .map(|i| (i, if is_move(i) { "movedFrom" } else { "deleted" }))
+                .or(props.ins.map(|i| (i, if is_move(i) { "movedTo" } else { "inserted" })))
+        } else {
+            None
+        };
+        let (rev, kind) = mark.or(props.fmt_change.as_ref().filter(|_| markup.formatting).map(|c| (c.rev, "formatted"))).or(para_change)?;
+        let rev = doc.revisions.get(usize::try_from(rev).ok()?)?;
+        Some(json!({"kind": kind, "author": rev.author, "date": rev.date, "dateUtc": rev.date_utc, "when": crate::local_time::revision_time(rev)}))
+    });
     found.unwrap_or(none)
+}
+
+/// `loki.linkAt` (#276): `{page, x, y}` → where the hyperlink under that page point leads, for Ctrl+click:
+/// `{kind: "bookmark", to: name}` for a place in this document, `{kind: "url", to}` for a web or email address, as the
+/// system may be given it; `"invalid"` for one of those that isn't well formed, `"refused"` for any other scheme (a
+/// document can't start a program or open a file); or `{kind: null}`. As upstream's `link_at` and `follow_link`
+/// (`canvas/input.rs` and `canvas/links.rs` in `crates/ui-egui/src`, and `objects.rs` there; change them together): the link of a picture, shape or text box comes before its
+/// text's, and one in the text counts only on the linked character itself.
+pub fn link_at(sess: &mut Session, v: &Value) -> Value {
+    let Some((page, x, y)) = point(v) else { return json!({"kind": null}) };
+    let l = sess.layout();
+    let Some(link) = object_link(sess, &l, page, x, y).or_else(|| text_link(sess, &l, page, x, y)) else {
+        return json!({"kind": null});
+    };
+    if let Some(name) = link.strip_prefix('#') {
+        return json!({"kind": "bookmark", "to": name});
+    }
+    match wordcraft_doc::link::followable_url(&link) {
+        Some(url) => json!({"kind": "url", "to": url}),
+        None if wordcraft_doc::link::has_followable_scheme(&link) => json!({"kind": "invalid"}),
+        None => json!({"kind": "refused"}),
+    }
+}
+
+/// The link of the picture, shape or text box under a page point, its text included.
+fn object_link(sess: &Session, l: &wordcraft_layout::DocLayout, page: usize, x: f32, y: f32) -> Option<String> {
+    /// How near a thin shape or a text box's border counts as on it, in points, as `select.objectAt` takes it.
+    const EDGE: f32 = 5.0;
+    let boxed = || match l.story_at(page, x, y)? {
+        StoryRef::Part(id) => l.text_box(id, page),
+        StoryRef::Body => None,
+    };
+    let pos = l.object_at_in(page, x, y, EDGE, host_story(sess, l)).or_else(boxed)?.pos();
+    sess.doc.para_at(&pos)?.props_of_char(pos.off).link.clone().filter(|link| !link.is_empty())
+}
+
+/// The link of the character under a page point: its own, or the one a cross-reference field makes (`REF name \h`).
+fn text_link(sess: &Session, l: &wordcraft_layout::DocLayout, page: usize, x: f32, y: f32) -> Option<String> {
+    let doc = &sess.doc;
+    let pos = l.hit(page, x, y, pointer_story(sess, l, page, x, y))?;
+    let para = doc.para_at(&pos)?;
+    on_char_under(doc, l, (page, x, y), &pos, |off| {
+        para.props_of_char(off).link.clone().filter(|link| !link.is_empty()).or_else(|| field_link(para.object_at(off)?))
+    })
+}
+
+/// What `read` finds on the character under a page point, given its offset; `pos` is the caret position the point hits.
+/// That falls between characters, so the one under the point is on either side of it. None when the point is beside the
+/// character rather than on it.
+fn on_char_under<T>(
+    doc: &wordcraft_doc::Document,
+    l: &wordcraft_layout::DocLayout,
+    (page, x, y): (usize, f32, f32),
+    pos: &wordcraft_doc::Pos,
+    read: impl Fn(usize) -> Option<T>,
+) -> Option<T> {
+    let para = doc.para_at(pos)?;
+    let at = wordcraft_geom::Point::new(x, y);
+    [(pos.off, para.next_boundary(pos.off)), (para.prev_boundary(pos.off), pos.off)].into_iter().filter(|(a, b)| a < b).find_map(|(a, b)| {
+        let found = read(a)?;
+        let (from, to) = (wordcraft_doc::Pos { off: a, ..pos.clone() }, wordcraft_doc::Pos { off: b, ..pos.clone() });
+        l.selection_rects(doc, &from, &to, page).into_iter().any(|(pi, r)| pi == page && r.contains(at)).then_some(found)
+    })
+}
+
+/// The bookmark a cross-reference field leads to, as `#name`; without `\h` its result is plain text.
+fn field_link(obj: &wordcraft_doc::InlineObject) -> Option<String> {
+    let wordcraft_doc::InlineObject::Field { instr, .. } = obj else { return None };
+    let code = wordcraft_engine::cmd::references::FieldCode::parse(instr);
+    let name = code.args.first().filter(|n| !n.is_empty())?;
+    (matches!(code.name.as_str(), "REF" | "PAGEREF") && code.has('h')).then(|| format!("#{name}"))
 }
 
 /// The story under a page point, as a click there takes it: a note or text box over the body, a text box in the header
@@ -71,11 +137,7 @@ fn pointer_story(sess: &Session, l: &wordcraft_layout::DocLayout, page: usize, x
     };
     let is_note = |s| matches!(kind(s), Some(PartKind::Footnote | PartKind::Endnote));
     let is_box = |s| kind(s) == Some(PartKind::TextBox);
-    // With the caret in a text box, the story the box sits in.
-    let host = match story {
-        StoryRef::Part(id) if is_box(story) => l.text_box_story(id, sess.page_hint).unwrap_or(StoryRef::Body),
-        _ => story,
-    };
+    let host = host_story(sess, l);
     let in_hf = matches!(kind(host), Some(PartKind::Header | PartKind::Footer));
     let hf_box = if in_hf { l.header_footer_text_box_at(page, x, y).map(StoryRef::Part) } else { None };
     match (hf_box, l.story_at(page, x, y)) {
@@ -84,6 +146,17 @@ fn pointer_story(sess: &Session, l: &wordcraft_layout::DocLayout, page: usize, x
         (None, Some(s)) if is_box(s) && !in_hf => s,
         (None, Some(StoryRef::Body)) if is_note(story) => StoryRef::Body,
         _ if is_box(story) => host,
+        _ => story,
+    }
+}
+
+/// The caret's story, or with the caret in a text box, the story the box sits in.
+fn host_story(sess: &Session, l: &wordcraft_layout::DocLayout) -> StoryRef {
+    let story = sess.sel.focus.story;
+    match story {
+        StoryRef::Part(id) if sess.doc.parts.get(&id).is_some_and(|p| p.kind == wordcraft_doc::PartKind::TextBox) => {
+            l.text_box_story(id, sess.page_hint).unwrap_or(StoryRef::Body)
+        }
         _ => story,
     }
 }

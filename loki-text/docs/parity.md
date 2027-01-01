@@ -89,6 +89,7 @@ commands; a finger's drag still scrolls.
 | Press above a column, left of a row, along a cell's edge; drag to go on selecting; Ctrl or triple-click beside a row selects the document | `table.selectAt` |
 | Press an insert button (the "+" at a border) | `table.insertAt` |
 | Drag the move handle past a table's top-left corner (a click selects the table) | `table.moveDrag` |
+| Ctrl+click a hyperlink (on text, a picture, a shape or a text box): go to its bookmark, or open its web or email address; other addresses are refused in the status line | `loki.linkAt`, `edit.goto` |
 | Double-click or triple-click, then drag: grow by words, paragraphs; Ctrl+click: sentences; the selection bar (left margin): lines, paragraphs, document | `select.dragUnit` |
 | Alt+drag | `select.column` |
 | Ctrl+drag a picture, shape or text box (an object in the text lands at the text position under the drop) | `arrange.copyTo` |
