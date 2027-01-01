@@ -29,7 +29,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** A copy of unsaved work the engine kept from an earlier run (a crash, or a window closed without saving). */
+/** A copy of unsaved work the engine kept from an earlier run (a crash, or a window closed without saving); [savedAt] is in local time where the engine binding gives it. */
 data class RecoveryCopy(val id: String, val name: String, val savedAt: String)
 
 /** What `file.recover` reports: whether recovery runs, whether a job is under way, the copies, retained save backups, and the engine's complaint if any. */
@@ -48,7 +48,7 @@ fun parseRecoveryState(r: JsonElement?): RecoveryState {
     fun str(e: JsonObject, k: String) = (e[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
     val copies = (o["documents"] as? JsonArray).orEmpty().mapNotNull { e ->
         val d = e as? JsonObject ?: return@mapNotNull null
-        RecoveryCopy(str(d, "id") ?: return@mapNotNull null, str(d, "name")?.ifBlank { null } ?: tr("Untitled"), str(d, "savedAt").orEmpty())
+        RecoveryCopy(str(d, "id") ?: return@mapNotNull null, str(d, "name")?.ifBlank { null } ?: tr("Untitled"), (str(d, "when") ?: str(d, "savedAt")).orEmpty())
     }
     return RecoveryState(
         (o["enabled"] as? JsonPrimitive)?.booleanOrNull == true,
@@ -59,7 +59,7 @@ fun parseRecoveryState(r: JsonElement?): RecoveryState {
     )
 }
 
-/** An ISO-8601 time as "2026-11-23 10:44" (the engine's own date and zone, which is the person's own); anything else as it came. */
+/** An ISO-8601 time as "2026-11-23 10:44", in the zone it is written in (the engine binding gives the local time); anything else as it came. */
 fun savedAtLabel(savedAt: String): String {
     val m = Regex("""^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})""").find(savedAt) ?: return savedAt
     return "${m.groupValues[1]} ${m.groupValues[2]}"
