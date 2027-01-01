@@ -15,6 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.appthere.loki.kit.HostActivity
 import com.appthere.loki.kit.tr
 
@@ -83,11 +86,11 @@ private class AndroidWindowHost(private val activity: MainActivity) : WindowHost
     }
 
     override fun setFullScreen(on: Boolean) {
-        val controller = androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         if (on) {
             controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        } else controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else controller.show(WindowInsetsCompat.Type.systemBars())
     }
 
     override fun setTitle(title: String) { runCatching { activity.setTaskDescription(taskDescription(title)) } }
@@ -115,7 +118,14 @@ class MainActivity : ComponentActivity() {
     internal var leaving: (() -> Unit)? = null
 
     internal val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() { closeRequests++ }
+        // Android 16 offers Back to whoever began to listen last. This begins with the first unsaved change, when the
+        // keyboard is already up and listening, so the Back meant to hide the keyboard comes here (#210).
+        override fun handleOnBackPressed() {
+            val keyboard = WindowInsetsCompat.Type.ime()
+            if (ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(keyboard) == true) {
+                WindowCompat.getInsetsController(window, window.decorView).hide(keyboard)
+            } else closeRequests++
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
