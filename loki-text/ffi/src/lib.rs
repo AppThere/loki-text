@@ -426,9 +426,10 @@ pub(crate) fn unsupported(command: &str, params: &Value) -> Option<&'static str>
     )
 }
 
-/// What the selection from `a` to `b` shades, by page: the cells chosen in a table, the pieces of a column selection,
-/// else its text and the whole table rows in it. As upstream's `selection_page_rects` (`crates/ui-egui/src/canvas.rs`,
-/// change the two together).
+/// What the selection from `a` to `b` shades, by page: the cells chosen in a table (an empty one too), the pieces of a
+/// column selection, else its text and the whole table rows in it. As upstream's `selection_page_rects`
+/// (`crates/ui-egui/src/canvas.rs`, change the two together), but for a selected object, whose box stays. The first box
+/// is where the selection starts and the last where it ends: the app puts the handles there.
 fn selected_rects(
     sess: &wordcraft_engine::Session,
     l: &wordcraft_layout::DocLayout,
@@ -441,14 +442,32 @@ fn selected_rects(
         table_mouse::cell_rects(l, doc, range)
     } else if let Some(pieces) = sess.column_segments() {
         pieces.iter().flat_map(|(from, to)| l.selection_rects(doc, from, to, hint)).collect()
+    } else if sess.sel.is_collapsed() {
+        Vec::new()
     } else {
-        table_mouse::selection_rects(l, doc, a, b, hint)
+        // The engine lists the cells of whole rows after all the text, so the boxes at the two ends are put back there.
+        let mut boxes = table_mouse::selection_rects(l, doc, a, b, hint);
+        let text = l.selection_rects(doc, a, b, hint);
+        let at = |boxes: &[(usize, wordcraft_geom::Rect)], end: Option<&(usize, wordcraft_geom::Rect)>| {
+            let (page, r) = end?;
+            let mid = wordcraft_geom::Point::new(r.x + r.w / 2.0, r.y + r.h / 2.0);
+            boxes.iter().position(|(pg, b)| pg == page && b.contains(mid))
+        };
+        if let Some(i) = at(&boxes, text.last()) {
+            let end = boxes.remove(i);
+            boxes.push(end);
+        }
+        if let Some(i) = at(&boxes, text.first()) {
+            let start = boxes.remove(i);
+            boxes.insert(0, start);
+        }
+        boxes
     }
 }
 
 /// Where the caret and selection are drawn, in points from each page's top-left: `caret` is
 /// `{page, x, top, height, width}` (null when the focus has no place on a page) and `rects` the
-/// selection's `{page, x, y, w, h}` boxes (empty for a caret). Handled here rather than by the
+/// selection's `{page, x, y, w, h}` boxes (empty for a caret); `collapsed` says it holds no text. Handled here rather than by the
 /// engine because the engine's replies carry positions, not geometry.
 fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
     let (focus, hint) = (sess.sel.focus.clone(), sess.page_hint);
@@ -467,11 +486,8 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
     };
     let l = sess.layout();
     let caret = l.caret_on(&focus, hint).map(|c| json!({"page": c.page, "x": c.x, "top": c.top, "height": c.height, "width": c.width}));
-    let rects: Vec<Value> = if collapsed {
-        Vec::new()
-    } else {
-        selected_rects(sess, &l, &a, &b).into_iter().map(|(pg, r)| json!({"page": pg, "x": r.x, "y": r.y, "w": r.w, "h": r.h})).collect()
-    };
+    let rects: Vec<Value> =
+        selected_rects(sess, &l, &a, &b).into_iter().map(|(pg, r)| json!({"page": pg, "x": r.x, "y": r.y, "w": r.w, "h": r.h})).collect();
     // The selected picture, shape or text box, when the selection is exactly that object: its frame (page
     // points, before rotation), the turn about its centre, and whether it floats (an inline one is moved by the text).
     let object = if a.story == b.story && a.path == b.path && b.off == a.off + wordcraft_doc::para::OBJ.len_utf8() {
@@ -501,7 +517,7 @@ fn selection_geometry(sess: &mut wordcraft_engine::Session) -> Value {
     } else {
         None
     };
-    json!({"caret": caret, "rects": rects, "pages": l.pages.len(), "object": object, "hf": hf})
+    json!({"caret": caret, "rects": rects, "pages": l.pages.len(), "object": object, "hf": hf, "collapsed": collapsed})
 }
 
 /// How the session's view draws its pages: formatting marks (Show/Hide ¶ and the always-shown

@@ -450,7 +450,7 @@ fn a_column_or_a_block_highlights_only_itself() {
         run("text.insert", r#"{"text":"alpha beta gamma delta"}"#);
         run("text.newParagraph", "{}");
     }
-    // A block two inches wide at most, over the three lines.
+    // A narrow block over the first two lines.
     let caret = |cmd: &str| {
         run(cmd, "{}");
         call(s, "loki.selection", None)["result"]["caret"].clone()
@@ -473,6 +473,18 @@ fn a_column_or_a_block_highlights_only_itself() {
     let column = rects();
     assert_eq!(column.len(), 3, "a cell of each row: {column:?}");
     assert!(column.iter().all(|r| num(r, "x") == num(&column[0], "x") && num(r, "w") > 0.0), "{column:?}");
+
+    // One empty cell holds no text, and is still shown.
+    run("table.selectCell", "{}");
+    assert_eq!(rects().len(), 1, "the cell");
+
+    // Across the table: the boxes start with the first text and end with the last, where the handles go.
+    run("caret.docEnd", "{}");
+    run("text.insert", r#"{"text":"after the table"}"#);
+    run("select.all", r#"{"whole":true}"#);
+    let all = rects();
+    let tops: Vec<f64> = all.iter().map(|r| num(r, "y")).collect();
+    assert!(tops.iter().all(|y| *y >= tops[0] && *y <= tops[tops.len() - 1]), "{all:?}");
     unsafe { loki_session_free(s) };
 }
 

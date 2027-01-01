@@ -56,7 +56,7 @@ internal suspend fun DocumentWindow.applyStickyHighlight() {
     val outcome = engineLock.withLock {
         withContext(Dispatchers.Default) {
             val geo = runCatching { engine.selection() }.getOrNull() ?: return@withContext null
-            if (geo.rects.isEmpty()) return@withContext null
+            if (!geo.hasContent) return@withContext null
             runCatching { engine.execute("format.highlight", buildJsonObject { put("color", hl) }) }.fold(
                 onSuccess = { "" },
                 onFailure = { if (it is EngineException) engineFailed(it) else (it.message ?: tr("Highlight failed")) },
@@ -176,7 +176,7 @@ private suspend fun DocumentWindow.opensLayoutDialog(command: String, params: Js
         // Insert › Drop Cap and Layout › Columns, with nothing chosen yet: this app's dialogs.
         bare && command == "layout.columns" -> {
             val section = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.execute("layout.section") as? JsonObject }.getOrNull() } }
-            columnsDialog = columnsFormFrom(section ?: JsonObject(emptyMap()), selected = selection.rects.isNotEmpty())
+            columnsDialog = columnsFormFrom(section ?: JsonObject(emptyMap()), selected = selection.hasContent)
         }
         bare && command == "insert.dropCap" -> {
             val state = engineLock.withLock { withContext(Dispatchers.Default) { runCatching { engine.call("loki.dropCap") as? JsonObject }.getOrNull() } }

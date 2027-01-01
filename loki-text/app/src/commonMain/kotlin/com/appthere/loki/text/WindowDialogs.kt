@@ -49,7 +49,7 @@ internal fun DocumentWindow.FileDialogs() {
                 withContext(Dispatchers.Default) { runCatching { engine.renderPage(page, PREVIEW_SCALE)?.let { rgbaToImageBitmap(it.width, it.height, it.rgba) } }.getOrNull() }
             }
         },
-        totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.rects.isNotEmpty(),
+        totalPages = counts?.pages ?: pages.sizes.size, currentPage = (selection.caret?.page ?: 0) + 1, hasSelection = selection.hasContent,
         onPrint = { o -> printDialog = false; scope.launch { printWith(o) } },
         onDismiss = { printDialog = false },
     )

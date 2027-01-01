@@ -56,8 +56,11 @@ class PointerHit(val pos: JsonElement?, val line: JsonElement?, val bar: JsonEle
 /** What a press at a page point grabs in a table (`loki.tableSpot`): [kind] is resize, handle, insertRow, insertColumn, column, row or cell. */
 class TableSpot(val kind: String?, val movable: Boolean)
 
-/** Where to draw the caret and selection; see `selection_geometry` in `ffi/src/lib.rs`. [obj] is set when the selection is one object, [hf] ("header" or "footer") when the caret is in one. */
-class SelectionGeometry(val caret: PageRect?, val rects: List<PageRect>, val obj: ObjectFrame? = null, val hf: String? = null)
+/** Where to draw the caret and selection; see `selection_geometry` in `ffi/src/lib.rs`. [obj] is set when the selection is one object, [hf] ("header" or "footer") when the caret is in one; [collapsed] when it holds no text: a caret, or an empty cell that is selected. */
+class SelectionGeometry(val caret: PageRect?, val rects: List<PageRect>, val obj: ObjectFrame? = null, val hf: String? = null, val collapsed: Boolean = false) {
+    /** Whether there is text or an object in the selection for a command to work on; an empty cell is shaded but holds none. */
+    val hasContent: Boolean get() = rects.isNotEmpty() && !collapsed
+}
 
 /** Parses `loki.selection`; boxes that are not usable numbers are left out. */
 fun parseSelectionGeometry(r: JsonObject): SelectionGeometry {
@@ -72,7 +75,7 @@ fun parseSelectionGeometry(r: JsonObject): SelectionGeometry {
     val rects = (r["rects"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { o -> box(o, "w", "h") } } ?: emptyList()
     val obj = (r["object"] as? JsonObject)?.let(::parseObjectFrame)
     val hf = r["hf"]?.jsonPrimitive?.contentOrNull?.takeIf { it == "header" || it == "footer" }
-    return SelectionGeometry(caret, rects, obj, hf)
+    return SelectionGeometry(caret, rects, obj, hf, r["collapsed"]?.jsonPrimitive?.contentOrNull == "true")
 }
 
 /** A finite number at [k], or null. */
