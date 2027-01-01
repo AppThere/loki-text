@@ -343,13 +343,14 @@ private fun SplitArrow(label: String, disabledReason: String?, onOpen: () -> Uni
 
 /**
  * A line of text in a menu that does something when pressed, reached by keytip under its [name]. [selected], when not
- * null, is said to a screen reader as the row's state (a ticked choice), not only drawn as a tick.
+ * null, is said to a screen reader as the row's state (a ticked choice), not only drawn as a tick. Not [enabled], it is
+ * greyed out; [opensMenu] is for a row that opens another menu, which takes over the keytips.
  */
 @Composable
-fun MenuTextRow(text: String, name: String = text, selected: Boolean? = null, onClick: () -> Unit) {
-    KeytipTarget(name, onClick, badge = Alignment.CenterEnd) {
+fun MenuTextRow(text: String, name: String = text, selected: Boolean? = null, enabled: Boolean = true, opensMenu: Boolean = false, onClick: () -> Unit) {
+    KeytipTarget(name, onClick, enabled, opensMenu = opensMenu, badge = Alignment.CenterEnd) {
         val state = if (selected == null) Modifier else Modifier.semantics { this.selected = selected }
-        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().then(state).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f).then(state).clickable(enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -433,8 +434,18 @@ fun ColorSwatch(color: Color, name: String, size: Dp, chosen: Boolean? = null, o
     }
 }
 
-/** One row of a [SplitMenuButton]: [command] runs with [params]. A blank [command] makes it a heading. */
-class MenuChoice(val label: String, val command: String = "", val params: JsonObject = JsonObject(emptyMap()), val checked: Boolean = false)
+/**
+ * One row of a [SplitMenuButton]: [command] runs with [params]. A blank [command] makes it a heading, or with [more] a
+ * row that opens a menu of those. Not [enabled], the row is greyed out.
+ */
+class MenuChoice(
+    val label: String,
+    val command: String = "",
+    val params: JsonObject = JsonObject(emptyMap()),
+    val checked: Boolean = false,
+    val more: List<MenuChoice> = emptyList(),
+    val enabled: Boolean = true,
+)
 
 /**
  * A button that runs its command when pressed, with a chevron that opens a list of variants. [size] is the button's, as
@@ -461,12 +472,30 @@ fun SplitMenuButton(
         }
         KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (c in choices) {
-                if (c.command.isEmpty()) {
-                    Text(c.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                } else {
-                    MenuTextRow((if (c.checked) "✓ " else "    ") + c.label, c.label, selected = c.checked) { open = false; onPick(c) }
-                }
+                if (c.more.isNotEmpty()) SubmenuRow(c) { open = false; onPick(it) } else ChoiceRow(c) { open = false; onPick(c) }
             }
+        }
+    }
+}
+
+/** A [MenuChoice] in its menu: a row that is pressed, or a heading. */
+@Composable
+private fun ChoiceRow(c: MenuChoice, onPick: () -> Unit) {
+    if (c.command.isEmpty()) {
+        Text(c.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+    } else {
+        MenuTextRow((if (c.checked) "✓ " else "    ") + c.label, c.label, selected = c.checked, enabled = c.enabled, onClick = onPick)
+    }
+}
+
+/** A row that opens a menu of its own over the one it is in; choosing there closes both, and Esc goes back to this one. */
+@Composable
+private fun SubmenuRow(c: MenuChoice, onPick: (MenuChoice) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        MenuTextRow("    ${c.label} ›", c.label, enabled = c.enabled, opensMenu = true) { open = true }
+        KeytipDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (m in c.more) ChoiceRow(m) { open = false; onPick(m) }
         }
     }
 }
