@@ -209,7 +209,7 @@ private fun ParagraphGroup(env: RibbonEnv) {
             fun kind(k: String) = buildJsonObject { put("kind", k) }
             SplitMenuButton(
                 "para.bullets", env.label("para.bullets", "Bullets"), "para.bullets" in on, env.reason("para.bullets"),
-                listOf(MenuChoice("Bullet Library")) + BULLET_GLYPHS.map { MenuChoice(it, "para.bullets", kind(it)) } + MenuChoice("None", "para.bullets", none) + listLevelChoice(env.state.layout.listLevel) + MenuChoice("Define New Bullet…", "para.defineBullet"),
+                bulletChoices(BulletLibrary.own, env.state.layout.listLevel),
                 onClick = { env.onRun("para.bullets") },
             ) { c -> env.onRunWith(c.command, c.params) }
             SplitMenuButton(

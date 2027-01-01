@@ -95,9 +95,6 @@ val BORDER_KINDS = listOf(
     "All Borders" to "all", "Outside Borders" to "outside", "Inside Borders" to "inside", "No Border" to "none",
 )
 
-/** The Bullets menu: a glyph is the `kind` `para.bullets` takes. */
-val BULLET_GLYPHS = listOf("•", "○", "▪", "◆", "✓", "–")
-
 /**
  * A Numbering preset: its [label] as it looks, the [kind] `para.numbering` takes, and the first level of the list it makes
  * ([format] and number [text], as `list.get` shows them), which differs between every preset.

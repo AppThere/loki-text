@@ -88,6 +88,7 @@ class ListsDialogTest {
         assertEquals("★", bulletParams(" ★x")!!["char"]!!.jsonPrimitive.content)
         assertEquals("😀", bulletParams("😀a")!!["char"]!!.jsonPrimitive.content)
         assertNull(bulletParams("  "))
+        assertNull(bulletParams(" \uD83D"), "half a character")
         assertEquals(4, numberParams("upperRoman", "%1)", "4")!!["start"]!!.jsonPrimitive.int)
         for (bad in listOf("", "x", "-1", "100001", "NaN")) assertNull(numberParams("decimal", "%1.", bad), bad)
         assertNull(numberParams("decimal", " ", "1"))

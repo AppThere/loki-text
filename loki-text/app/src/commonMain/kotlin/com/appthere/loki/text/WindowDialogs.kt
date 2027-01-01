@@ -192,7 +192,11 @@ internal fun DocumentWindow.FormatDialogs() {
         PasteSpecialDialog(req, onPaste = { p -> pasteSpecial = null; send("edit.pasteSpecial", p) }, onDismiss = { pasteSpecial = null })
     }
     when (listDialog) {
-        "para.defineBullet" -> DefineBulletDialog({ p -> listDialog = null; send("para.defineBullet", p) }, { listDialog = null })
+        "para.defineBullet" -> DefineBulletDialog({ symbol ->
+            listDialog = null
+            bulletParams(symbol)?.let { send("para.defineBullet", it) }
+            BulletLibrary.add(symbol)
+        }, { listDialog = null })
         "para.defineNumber" -> DefineNumberDialog({ p -> listDialog = null; send("para.defineNumber", p) }, { listDialog = null })
         "para.setNumberingValue" -> NumberingValueDialog({ p -> listDialog = null; send("para.setNumberingValue", p) }, { listDialog = null })
     }

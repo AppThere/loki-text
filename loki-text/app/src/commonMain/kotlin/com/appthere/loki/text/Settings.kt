@@ -26,8 +26,8 @@ expect fun profileDir(): String?
 
 /**
  * What the app keeps between launches: the interface theme, the screen paper colour, the recent documents, how
- * documents are shown, the user name, and the person's key changes and ribbon layout (as the engine reports them;
- * null while they have changed nothing).
+ * documents are shown, the user name, the bullets the person made, and their key changes and ribbon layout (as the
+ * engine reports them; null while they have changed nothing).
  */
 data class Settings(
     val theme: String = "system",
@@ -45,6 +45,8 @@ data class Settings(
     val ribbonCollapsed: Boolean = false,
     /** The user name and initials set in File › Options. */
     val user: UserName = UserName(),
+    /** The bullets made with Define New Bullet, newest first ([BulletLibrary]). */
+    val bullets: List<String> = emptyList(),
 ) {
     /** These settings with [path] first in the recent list (once, whatever it was before). */
     fun withRecent(path: String, at: Long, uri: String? = null): Settings {
@@ -66,6 +68,7 @@ data class Settings(
         if (ribbonCollapsed) put("ribbonCollapsed", true)
         user.name?.let { put("userName", it) }
         if (user.initials.isNotEmpty()) put("userInitials", user.initials)
+        if (bullets.isNotEmpty()) put("bullets", JsonArray(bullets.map(::JsonPrimitive)))
     }.toString()
 
     companion object {
@@ -87,6 +90,7 @@ data class Settings(
                 ribbonCollapsed = (o["ribbonCollapsed"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
                 // The engine refuses a blank name.
                 user = UserName(str("userName")?.takeIf { it.isNotBlank() }, str("userInitials").orEmpty()),
+                bullets = parseBullets(o["bullets"]),
                 language = str("language")?.takeIf { it.matches(Regex("auto|[a-z]{2,3}(-[a-z0-9]{2,8})?")) } ?: "auto",
                 uiScale = (o["uiScale"] as? JsonPrimitive)?.content?.toFloatOrNull()?.takeIf { s -> UI_SIZES.any { it.second == s } } ?: 1f,
             )
