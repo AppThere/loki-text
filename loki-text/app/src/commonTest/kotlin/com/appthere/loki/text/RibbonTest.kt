@@ -412,6 +412,10 @@ class RibbonTest {
         assertEquals("2", move["page"].toString())
         val resize = boundsParams(frame, resizeFrame(frame.rect(), FrameHandle.Right, 50f, 0f, false))
         assertTrue("width" in resize && "height" !in resize)
+        // An object in the text has no place of its own: a place sent with its new size would make it float (#49).
+        val inText = com.appthere.loki.text.engine.ObjectFrame(com.appthere.loki.text.engine.PageRect(2, 100f, 100f, 200f, 100f), 0f, false, "shape")
+        val grown = boundsParams(inText, resizeFrame(inText.rect(), FrameHandle.Left, -50f, 0f, false))
+        assertTrue("width" in grown && "x" !in grown && "y" !in grown && "page" !in grown)
     }
 
     @Test

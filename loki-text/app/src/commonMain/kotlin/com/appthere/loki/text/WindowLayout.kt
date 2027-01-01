@@ -147,7 +147,8 @@ private fun DocumentWindow.WindowColumn(titleBar: TitleBarConfig?, sizeClass: Si
                 status = status.ifEmpty { if (savesUnderWay > 0) tr("Saving…") else if (zoteroBusy) tr("Waiting for Zotero…") else "" },
                 page = selection.caret?.page?.plus(1),
                 counts = counts,
-                selected = selection.rects.isNotEmpty(),
+                // A selected picture, shape or empty cell has no words: the counts are then the document's.
+                selected = selection.hasContent && selection.obj == null,
                 flat = flat,
                 sizeClass = sizeClass,
                 zoom = zoom,
@@ -244,7 +245,7 @@ private fun DocumentWindow.highlightFace(c: String?) {
     } else {
         val disabled = commandState.disabled["format.highlight"]
         if (disabled != null) status = disabled
-        else if (selection.rects.isNotEmpty()) send("format.highlight", buildJsonObject { put("color", c ?: "None") })
+        else if (selection.hasContent) send("format.highlight", buildJsonObject { put("color", c ?: "None") })
         else {
             highlighterColor = c ?: "None"
             status = tr("Drag across text to highlight. Press Esc to stop.")
@@ -256,7 +257,7 @@ private fun DocumentWindow.highlightFace(c: String?) {
 private fun DocumentWindow.highlightPick(c: String?) {
     val chosen = c ?: "None"
     val disabled = commandState.disabled["format.highlight"]
-    if (selection.rects.isNotEmpty()) send("format.highlight", buildJsonObject { put("color", chosen) })
+    if (selection.hasContent) send("format.highlight", buildJsonObject { put("color", chosen) })
     else if (disabled != null) status = disabled
     else {
         highlighterColor = chosen

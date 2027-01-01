@@ -125,6 +125,8 @@ internal class PagePointer {
      * has answered.
      */
     var pressOwned = false
+    /** The last press was a mouse's or pen's with Ctrl alone: if it ends as a click, that selects the sentence. */
+    var ctrlPress = false
 
     /** Presses that are over, whose work with the engine may not be. */
     private val finishing = mutableListOf<Job>()
@@ -158,9 +160,6 @@ internal interface PagePresses {
 
 /** How far from a table border or handle a mouse press still reaches it, in density-independent pixels. */
 private const val MOUSE_REACH_PX = 5f
-
-/** Taps close together that select a paragraph. */
-private const val TAPS_FOR_PARAGRAPH = 3
 
 /** What a page asks of the app. Everything read here is as it is now, not as it was when a gesture began. */
 internal interface PageHost : PagePresses {
@@ -321,7 +320,8 @@ private fun Modifier.tapInput(i: Int, pxPerPt: Float, area: PageArea, host: Page
         area.focus.requestFocus()
         // Taps close together count up: the second selects a word (or enters a header or footer), the third a paragraph.
         val taps = host.pointer.tapCounter.press(o, host.tapSlop)
-        host.pointer.finishes(host.appScope.launch { host.tapAt(i, o, pxPerPt, taps, keyboard) })
+        val unit = textUnit(taps, ctrl = host.pointer.ctrlPress, shift = false)
+        host.pointer.finishes(host.appScope.launch { host.tapAt(i, o, pxPerPt, unit, keyboard) })
     }
 }
 
@@ -340,9 +340,10 @@ private suspend fun PageHost.longPressAt(i: Int, o: Offset, pxPerPt: Float) {
     }
 }
 
-/** [taps] taps close together at [o] on page [i]. */
-private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, taps: Int, keyboard: SoftwareKeyboardController?) {
-    val twice = taps == 2
+/** A tap at [o] on page [i], the last of those close together; [unit] is what they select in text (see [textUnit]). */
+private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, unit: String?, keyboard: SoftwareKeyboardController?) {
+    val twice = unit == "word"
+    val once = unit == null || unit == "sentence"
     // A mouse press the engine is asked about first belongs to its own gesture (a table's border, the
     // selection bar): wait for the answer, which queues ahead of this, and leave the caret alone.
     awaitEngine()
@@ -353,18 +354,18 @@ private suspend fun PageHost.tapAt(i: Int, o: Offset, pxPerPt: Float, taps: Int,
         twice && enterHeaderFooterAt(i, o, pxPerPt) -> Unit
         twice && shownSelection.hf != null -> edit { execute("insert.closeHeader"); setCaret(i, o, pxPerPt, false) }
         // A picture, shape or text box under the finger is selected (its frame appears); anything else puts the caret there.
-        taps == 1 && selectObjectAt(i, o, pxPerPt) -> keyboard?.hide()
+        once && selectObjectAt(i, o, pxPerPt) -> keyboard?.hide()
         else -> {
             keyboard?.show()
-            placeCaretAt(i, o, pxPerPt, taps)
+            placeCaretAt(i, o, pxPerPt, unit)
         }
     }
 }
 
-/** Puts the caret at [o] on page [i]; two taps select the word there, three the paragraph, and a highlighter marks it. */
-private suspend fun PageHost.placeCaretAt(i: Int, o: Offset, pxPerPt: Float, taps: Int) {
-    edit { setCaret(i, o, pxPerPt, false); if (taps == 2) execute("select.word") else if (taps == TAPS_FOR_PARAGRAPH) execute("select.paragraph") }
-    if (taps >= 2 && highlighting) applyHighlighterIfSelected()
+/** Puts the caret at [o] on page [i] and selects the [unit] there, if any, which a highlighter then marks. */
+private suspend fun PageHost.placeCaretAt(i: Int, o: Offset, pxPerPt: Float, unit: String?) {
+    edit { setCaret(i, o, pxPerPt, false); if (unit != null) execute("select.$unit") }
+    if (unit != null && highlighting) applyHighlighterIfSelected()
 }
 
 /** Create Link's tap: the text box at [o] on page [i] is the one the selected box's text continues in. */
@@ -385,9 +386,11 @@ private fun Modifier.mouseInput(i: Int, pxPerPt: Float, host: PageHost, dpPerPx:
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         host.pointer.pressOwned = false
+        host.pointer.ctrlPress = false
         if (down.type == PointerType.Touch || currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
         val mods = currentEvent.keyboardModifiers
         val press = MousePress(i, pxPerPt, down.position, host.pointer.mouseCounter.press(down.position, host.tapSlop), mods.isShiftPressed, mods.isCtrlPressed || mods.isMetaPressed, mods.isAltPressed, reachPt)
+        host.pointer.ctrlPress = press.ctrl && !press.shift && !press.alt
         val moves = Channel<Offset>(Channel.CONFLATED)
         val gesture = host.appScope.launch { with(host.mouse) { mouseGesture(press, moves) } }
         var dragging = false
