@@ -49,6 +49,8 @@ internal class DocumentWindow(
     var pickFailure: MutableState<String?> = mutableStateOf(null)
     var pickFailed: (String) -> Unit = {}
     var usersFiles: UsersFiles = AppFiles
+    /** Opens a web or email address in the system's own app for it; throws when there is none. */
+    var openUrl: (String) -> Unit = {}
     var themeChoice: String = ""
     var darkTheme: Boolean = false
     // The choice is kept for the next launch.

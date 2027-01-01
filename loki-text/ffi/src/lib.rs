@@ -249,12 +249,13 @@ pub unsafe extern "C" fn loki_call(s: *mut LokiSession, method: *const c_char, p
             Err(_) => err("internal error (panic caught) laying out the pages"),
         };
     }
-    if method == "loki.hit" || method == "loki.tableSpot" || method == "loki.changeAt" {
+    if matches!(method, "loki.hit" | "loki.tableSpot" | "loki.changeAt" | "loki.linkAt") {
         // What is under a pointer (see `pointer`): read-only, so no undo step and no dirty flag.
         let sess = &mut session.inner.session;
         return match catch_unwind(AssertUnwindSafe(|| match method {
             "loki.hit" => pointer::hit(sess, &params),
             "loki.changeAt" => pointer::change_at(sess, &params),
+            "loki.linkAt" => pointer::link_at(sess, &params),
             _ => pointer::table_spot(sess, &params),
         })) {
             Ok(v) => reply(json!({"ok": true, "result": v})),

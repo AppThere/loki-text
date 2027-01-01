@@ -19,6 +19,7 @@ import com.appthere.loki.text.engine.SelectionGeometry
 import com.appthere.loki.text.engine.Engine
 import com.appthere.loki.text.engine.PointerHit
 import com.appthere.loki.text.engine.TableSpot
+import com.appthere.loki.text.engine.linkAt
 import com.appthere.loki.text.engine.setViewport
 import com.appthere.loki.text.engine.tableSpot
 import com.appthere.loki.kit.*
@@ -175,6 +176,7 @@ internal fun DocumentWindow.pageHost(mouseHost: MouseHost): PageAreaHost {
         override suspend fun applyHighlighterIfSelected() = applyStickyHighlight()
         // Enters the header or footer under a double tap (Print Layout only), and leaves it again from the body.
         override suspend fun enterHeaderFooterAt(page: Int, at: Offset, pxPerPt: Float): Boolean = headerFooterEnteredAt(page, at, pxPerPt)
+        override suspend fun followLinkAt(page: Int, at: Offset, pxPerPt: Float): Boolean = linkFollowedAt(page, at, pxPerPt)
         // What the engine says about the word at the caret, for the context menu.
         override suspend fun hasIssueAtCaret(): Boolean =
             engineLock.withLock { withContext(Dispatchers.Default) { runCatching { parseIssue(engine.execute("review.suggestions")) != null }.getOrDefault(false) } }
@@ -253,6 +255,22 @@ private suspend fun DocumentWindow.headerFooterEnteredAt(page: Int, at: Offset, 
     }
     if (entered) revision++
     return entered
+}
+
+// Follows the hyperlink under a Ctrl+click, as the desktop front end does: a place in this document takes the caret, a web
+// or email address goes to the system, and the engine lets no other kind through.
+private suspend fun DocumentWindow.linkFollowedAt(page: Int, at: Offset, pxPerPt: Float): Boolean {
+    val link = engineLock.withLock {
+        withContext(Dispatchers.Default) { runCatching { engine.linkAt(page, at.x / pxPerPt, at.y / pxPerPt) }.getOrNull() }
+    } ?: return false
+    when (link.kind) {
+        // Go To selects the bookmark's text; the caret goes to its start.
+        "bookmark" -> perform { execute("edit.goto", buildJsonObject { put("bookmark", link.to) }); execute("select.collapse") }
+        "url" -> status = if (runCatching { openUrl(link.to) }.isSuccess) "" else tr("This link could not be opened")
+        "invalid" -> status = tr("This link is not a valid web or email address")
+        else -> status = tr("Only web (http, https) and email (mailto) links can be followed")
+    }
+    return true
 }
 
 private suspend fun DocumentWindow.readContextMenu(page: Int, at: Offset) {

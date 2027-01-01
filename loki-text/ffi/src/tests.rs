@@ -810,7 +810,7 @@ fn pointer_hit_tests_report_positions_and_table_spots() {
     assert!(spot(600.0, 700.0)["kind"].is_null());
     // Hostile input is an empty answer, not a crash.
     for bad in [r#"{}"#, r#"{"page":"a","x":1,"y":1}"#, r#"{"page":99999999999,"x":1e300,"y":-1e300}"#, r#"{"page":0,"x":null,"y":1}"#] {
-        for m in ["loki.hit", "loki.tableSpot"] {
+        for m in ["loki.hit", "loki.tableSpot", "loki.linkAt"] {
             assert_eq!(call(s, m, Some(bad))["ok"], true, "{m} {bad}");
         }
     }
@@ -1476,6 +1476,62 @@ fn change_at_names_the_tracked_change_under_a_point() {
     // With markup hidden the page marks nothing, so nothing is named.
     run("review.showMarkup", "{}");
     assert_eq!(point_after(2)["kind"], Value::Null, "markup hidden");
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// `loki.linkAt` (#276): where the link under a page point leads; only web and email addresses may go to the system, and
+/// nothing counts beside the linked text.
+#[test]
+fn link_at_says_where_the_link_under_a_point_leads() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+    let at = |page: &Value, x: f64, y: f64| call(s, "loki.linkAt", Some(&format!(r#"{{"page":{page},"x":{x},"y":{y}}}"#)))["result"].clone();
+    // The word "link" in "a link here", linked to [url]; then the point on its first letter.
+    let linked_to = |url: &str| {
+        run("select.all", "{}");
+        run("text.insert", r#"{"text":"a link here"}"#);
+        run("select.text", r#"{"text":"link"}"#);
+        let made = run("insert.link", &json!({"url": url}).to_string());
+        assert_eq!(made["ok"], true, "{made}");
+        run("caret.set", r#"{"pos":{"story":"body","path":[0],"off":2}}"#);
+        let c = call(s, "loki.selection", None)["result"]["caret"].clone();
+        let (x, y) = (c["x"].as_f64().unwrap() + 1.5, c["top"].as_f64().unwrap() + c["height"].as_f64().unwrap() / 2.0);
+        (c["page"].clone(), x, y)
+    };
+    let (page, x, y) = linked_to("https://example.com/a");
+    assert_eq!(at(&page, x, y), json!({"kind": "url", "to": "https://example.com/a"}));
+    assert_eq!(at(&page, x - 8.0, y)["kind"], Value::Null, "the plain text before it");
+    assert_eq!(at(&page, x, y + 200.0)["kind"], Value::Null, "below it");
+    let (page, x, y) = linked_to("#Here");
+    assert_eq!(at(&page, x, y), json!({"kind": "bookmark", "to": "Here"}));
+    let (page, x, y) = linked_to("file:///etc/passwd");
+    assert_eq!(at(&page, x, y), json!({"kind": "refused"}));
+    let (page, x, y) = linked_to("https://host:99999/");
+    assert_eq!(at(&page, x, y), json!({"kind": "invalid"}));
+    // SAFETY: from `loki_session_new`, freed once.
+    unsafe { loki_session_free(s) };
+}
+
+/// `loki.linkAt` finds a linked shape's link with the caret in a text box too, where a click on the shape goes to the page.
+#[test]
+fn link_at_finds_a_shapes_link_from_inside_a_text_box() {
+    let s = loki_session_new();
+    let run = |cmd: &str, params: &str| {
+        let r = call(s, "engine.execute", Some(&format!(r#"{{"command":"{cmd}","params":{params}}}"#)));
+        assert_eq!(r["ok"], true, "{cmd}: {r}");
+    };
+    run("text.insert", r#"{"text":"Some text"}"#);
+    run("insert.shape", r#"{"kind":"rectangle","width":80,"height":40}"#);
+    run("arrange.bounds", r#"{"page":0,"x":300,"y":500}"#);
+    run("insert.link", r#"{"url":"https://example.com/shape"}"#);
+    let at = || call(s, "loki.linkAt", Some(r#"{"page":0,"x":340,"y":520}"#))["result"].clone();
+    let link = json!({"kind": "url", "to": "https://example.com/shape"});
+    assert_eq!(at(), link, "with the shape selected");
+    run("caret.set", r#"{"pos":{"story":"body","path":[0],"off":0}}"#);
+    run("insert.textBox", r#"{"text":"boxed","width":60,"height":30}"#);
+    run("text.insert", r#"{"text":"more"}"#);
+    assert_eq!(at(), link, "with the caret in the text box");
     // SAFETY: from `loki_session_new`, freed once.
     unsafe { loki_session_free(s) };
 }
