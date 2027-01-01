@@ -87,7 +87,8 @@ internal fun Modifier.changeTipsOnHover(tips: ChangeTips, page: Int, pxPerPt: Fl
 
 /**
  * The tip's lines from `loki.changeAt`'s answer: the change's kind in words, its author ("Author" when the file names
- * none, as the balloons do) and its time (UTC where the file gives it, else as written; left out when there is none).
+ * none, as the balloons do) and its time (`when`, in local time, read as the desktop reads it; else the time as written;
+ * left out when there is none).
  * Null when no change is under the point.
  */
 internal fun changeTipLines(answer: JsonElement?): List<String>? {
@@ -101,7 +102,7 @@ internal fun changeTipLines(answer: JsonElement?): List<String>? {
         else -> return null
     }
     val author = o["author"].str()?.takeIf { it.isNotBlank() } ?: tr("Author")
-    val time = (o["dateUtc"].str() ?: o["date"].str()).orEmpty().takeIf { it.isNotBlank() }?.let(::commentDate)
+    val time = listOf("when", "date").firstNotNullOfOrNull { k -> o[k].str()?.takeIf { it.isNotBlank() } }
     return listOfNotNull(kind, author, time)
 }
 
